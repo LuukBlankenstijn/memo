@@ -173,7 +173,9 @@ impl Store {
         for (name, path) in files {
             match conflict_name(&name) {
                 Some((item_id, when, device)) => {
-                    let version = read_item(&path, kind, item_id.clone())?;
+                    let Some(version) = scanned_item(&path, kind, item_id.clone()) else {
+                        continue;
+                    };
                     loaded.conflicts.push(ConflictCopy {
                         item_id,
                         file: name,
@@ -187,7 +189,7 @@ impl Store {
                         .strip_suffix(".md")
                         .expect("filtered on .md")
                         .to_string();
-                    loaded.items.push(read_item(&path, kind, id)?);
+                    loaded.items.extend(scanned_item(&path, kind, id));
                 }
             }
         }
@@ -522,6 +524,18 @@ fn read_item(path: &Path, kind: Kind, id: String) -> Result<Item> {
     }
 }
 
+fn scanned_item(path: &Path, kind: Kind, id: String) -> Option<Item> {
+    match read_item(path, kind, id.clone()) {
+        Ok(item) => Some(item),
+        Err(Error::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => {
+            let mut item = Item::parse(kind, id, "");
+            item.issues.push(format!("file could not be read: {error}"));
+            Some(item)
+        }
+    }
+}
+
 fn write_atomic(path: &Path, content: &str) -> Result<()> {
     let dir = path.parent().expect("item paths have a parent");
     fs::create_dir_all(dir).map_err(Error::io(dir))?;
@@ -556,5 +570,16 @@ mod tests {
         .unwrap();
         assert_eq!(nested, "X");
         assert!(conflict_name("plain.md").is_none());
+    }
+
+    #[test]
+    fn scans_skip_vanished_files_and_report_unreadable_ones() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(scanned_item(&dir.path().join("gone.md"), Kind::Todo, "gone".into()).is_none());
+        let unreadable = dir.path().join("dir.md");
+        fs::create_dir(&unreadable).unwrap();
+        let item = scanned_item(&unreadable, Kind::Todo, "dir".into()).unwrap();
+        assert_eq!(item.text(), "");
+        assert!(item.issues[0].starts_with("file could not be read: "));
     }
 }

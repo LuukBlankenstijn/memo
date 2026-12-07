@@ -70,14 +70,34 @@ The core watches the data folder and reports changes in batches (collected for 2
 ### CLI
 
 ```
-memo [--data DIR] [REQUEST | watch]
+memo [--data DIR] [--json] <command>
 ```
 
-- `memo '<request>'`: prints the reply as one JSON line; exit code 1 for an error reply.
-- `memo` with no argument: reads one request per line from stdin and prints one reply line each, so a frontend can
-  keep one process open.
+For frontends and scripts:
+
+- `memo json '<request>'`: prints the reply as one JSON line; exit code 1 for an error reply.
+- `memo json` without a request: reads one request per line from stdin and prints one reply line each, so a
+  frontend can keep one process open.
 - `memo watch`: prints one line per watch event (or an error object) until stdout closes.
-- The data folder defaults to `$XDG_DATA_HOME/memo` (`~/.local/share/memo`). Usage errors exit with code 2.
+
+For people, every op has a command that prints text, or the JSON reply with `--json` (`memo --help` lists them):
+
+```
+memo add work Call the plumber --due 2026-12-08T14:00 --priority high
+memo todos work [--all]
+memo done work plumber
+memo note add work            # from stdin, or $VISUAL / $EDITOR
+memo note check work packing charger
+memo search milk
+```
+
+- A todo, note, checklist item or conflicting item is named by its id, the end of its id (at least 4 characters;
+  lists show the last 6), or its text. An exact id beats an id ending, which beats exact text, which beats text
+  containing the reference. A reference matching several items fails and lists them; nothing is ever picked by
+  list position, because positions change with the synced sort mode and with every sync.
+- `done`, `due`, `priority`, `snooze` and `move` only consider open todos, `reopen` only done ones.
+- Errors go to stderr (with `--json`, as an error object on stdout) with exit code 1. The data folder defaults to
+  `$XDG_DATA_HOME/memo` (`~/.local/share/memo`). Usage errors exit with code 2.
 
 ### Rust, Kotlin, C
 

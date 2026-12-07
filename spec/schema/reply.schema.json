@@ -1,0 +1,1351 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Reply",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/Response"
+    },
+    {
+      "$ref": "#/$defs/ErrorReply"
+    }
+  ],
+  "$defs": {
+    "Response": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/WorkspaceList"
+        },
+        {
+          "$ref": "#/$defs/TodoList"
+        },
+        {
+          "$ref": "#/$defs/TodoDetail"
+        },
+        {
+          "$ref": "#/$defs/NoteList"
+        },
+        {
+          "$ref": "#/$defs/NoteDetail"
+        },
+        {
+          "$ref": "#/$defs/ConflictList"
+        },
+        {
+          "$ref": "#/$defs/SearchResults"
+        },
+        {
+          "$ref": "#/$defs/Reminders"
+        },
+        {
+          "$ref": "#/$defs/Settings"
+        },
+        {
+          "$ref": "#/$defs/Deleted"
+        }
+      ]
+    },
+    "WorkspaceList": {
+      "type": "object",
+      "properties": {
+        "workspaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkspaceSummary"
+          }
+        }
+      },
+      "required": [
+        "workspaces"
+      ]
+    },
+    "WorkspaceSummary": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "sort": {
+          "$ref": "#/$defs/Sort"
+        },
+        "open": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "overdue": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "due_today": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "notes": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "conflicts": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "name",
+        "sort",
+        "open",
+        "overdue",
+        "due_today",
+        "notes",
+        "conflicts"
+      ]
+    },
+    "Sort": {
+      "type": "string",
+      "enum": [
+        "priority",
+        "due",
+        "manual"
+      ]
+    },
+    "TodoList": {
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "string"
+        },
+        "sort": {
+          "$ref": "#/$defs/Sort"
+        },
+        "open": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TodoRow"
+          }
+        },
+        "done": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TodoRow"
+          }
+        },
+        "counts": {
+          "$ref": "#/$defs/TodoCounts"
+        }
+      },
+      "required": [
+        "workspace",
+        "sort",
+        "open",
+        "done",
+        "counts"
+      ]
+    },
+    "TodoRow": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "done": {
+          "type": "boolean"
+        },
+        "priority": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Priority"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "due": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DueView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "snoozed_until": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Moment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "has_details": {
+          "type": "boolean"
+        },
+        "conflict": {
+          "type": "boolean"
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Action"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "done",
+        "priority",
+        "due",
+        "snoozed_until",
+        "has_details",
+        "conflict",
+        "actions"
+      ]
+    },
+    "Priority": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "DueView": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DueStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "value",
+        "label",
+        "status"
+      ]
+    },
+    "DueStatus": {
+      "type": "string",
+      "enum": [
+        "overdue",
+        "today",
+        "tomorrow",
+        "upcoming",
+        "later"
+      ]
+    },
+    "Moment": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "label"
+      ]
+    },
+    "Action": {
+      "type": "string",
+      "enum": [
+        "complete",
+        "reopen",
+        "edit",
+        "delete",
+        "set_due",
+        "set_priority",
+        "snooze",
+        "move",
+        "move_workspace",
+        "resolve_conflict"
+      ]
+    },
+    "TodoCounts": {
+      "type": "object",
+      "properties": {
+        "open": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "done": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "overdue": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "due_today": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "badge": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "open",
+        "done",
+        "overdue",
+        "due_today",
+        "badge"
+      ]
+    },
+    "TodoDetail": {
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "done": {
+          "type": "boolean"
+        },
+        "priority": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Priority"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "due": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DueView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "snoozed_until": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Moment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "has_details": {
+          "type": "boolean"
+        },
+        "conflict": {
+          "type": "boolean"
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Action"
+          }
+        },
+        "details": {
+          "type": "string"
+        },
+        "details_blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Block"
+          }
+        },
+        "created": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Moment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "updated": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Moment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "snooze_options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SnoozeOption"
+          }
+        }
+      },
+      "required": [
+        "workspace",
+        "id",
+        "text",
+        "done",
+        "priority",
+        "due",
+        "snoozed_until",
+        "has_details",
+        "conflict",
+        "actions",
+        "details",
+        "details_blocks",
+        "created",
+        "updated",
+        "snooze_options"
+      ]
+    },
+    "Block": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "heading"
+            },
+            "level": {
+              "type": "integer",
+              "format": "uint8",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "content": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Inline"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "level",
+            "content"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "paragraph"
+            },
+            "content": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Inline"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "content"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "list"
+            },
+            "ordered": {
+              "type": "boolean"
+            },
+            "start": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint64",
+              "minimum": 0
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ListItem"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "ordered",
+            "start",
+            "items"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "code"
+            },
+            "lang": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "lang",
+            "text"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "quote"
+            },
+            "blocks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Block"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "blocks"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "rule"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        }
+      ]
+    },
+    "Inline": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "text"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "text"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "emphasis"
+            },
+            "content": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Inline"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "content"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "strong"
+            },
+            "content": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Inline"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "content"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "strikethrough"
+            },
+            "content": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Inline"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "content"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "code"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "text"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "link"
+            },
+            "url": {
+              "type": "string"
+            },
+            "content": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Inline"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "url",
+            "content"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "break"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        }
+      ]
+    },
+    "ListItem": {
+      "type": "object",
+      "properties": {
+        "check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Check"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Block"
+          }
+        }
+      },
+      "required": [
+        "check",
+        "blocks"
+      ]
+    },
+    "Check": {
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "checked": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "index",
+        "checked"
+      ]
+    },
+    "SnoozeOption": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "until": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "until"
+      ]
+    },
+    "NoteList": {
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NoteRow"
+          }
+        }
+      },
+      "required": [
+        "workspace",
+        "notes"
+      ]
+    },
+    "NoteRow": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "excerpt": {
+          "type": "string"
+        },
+        "updated": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Moment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "checklist": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Checklist"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "conflict": {
+          "type": "boolean"
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Action"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "excerpt",
+        "updated",
+        "checklist",
+        "conflict",
+        "actions"
+      ]
+    },
+    "Checklist": {
+      "type": "object",
+      "properties": {
+        "done": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "total": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "done",
+        "total"
+      ]
+    },
+    "NoteDetail": {
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "excerpt": {
+          "type": "string"
+        },
+        "updated": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Moment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "checklist": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Checklist"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "conflict": {
+          "type": "boolean"
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Action"
+          }
+        },
+        "body": {
+          "type": "string"
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Block"
+          }
+        },
+        "plain": {
+          "type": "string"
+        },
+        "created": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Moment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "workspace",
+        "id",
+        "title",
+        "excerpt",
+        "updated",
+        "checklist",
+        "conflict",
+        "actions",
+        "body",
+        "blocks",
+        "plain",
+        "created"
+      ]
+    },
+    "ConflictList": {
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "string"
+        },
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConflictView"
+          }
+        }
+      },
+      "required": [
+        "workspace",
+        "conflicts"
+      ]
+    },
+    "ConflictView": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "id": {
+          "type": "string"
+        },
+        "current": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Version"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "copies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CopyView"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "current",
+        "copies"
+      ]
+    },
+    "Kind": {
+      "type": "string",
+      "enum": [
+        "todo",
+        "note"
+      ]
+    },
+    "Version": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "done": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "due": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DueView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "priority": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Priority"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "updated": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Moment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "title",
+        "body",
+        "done",
+        "due",
+        "priority",
+        "updated"
+      ]
+    },
+    "CopyView": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "device": {
+          "type": "string"
+        },
+        "conflicted_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Moment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "done": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "due": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DueView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "priority": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Priority"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "updated": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Moment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "file",
+        "device",
+        "conflicted_at",
+        "title",
+        "body",
+        "done",
+        "due",
+        "priority",
+        "updated"
+      ]
+    },
+    "SearchResults": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Hit"
+          }
+        }
+      },
+      "required": [
+        "query",
+        "results"
+      ]
+    },
+    "Hit": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "workspace": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "done": {
+          "type": "boolean"
+        },
+        "matched": {
+          "$ref": "#/$defs/Field"
+        },
+        "title": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Segment"
+          }
+        },
+        "snippet": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/Segment"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "workspace",
+        "id",
+        "done",
+        "matched",
+        "title",
+        "snippet"
+      ]
+    },
+    "Field": {
+      "type": "string",
+      "enum": [
+        "title",
+        "body"
+      ]
+    },
+    "Segment": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "highlight": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "text",
+        "highlight"
+      ]
+    },
+    "Reminders": {
+      "type": "object",
+      "properties": {
+        "active": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Reminder"
+          }
+        },
+        "upcoming": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Reminder"
+          }
+        },
+        "next": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "active",
+        "upcoming",
+        "next"
+      ]
+    },
+    "Reminder": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string"
+        },
+        "due": {
+          "$ref": "#/$defs/DueView"
+        },
+        "snooze_options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SnoozeOption"
+          }
+        }
+      },
+      "required": [
+        "key",
+        "workspace",
+        "id",
+        "text",
+        "at",
+        "due",
+        "snooze_options"
+      ]
+    },
+    "Settings": {
+      "type": "object",
+      "properties": {
+        "reminder_time": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "reminder_time"
+      ]
+    },
+    "Deleted": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ok"
+      ]
+    },
+    "ErrorReply": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "$ref": "#/$defs/ErrorBody"
+        }
+      },
+      "required": [
+        "error"
+      ]
+    },
+    "ErrorBody": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ]
+    },
+    "ErrorCode": {
+      "type": "string",
+      "enum": [
+        "not_found",
+        "invalid_argument",
+        "already_exists",
+        "not_empty",
+        "io",
+        "watch"
+      ]
+    }
+  }
+}

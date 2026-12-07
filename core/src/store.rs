@@ -44,7 +44,12 @@ impl Store {
     pub fn open(root: impl Into<PathBuf>, env: Box<dyn Environment>) -> Result<Store> {
         let root = root.into();
         fs::create_dir_all(&root).map_err(Error::io(&root))?;
+        let root = fs::canonicalize(&root).map_err(Error::io(&root))?;
         Ok(Store { root, env })
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
     }
 
     pub fn reminder_time(&self) -> Result<Time> {
@@ -72,20 +77,7 @@ impl Store {
     }
 
     pub fn workspaces(&self) -> Result<Vec<String>> {
-        let mut names: Vec<String> = fs::read_dir(&self.root)
-            .map_err(Error::io(&self.root))?
-            .filter_map(|entry| {
-                let entry = entry.ok()?;
-                let name = entry.file_name().into_string().ok()?;
-                (!name.starts_with(['.', '~']) && entry.path().is_dir()).then_some(name)
-            })
-            .collect();
-        names.sort_by(|a, b| {
-            a.to_lowercase()
-                .cmp(&b.to_lowercase())
-                .then_with(|| a.cmp(b))
-        });
-        Ok(names)
+        list_workspaces(&self.root)
     }
 
     fn workspace_dir(&self, name: &str) -> Result<PathBuf> {
@@ -478,6 +470,23 @@ impl Store {
         }
         Ok(())
     }
+}
+
+pub(crate) fn list_workspaces(root: &Path) -> Result<Vec<String>> {
+    let mut names: Vec<String> = fs::read_dir(root)
+        .map_err(Error::io(root))?
+        .filter_map(|entry| {
+            let entry = entry.ok()?;
+            let name = entry.file_name().into_string().ok()?;
+            (!name.starts_with(['.', '~']) && entry.path().is_dir()).then_some(name)
+        })
+        .collect();
+    names.sort_by(|a, b| {
+        a.to_lowercase()
+            .cmp(&b.to_lowercase())
+            .then_with(|| a.cmp(b))
+    });
+    Ok(names)
 }
 
 pub fn kind_name(kind: Kind) -> &'static str {

@@ -1,17 +1,19 @@
-use serde::Deserialize;
-use serde::Serialize;
-use serde_json::{Value, json};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
-use crate::error::{Error, Result};
-use crate::item::{Due, Kind, Priority, parse_local};
-use crate::search;
+use crate::error::{Error, ErrorCode, Result};
+use crate::item::{Due, Item, Kind, Priority, parse_local};
+use crate::search::{self, SearchResults};
 use crate::settings::{format_time, parse_time};
 use crate::store::Store;
 use crate::views::{self, Context, Sort};
 
 const DEFAULT_SEARCH_LIMIT: usize = 50;
+const DUE_PATTERN: &str = r"^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2})?)?$";
+const LOCAL_PATTERN: &str = r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?$";
+const TIME_PATTERN: &str = r"^\d{2}:\d{2}$";
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, JsonSchema)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Request {
     Workspaces,
@@ -43,13 +45,18 @@ pub enum Request {
         text: String,
         #[serde(default)]
         details: String,
+        #[serde(default)]
+        #[schemars(regex(pattern = DUE_PATTERN))]
         due: Option<String>,
+        #[serde(default)]
         priority: Option<Priority>,
     },
     EditTodo {
         workspace: String,
         id: String,
+        #[serde(default)]
         text: Option<String>,
+        #[serde(default)]
         details: Option<String>,
     },
     Complete {
@@ -63,6 +70,7 @@ pub enum Request {
     SetDue {
         workspace: String,
         id: String,
+        #[schemars(regex(pattern = DUE_PATTERN))]
         due: Option<String>,
     },
     SetPriority {
@@ -73,6 +81,7 @@ pub enum Request {
     Snooze {
         workspace: String,
         id: String,
+        #[schemars(regex(pattern = LOCAL_PATTERN))]
         until: String,
     },
     MoveTodo {
@@ -124,14 +133,61 @@ pub enum Request {
     },
     Search {
         query: String,
+        #[serde(default)]
         workspace: Option<String>,
+        #[serde(default)]
         limit: Option<usize>,
     },
     Reminders,
     Settings,
     SetReminderTime {
+        #[schemars(regex(pattern = TIME_PATTERN))]
         time: String,
     },
+}
+
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+#[serde(untagged)]
+pub enum Response {
+    Workspaces(views::WorkspaceList),
+    Todos(views::TodoList),
+    Todo(Box<views::TodoDetail>),
+    Notes(views::NoteList),
+    Note(Box<views::NoteDetail>),
+    Conflicts(views::ConflictList),
+    Search(SearchResults),
+    Reminders(views::Reminders),
+    Settings(views::Settings),
+    Deleted(views::Deleted),
+}
+
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+pub struct ErrorReply {
+    pub error: ErrorBody,
+}
+
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+pub struct ErrorBody {
+    pub code: ErrorCode,
+    pub message: String,
+}
+
+impl From<&Error> for ErrorReply {
+    fn from(error: &Error) -> Self {
+        ErrorReply {
+            error: ErrorBody {
+                code: error.code(),
+                message: error.to_string(),
+            },
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+#[serde(untagged)]
+pub enum Reply {
+    Ok(Response),
+    Error(ErrorReply),
 }
 
 fn parse_due(due: Option<String>) -> Result<Option<Due>> {
@@ -139,40 +195,42 @@ fn parse_due(due: Option<String>) -> Result<Option<Due>> {
         .transpose()
 }
 
-fn to_value(view: impl Serialize) -> Result<Value> {
-    Ok(serde_json::to_value(view).expect("view models serialize"))
-}
-
 impl Store {
-    pub fn handle_json(&self, request: &str) -> String {
+    pub fn handle_json(&self, request: &str) -> Reply {
         let response = serde_json::from_str::<Request>(request)
             .map_err(|error| Error::InvalidArgument(format!("invalid request: {error}")))
-            .and_then(|request| self.handle(request))
-            .unwrap_or_else(
-                |error| json!({ "error": { "code": error.code(), "message": error.to_string() } }),
-            );
-        response.to_string()
+            .and_then(|request| self.handle(request));
+        match response {
+            Ok(response) => Reply::Ok(response),
+            Err(error) => Reply::Error(ErrorReply::from(&error)),
+        }
     }
 
-    pub fn handle(&self, request: Request) -> Result<Value> {
+    pub fn handle(&self, request: Request) -> Result<Response> {
         let now = self.now();
         let reminder_time = self.reminder_time()?;
         let context = Context::new(&now, reminder_time);
         let context = &context;
-        let todo_list = |workspace: &str| -> Result<Value> {
+        let todo_list = |workspace: &str| -> Result<Response> {
             let loaded = self.load_all(workspace, Kind::Todo)?;
             let sort = self.sort(workspace)?;
-            to_value(views::todo_list(workspace, loaded, sort, context))
+            Ok(Response::Todos(views::todo_list(
+                workspace, loaded, sort, context,
+            )))
         };
-        let todo = |workspace: &str, item: crate::item::Item| -> Result<Value> {
+        let todo = |workspace: &str, item: Item| -> Result<Response> {
             let conflict = self.has_conflict(workspace, Kind::Todo, &item.id)?;
-            to_value(views::todo_detail(workspace, &item, conflict, context))
+            Ok(Response::Todo(Box::new(views::todo_detail(
+                workspace, &item, conflict, context,
+            ))))
         };
-        let note = |workspace: &str, item: crate::item::Item| -> Result<Value> {
+        let note = |workspace: &str, item: Item| -> Result<Response> {
             let conflict = self.has_conflict(workspace, Kind::Note, &item.id)?;
-            to_value(views::note_detail(workspace, &item, conflict, context))
+            Ok(Response::Note(Box::new(views::note_detail(
+                workspace, &item, conflict, context,
+            ))))
         };
-        let workspaces = || -> Result<Value> {
+        let workspaces = || -> Result<Response> {
             let summaries = self
                 .workspaces()?
                 .into_iter()
@@ -185,14 +243,16 @@ impl Store {
                     ))
                 })
                 .collect::<Result<Vec<_>>>()?;
-            to_value(views::WorkspaceList {
+            Ok(Response::Workspaces(views::WorkspaceList {
                 workspaces: summaries,
-            })
+            }))
         };
-        let conflicts = |workspace: &str| -> Result<Value> {
+        let conflicts = |workspace: &str| -> Result<Response> {
             let todos = self.load_all(workspace, Kind::Todo)?;
             let notes = self.load_all(workspace, Kind::Note)?;
-            to_value(views::conflict_list(workspace, todos, notes, context))
+            Ok(Response::Conflicts(views::conflict_list(
+                workspace, todos, notes, context,
+            )))
         };
         match request {
             Request::Workspaces => workspaces(),
@@ -267,7 +327,9 @@ impl Store {
             }
             Request::Notes { workspace } => {
                 let loaded = self.load_all(&workspace, Kind::Note)?;
-                to_value(views::note_list(&workspace, loaded, context))
+                Ok(Response::Notes(views::note_list(
+                    &workspace, loaded, context,
+                )))
             }
             Request::Note { workspace, id } => {
                 note(&workspace, self.load(&workspace, Kind::Note, &id)?)
@@ -292,7 +354,7 @@ impl Store {
                 id,
             } => {
                 self.delete(&workspace, kind, &id)?;
-                Ok(json!({ "ok": true }))
+                Ok(Response::Deleted(views::Deleted { ok: true }))
             }
             Request::MoveToWorkspace {
                 workspace,
@@ -334,11 +396,11 @@ impl Store {
                             .extend(loaded.items.into_iter().map(|item| (name.clone(), item)));
                     }
                 }
-                to_value(search::search(
+                Ok(Response::Search(search::search(
                     &query,
                     candidates,
                     limit.unwrap_or(DEFAULT_SEARCH_LIMIT),
-                ))
+                )))
             }
             Request::Reminders => {
                 let todos = self
@@ -349,19 +411,19 @@ impl Store {
                         Ok((name, loaded))
                     })
                     .collect::<Result<Vec<_>>>()?;
-                to_value(views::reminders(todos, context))
+                Ok(Response::Reminders(views::reminders(todos, context)))
             }
-            Request::Settings => to_value(views::Settings {
+            Request::Settings => Ok(Response::Settings(views::Settings {
                 reminder_time: format_time(reminder_time),
-            }),
+            })),
             Request::SetReminderTime { time } => {
                 let parsed = parse_time(&time).ok_or_else(|| {
                     Error::InvalidArgument(format!("invalid time {time:?}, expected HH:MM"))
                 })?;
                 self.set_reminder_time(parsed)?;
-                to_value(views::Settings {
+                Ok(Response::Settings(views::Settings {
                     reminder_time: format_time(parsed),
-                })
+                }))
             }
         }
     }

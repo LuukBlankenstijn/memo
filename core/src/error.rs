@@ -1,5 +1,8 @@
 use std::path::{Path, PathBuf};
 
+use schemars::JsonSchema;
+use serde::Serialize;
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("{0} not found")]
@@ -15,16 +18,30 @@ pub enum Error {
         path: PathBuf,
         source: std::io::Error,
     },
+    #[error("watching the data folder failed: {0}")]
+    Watch(String),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ErrorCode {
+    NotFound,
+    InvalidArgument,
+    AlreadyExists,
+    NotEmpty,
+    Io,
+    Watch,
 }
 
 impl Error {
-    pub fn code(&self) -> &'static str {
+    pub fn code(&self) -> ErrorCode {
         match self {
-            Error::NotFound(_) => "not_found",
-            Error::InvalidArgument(_) => "invalid_argument",
-            Error::AlreadyExists(_) => "already_exists",
-            Error::NotEmpty(_) => "not_empty",
-            Error::Io { .. } => "io",
+            Error::NotFound(_) => ErrorCode::NotFound,
+            Error::InvalidArgument(_) => ErrorCode::InvalidArgument,
+            Error::AlreadyExists(_) => ErrorCode::AlreadyExists,
+            Error::NotEmpty(_) => ErrorCode::NotEmpty,
+            Error::Io { .. } => ErrorCode::Io,
+            Error::Watch(_) => ErrorCode::Watch,
         }
     }
 

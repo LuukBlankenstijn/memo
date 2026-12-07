@@ -2,6 +2,7 @@ use std::cmp::{Ordering, Reverse};
 
 use jiff::ZonedDateTime;
 use jiff::civil::{DateTime, Time};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::calendar::{self, DueStatus, SnoozeOption};
@@ -9,7 +10,7 @@ use crate::item::{Item, Kind, Priority, format_local, format_timestamp};
 use crate::markdown::{self, Block, Checklist};
 use crate::store::{ConflictCopy, Loaded};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Sort {
     #[default]
@@ -18,7 +19,7 @@ pub enum Sort {
     Manual,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Action {
     Complete,
@@ -79,25 +80,25 @@ fn recently_updated_first(a: &Item, b: &Item) -> Ordering {
     b.updated.cmp(&a.updated).then_with(|| a.id.cmp(&b.id))
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 pub struct Moment {
     pub value: String,
     pub label: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 pub struct DueView {
     pub value: String,
     pub label: String,
     pub status: Option<DueStatus>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct WorkspaceList {
     pub workspaces: Vec<WorkspaceSummary>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct WorkspaceSummary {
     pub name: String,
     pub sort: Sort,
@@ -108,7 +109,7 @@ pub struct WorkspaceSummary {
     pub conflicts: usize,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct TodoList {
     pub workspace: String,
     pub sort: Sort,
@@ -117,7 +118,7 @@ pub struct TodoList {
     pub counts: TodoCounts,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, Serialize, JsonSchema)]
 pub struct TodoCounts {
     pub open: usize,
     pub done: usize,
@@ -126,7 +127,7 @@ pub struct TodoCounts {
     pub badge: Option<usize>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct TodoRow {
     pub id: String,
     pub text: String,
@@ -141,7 +142,7 @@ pub struct TodoRow {
     pub actions: Vec<Action>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct TodoDetail {
     pub workspace: String,
     #[serde(flatten)]
@@ -153,13 +154,13 @@ pub struct TodoDetail {
     pub snooze_options: Vec<SnoozeOption>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct NoteList {
     pub workspace: String,
     pub notes: Vec<NoteRow>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct NoteRow {
     pub id: String,
     pub title: String,
@@ -172,7 +173,7 @@ pub struct NoteRow {
     pub actions: Vec<Action>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct NoteDetail {
     pub workspace: String,
     #[serde(flatten)]
@@ -183,13 +184,13 @@ pub struct NoteDetail {
     pub created: Option<Moment>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct ConflictList {
     pub workspace: String,
     pub conflicts: Vec<ConflictView>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct ConflictView {
     pub kind: Kind,
     pub id: String,
@@ -197,7 +198,7 @@ pub struct ConflictView {
     pub copies: Vec<CopyView>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct CopyView {
     pub file: String,
     pub device: String,
@@ -206,7 +207,7 @@ pub struct CopyView {
     pub version: Version,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct Version {
     pub title: String,
     pub body: String,
@@ -216,19 +217,24 @@ pub struct Version {
     pub updated: Option<Moment>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct Settings {
     pub reminder_time: String,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+pub struct Deleted {
+    pub ok: bool,
+}
+
+#[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct Reminders {
     pub active: Vec<Reminder>,
     pub upcoming: Vec<Reminder>,
     pub next: Option<String>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct Reminder {
     pub key: String,
     pub workspace: String,

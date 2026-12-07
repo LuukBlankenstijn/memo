@@ -2,6 +2,7 @@ use std::cmp::Reverse;
 
 use nucleo_matcher::pattern::{CaseMatching, Normalization, Pattern};
 use nucleo_matcher::{Config, Matcher, Utf32Str};
+use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::item::{Item, Kind};
@@ -10,26 +11,26 @@ use crate::markdown;
 const SNIPPET_LENGTH: usize = 120;
 const SNIPPET_LEAD: usize = 40;
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 pub struct Segment {
     pub text: String,
     pub highlight: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Field {
     Title,
     Body,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct SearchResults {
     pub query: String,
     pub results: Vec<Hit>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct Hit {
     pub kind: Kind,
     pub workspace: String,

@@ -4,8 +4,24 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use jiff::ZonedDateTime;
-use memo_core::{Environment, Store};
+use memo_core::{Environment, Store, schema};
 use serde_json::{Map, Value};
+
+struct Schemas {
+    request: jsonschema::Validator,
+    reply: jsonschema::Validator,
+}
+
+impl Schemas {
+    fn new() -> Schemas {
+        let validator =
+            |schema: schemars::Schema| jsonschema::validator_for(schema.as_value()).unwrap();
+        Schemas {
+            request: validator(schema::request()),
+            reply: validator(schema::reply()),
+        }
+    }
+}
 
 struct FixtureEnvironment {
     now: Mutex<ZonedDateTime>,
@@ -54,7 +70,7 @@ fn parse_now(value: &Value) -> ZonedDateTime {
         .expect("now is an RFC 9557 date-time")
 }
 
-fn run(fixture_dir: &Path, bless: bool) -> Vec<String> {
+fn run(fixture_dir: &Path, schemas: &Schemas, bless: bool) -> Vec<String> {
     let fixture_path = fixture_dir.join("fixture.json");
     let mut fixture: Value =
         serde_json::from_str(&fs::read_to_string(&fixture_path).unwrap()).unwrap();
@@ -86,14 +102,21 @@ fn run(fixture_dir: &Path, bless: bool) -> Vec<String> {
             *environment.now.lock().unwrap() = parse_now(now);
         }
         let request = step["request"].to_string();
-        let mut response: Value = serde_json::from_str(&store.handle_json(&request)).unwrap();
-        if let Some(error) = response.get_mut("error").and_then(Value::as_object_mut) {
-            assert!(
-                error.remove("message").is_some_and(|m| m.is_string()),
-                "errors carry a message"
-            );
-        }
+        let mut response = serde_json::to_value(store.handle_json(&request)).unwrap();
         let label = format!("{name} step {index} {request}");
+        if let Err(error) = schemas.reply.validate(&response) {
+            failures.push(format!("{label}\nreply does not match its schema: {error}"));
+        }
+        if !schemas.request.is_valid(&step["request"])
+            && response["error"]["code"] != "invalid_argument"
+        {
+            failures.push(format!(
+                "{label}\nschema rejects a request the core accepts"
+            ));
+        }
+        if let Some(error) = response.get_mut("error").and_then(Value::as_object_mut) {
+            error.remove("message");
+        }
         if bless {
             step["response"] = response;
         } else if step["response"] != response {
@@ -140,6 +163,10 @@ fn conformance_fixtures() {
         .collect();
     dirs.sort();
     assert!(!dirs.is_empty(), "no fixtures found");
-    let failures: Vec<String> = dirs.iter().flat_map(|dir| run(dir, bless)).collect();
+    let schemas = Schemas::new();
+    let failures: Vec<String> = dirs
+        .iter()
+        .flat_map(|dir| run(dir, &schemas, bless))
+        .collect();
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }

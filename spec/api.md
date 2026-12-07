@@ -1,8 +1,8 @@
 # memo core API
 
 Version 1. Every frontend talks to the core through one request/response protocol, whatever the transport: the CLI
-(JSON on stdin/stdout), UniFFI (Kotlin) and the C ABI all pass the same JSON. The core does the rules; frontends
-render the view models they get back and send requests for every action.
+(JSON on stdin/stdout), UniFFI (Kotlin) and the C ABI all pass the same requests and view models. The core does the
+rules; frontends render the view models they get back and send requests for every action.
 
 The rules behind the views (due status, reminders, manual order, conflicts) are defined in [format.md](format.md).
 
@@ -27,12 +27,62 @@ A successful response is the view model of the op. A failed one is an error obje
 | `already_exists` | workspace name taken (case-insensitively) |
 | `not_empty` | deleting a workspace that still has items, without `force` |
 | `io` | filesystem error |
+| `watch` | watching the data folder failed |
 
 Messages are for humans and logs; frontends act on the code only.
 
 The core keeps no state between requests: every request reads the data folder, so changes arriving through sync show
-up in the next request. Frontends re-request their current view when the folder changes (file watcher) or
-periodically.
+up in the next request. Frontends re-request their current view when the folder changes (see [Watching](#watching)).
+
+### Schemas
+
+The protocol is defined by Rust types in the core; `spec/schema/` holds the JSON Schemas (draft 2020-12) generated
+from them, for typed clients in other languages:
+
+| File | Describes |
+|---|---|
+| `request.schema.json` | a request (`oneOf`, discriminated by `op`) |
+| `reply.schema.json` | a reply: one of the view models below, or an error object |
+| `changes.schema.json` | one watch event |
+
+The view model a request gets back is fixed per `op` (table below), so clients map ops to reply types and need not
+guess from the shape. A test fails when the files are out of date with the Rust types, and the conformance runner
+checks every fixture reply against `reply.schema.json`. Requests the schema rejects are always rejected by the core
+with `invalid_argument`; the core also rejects some requests the schema allows (empty todo text, taken names).
+
+### Watching
+
+The core watches the data folder and reports changes in batches (collected for 200 ms):
+
+```json
+{"workspaces": false, "changed": ["work"]}
+```
+
+- `changed`: workspaces whose items or settings changed; refresh views of those workspaces.
+- `workspaces: true`: something directly in the data folder changed (a workspace was created, renamed or deleted,
+  or the global settings changed); refresh everything shown, `changed` may then be incomplete.
+- Hidden files (Syncthing's and the core's temp files, `.stfolder`, `.stversions`) never cause events. A frontend's
+  own writes do, which is harmless.
+- Workspace counts (WorkspaceList) and reminders depend on every workspace: refresh them on any event.
+
+## Transports
+
+### CLI
+
+```
+memo [--data DIR] [REQUEST | watch]
+```
+
+- `memo '<request>'`: prints the reply as one JSON line; exit code 1 for an error reply.
+- `memo` with no argument: reads one request per line from stdin and prints one reply line each, so a frontend can
+  keep one process open.
+- `memo watch`: prints one line per watch event (or an error object) until stdout closes.
+- The data folder defaults to `$XDG_DATA_HOME/memo` (`~/.local/share/memo`). Usage errors exit with code 2.
+
+### Rust, Kotlin, C
+
+Rust uses `Store::handle(Request) -> Result<Response>` and `Store::watch(callback)` directly; `Store::handle_json`
+takes and returns the JSON protocol. UniFFI and the C ABI expose the same types (Track 5).
 
 ### Inputs
 

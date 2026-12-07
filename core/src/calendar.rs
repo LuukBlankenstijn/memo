@@ -1,10 +1,11 @@
 use jiff::civil::{Date, DateTime, Time, Weekday};
 use jiff::{Timestamp, ToSpan, ZonedDateTime};
+use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::item::{Due, format_local};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum DueStatus {
     Overdue,
@@ -93,7 +94,7 @@ fn month_name(date: Date) -> &'static str {
     MONTHS[usize::try_from(date.month() - 1).expect("months are 1-12")]
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 pub struct SnoozeOption {
     pub label: String,
     pub until: String,

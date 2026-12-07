@@ -1,0 +1,546 @@
+use std::cmp::{Ordering, Reverse};
+
+use jiff::ZonedDateTime;
+use jiff::civil::{DateTime, Time};
+use serde::{Deserialize, Serialize};
+
+use crate::calendar::{self, DueStatus, SnoozeOption};
+use crate::item::{Item, Kind, Priority, format_local, format_timestamp};
+use crate::markdown::{self, Block, Checklist};
+use crate::store::{ConflictCopy, Loaded};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Sort {
+    #[default]
+    Priority,
+    Due,
+    Manual,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Action {
+    Complete,
+    Reopen,
+    Edit,
+    Delete,
+    SetDue,
+    SetPriority,
+    Snooze,
+    Move,
+    MoveWorkspace,
+    ResolveConflict,
+}
+
+pub struct Context<'a> {
+    pub now: &'a ZonedDateTime,
+    pub local: DateTime,
+    pub reminder_time: Time,
+}
+
+impl<'a> Context<'a> {
+    pub fn new(now: &'a ZonedDateTime, reminder_time: Time) -> Context<'a> {
+        Context {
+            now,
+            local: now.datetime(),
+            reminder_time,
+        }
+    }
+}
+
+pub fn compare(sort: Sort, a: &Item, b: &Item, reminder_time: Time) -> Ordering {
+    let priority = |item: &Item| Reverse(item.priority);
+    let due = |item: &Item| {
+        (
+            item.due.is_none(),
+            item.due.map(|due| due.moment(reminder_time)),
+        )
+    };
+    let created = |item: &Item| (item.created.is_none(), item.created);
+    fn order(item: &Item) -> (bool, Option<&str>) {
+        (item.order.is_none(), item.order.as_deref())
+    }
+    let primary = match sort {
+        Sort::Priority => priority(a)
+            .cmp(&priority(b))
+            .then_with(|| due(a).cmp(&due(b))),
+        Sort::Due => due(a)
+            .cmp(&due(b))
+            .then_with(|| priority(a).cmp(&priority(b))),
+        Sort::Manual => order(a).cmp(&order(b)),
+    };
+    primary
+        .then_with(|| created(a).cmp(&created(b)))
+        .then_with(|| a.id.cmp(&b.id))
+}
+
+fn recently_updated_first(a: &Item, b: &Item) -> Ordering {
+    b.updated.cmp(&a.updated).then_with(|| a.id.cmp(&b.id))
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Moment {
+    pub value: String,
+    pub label: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct DueView {
+    pub value: String,
+    pub label: String,
+    pub status: Option<DueStatus>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct WorkspaceList {
+    pub workspaces: Vec<WorkspaceSummary>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct WorkspaceSummary {
+    pub name: String,
+    pub open: usize,
+    pub overdue: usize,
+    pub due_today: usize,
+    pub notes: usize,
+    pub conflicts: usize,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct TodoList {
+    pub workspace: String,
+    pub sort: Sort,
+    pub open: Vec<TodoRow>,
+    pub done: Vec<TodoRow>,
+    pub counts: TodoCounts,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct TodoCounts {
+    pub open: usize,
+    pub done: usize,
+    pub overdue: usize,
+    pub due_today: usize,
+    pub badge: Option<usize>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct TodoRow {
+    pub id: String,
+    pub text: String,
+    pub done: bool,
+    pub priority: Option<Priority>,
+    pub due: Option<DueView>,
+    pub snoozed_until: Option<Moment>,
+    pub has_details: bool,
+    pub conflict: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub issues: Vec<String>,
+    pub actions: Vec<Action>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct TodoDetail {
+    pub workspace: String,
+    #[serde(flatten)]
+    pub row: TodoRow,
+    pub details: String,
+    pub details_blocks: Vec<Block>,
+    pub created: Option<Moment>,
+    pub updated: Option<Moment>,
+    pub snooze_options: Vec<SnoozeOption>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct NoteList {
+    pub workspace: String,
+    pub notes: Vec<NoteRow>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct NoteRow {
+    pub id: String,
+    pub title: String,
+    pub excerpt: String,
+    pub updated: Option<Moment>,
+    pub checklist: Option<Checklist>,
+    pub conflict: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub issues: Vec<String>,
+    pub actions: Vec<Action>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct NoteDetail {
+    pub workspace: String,
+    #[serde(flatten)]
+    pub row: NoteRow,
+    pub body: String,
+    pub blocks: Vec<Block>,
+    pub plain: String,
+    pub created: Option<Moment>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct ConflictList {
+    pub workspace: String,
+    pub conflicts: Vec<ConflictView>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct ConflictView {
+    pub kind: Kind,
+    pub id: String,
+    pub current: Option<Version>,
+    pub copies: Vec<CopyView>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct CopyView {
+    pub file: String,
+    pub device: String,
+    pub conflicted_at: Option<Moment>,
+    #[serde(flatten)]
+    pub version: Version,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Version {
+    pub title: String,
+    pub body: String,
+    pub done: Option<bool>,
+    pub due: Option<DueView>,
+    pub priority: Option<Priority>,
+    pub updated: Option<Moment>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Reminders {
+    pub active: Vec<Reminder>,
+    pub upcoming: Vec<Reminder>,
+    pub next: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Reminder {
+    pub key: String,
+    pub workspace: String,
+    pub id: String,
+    pub text: String,
+    pub at: String,
+    pub due: DueView,
+    pub snooze_options: Vec<SnoozeOption>,
+}
+
+fn moment(datetime: DateTime, context: &Context) -> Moment {
+    Moment {
+        value: format_local(datetime),
+        label: calendar::local_label(datetime, context.local.date()),
+    }
+}
+
+fn timestamp_moment(timestamp: Option<jiff::Timestamp>, context: &Context) -> Option<Moment> {
+    timestamp.map(|timestamp| Moment {
+        value: format_timestamp(timestamp),
+        label: calendar::timestamp_label(timestamp, context.now),
+    })
+}
+
+fn due_view(item: &Item, context: &Context) -> Option<DueView> {
+    item.due.map(|due| DueView {
+        value: due.to_string(),
+        label: calendar::due_label(due, context.local.date()),
+        status: (!item.done).then(|| calendar::due_status(due, context.local)),
+    })
+}
+
+fn is_snoozed(item: &Item, context: &Context) -> bool {
+    !item.done
+        && item
+            .snoozed_until
+            .is_some_and(|until| until > context.local)
+}
+
+pub fn todo_row(item: &Item, conflict: bool, manual: bool, context: &Context) -> TodoRow {
+    let mut actions = if item.done {
+        vec![
+            Action::Reopen,
+            Action::Edit,
+            Action::Delete,
+            Action::MoveWorkspace,
+        ]
+    } else {
+        let mut open = vec![
+            Action::Complete,
+            Action::Edit,
+            Action::Delete,
+            Action::SetDue,
+            Action::SetPriority,
+        ];
+        if item.due.is_some() {
+            open.push(Action::Snooze);
+        }
+        if manual {
+            open.push(Action::Move);
+        }
+        open.push(Action::MoveWorkspace);
+        open
+    };
+    if conflict {
+        actions.push(Action::ResolveConflict);
+    }
+    TodoRow {
+        id: item.id.clone(),
+        text: item.text().to_string(),
+        done: item.done,
+        priority: item.priority,
+        due: due_view(item, context),
+        snoozed_until: is_snoozed(item, context)
+            .then(|| item.snoozed_until.map(|until| moment(until, context)))
+            .flatten(),
+        has_details: !item.details().is_empty(),
+        conflict,
+        issues: item.issues.clone(),
+        actions,
+    }
+}
+
+fn todo_counts(items: &[Item], context: &Context) -> TodoCounts {
+    let mut counts = TodoCounts::default();
+    for item in items {
+        if item.done {
+            counts.done += 1;
+            continue;
+        }
+        counts.open += 1;
+        match item.due.map(|due| calendar::due_status(due, context.local)) {
+            Some(DueStatus::Overdue) => counts.overdue += 1,
+            Some(DueStatus::Today) => counts.due_today += 1,
+            _ => {}
+        }
+    }
+    let urgent = counts.overdue + counts.due_today;
+    counts.badge = (urgent > 0).then_some(urgent);
+    counts
+}
+
+pub fn todo_list(workspace: &str, loaded: Loaded, sort: Sort, context: &Context) -> TodoList {
+    let counts = todo_counts(&loaded.items, context);
+    let (mut done, mut open): (Vec<&Item>, Vec<&Item>) =
+        loaded.items.iter().partition(|item| item.done);
+    open.sort_by(|a, b| compare(sort, a, b, context.reminder_time));
+    done.sort_by(|a, b| recently_updated_first(a, b));
+    let manual = sort == Sort::Manual;
+    let rows = |items: Vec<&Item>| -> Vec<TodoRow> {
+        items
+            .into_iter()
+            .map(|item| todo_row(item, loaded.has_conflict(&item.id), manual, context))
+            .collect()
+    };
+    TodoList {
+        workspace: workspace.to_string(),
+        sort,
+        open: rows(open),
+        done: rows(done),
+        counts,
+    }
+}
+
+pub fn todo_detail(workspace: &str, item: &Item, conflict: bool, context: &Context) -> TodoDetail {
+    let snooze_options = if item.done || item.due.is_none() {
+        Vec::new()
+    } else {
+        calendar::snooze_options(context.local, context.reminder_time)
+    };
+    TodoDetail {
+        workspace: workspace.to_string(),
+        row: todo_row(item, conflict, false, context),
+        details: item.details().to_string(),
+        details_blocks: markdown::parse(item.details()).blocks,
+        created: timestamp_moment(item.created, context),
+        updated: timestamp_moment(item.updated, context),
+        snooze_options,
+    }
+}
+
+fn note_row(
+    item: &Item,
+    parsed: &markdown::Markdown,
+    conflict: bool,
+    context: &Context,
+) -> NoteRow {
+    let mut actions = vec![Action::Edit, Action::Delete, Action::MoveWorkspace];
+    if conflict {
+        actions.push(Action::ResolveConflict);
+    }
+    NoteRow {
+        id: item.id.clone(),
+        title: parsed.title(),
+        excerpt: parsed.excerpt(),
+        updated: timestamp_moment(item.updated, context),
+        checklist: (parsed.checklist.total > 0).then_some(parsed.checklist),
+        conflict,
+        issues: item.issues.clone(),
+        actions,
+    }
+}
+
+pub fn note_list(workspace: &str, loaded: Loaded, context: &Context) -> NoteList {
+    let mut items: Vec<&Item> = loaded.items.iter().collect();
+    items.sort_by(|a, b| recently_updated_first(a, b));
+    NoteList {
+        workspace: workspace.to_string(),
+        notes: items
+            .into_iter()
+            .map(|item| {
+                note_row(
+                    item,
+                    &markdown::parse(&item.body),
+                    loaded.has_conflict(&item.id),
+                    context,
+                )
+            })
+            .collect(),
+    }
+}
+
+pub fn note_detail(workspace: &str, item: &Item, conflict: bool, context: &Context) -> NoteDetail {
+    let parsed = markdown::parse(&item.body);
+    NoteDetail {
+        workspace: workspace.to_string(),
+        row: note_row(item, &parsed, conflict, context),
+        body: item.body.clone(),
+        plain: parsed.plain(),
+        blocks: parsed.blocks,
+        created: timestamp_moment(item.created, context),
+    }
+}
+
+pub fn workspace_summary(
+    name: &str,
+    todos: &Loaded,
+    notes: &Loaded,
+    context: &Context,
+) -> WorkspaceSummary {
+    let counts = todo_counts(&todos.items, context);
+    WorkspaceSummary {
+        name: name.to_string(),
+        open: counts.open,
+        overdue: counts.overdue,
+        due_today: counts.due_today,
+        notes: notes.items.len(),
+        conflicts: count_conflicted(todos) + count_conflicted(notes),
+    }
+}
+
+fn count_conflicted(loaded: &Loaded) -> usize {
+    let mut ids: Vec<&str> = loaded
+        .conflicts
+        .iter()
+        .map(|copy| copy.item_id.as_str())
+        .collect();
+    ids.dedup();
+    ids.len()
+}
+
+fn version(item: &Item, context: &Context) -> Version {
+    let todo = item.kind == Kind::Todo;
+    Version {
+        title: if todo {
+            item.text().to_string()
+        } else {
+            markdown::parse(&item.body).title()
+        },
+        body: item.body.clone(),
+        done: todo.then_some(item.done),
+        due: due_view(item, context),
+        priority: item.priority,
+        updated: timestamp_moment(item.updated, context),
+    }
+}
+
+pub fn conflict_list(
+    workspace: &str,
+    todos: Loaded,
+    notes: Loaded,
+    context: &Context,
+) -> ConflictList {
+    let mut conflicts: Vec<ConflictView> = Vec::new();
+    for (kind, loaded) in [(Kind::Todo, todos), (Kind::Note, notes)] {
+        for copy in &loaded.conflicts {
+            let copy_view = copy_view(copy, context);
+            match conflicts.last_mut() {
+                Some(last) if last.kind == kind && last.id == copy.item_id => {
+                    last.copies.push(copy_view)
+                }
+                _ => conflicts.push(ConflictView {
+                    kind,
+                    id: copy.item_id.clone(),
+                    current: loaded
+                        .items
+                        .iter()
+                        .find(|item| item.id == copy.item_id)
+                        .map(|item| version(item, context)),
+                    copies: vec![copy_view],
+                }),
+            }
+        }
+    }
+    ConflictList {
+        workspace: workspace.to_string(),
+        conflicts,
+    }
+}
+
+fn copy_view(copy: &ConflictCopy, context: &Context) -> CopyView {
+    CopyView {
+        file: copy.file.clone(),
+        device: copy.device.clone(),
+        conflicted_at: copy.when.map(|when| moment(when, context)),
+        version: version(&copy.version, context),
+    }
+}
+
+pub fn reminders(todos: Vec<(String, Loaded)>, context: &Context) -> Reminders {
+    let mut all: Vec<(DateTime, Reminder)> = Vec::new();
+    for (workspace, loaded) in todos {
+        for item in loaded.items.iter().filter(|item| !item.done) {
+            let Some(due) = item.due else { continue };
+            let due_moment = due.moment(context.reminder_time);
+            let at = item
+                .snoozed_until
+                .filter(|&until| until > due_moment)
+                .unwrap_or(due_moment);
+            let at_text = format_local(at);
+            all.push((
+                at,
+                Reminder {
+                    key: format!("{}@{at_text}", item.id),
+                    workspace: workspace.clone(),
+                    id: item.id.clone(),
+                    text: item.text().to_string(),
+                    at: at_text,
+                    due: due_view(item, context).expect("item has a due date"),
+                    snooze_options: Vec::new(),
+                },
+            ));
+        }
+    }
+    all.sort_by(|(a, x), (b, y)| a.cmp(b).then_with(|| x.key.cmp(&y.key)));
+    let (active, upcoming): (Vec<_>, Vec<_>) =
+        all.into_iter().partition(|(at, _)| *at <= context.local);
+    let next = upcoming.first().map(|(_, reminder)| reminder.at.clone());
+    let snooze_options = calendar::snooze_options(context.local, context.reminder_time);
+    Reminders {
+        active: active
+            .into_iter()
+            .map(|(_, reminder)| Reminder {
+                snooze_options: snooze_options.clone(),
+                ..reminder
+            })
+            .collect(),
+        upcoming: upcoming.into_iter().map(|(_, reminder)| reminder).collect(),
+        next,
+    }
+}

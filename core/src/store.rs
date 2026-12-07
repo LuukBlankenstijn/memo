@@ -1,0 +1,560 @@
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use jiff::civil::DateTime;
+use jiff::{Timestamp, ZonedDateTime};
+
+use crate::env::{Config, Environment};
+use crate::error::{Error, Result};
+use crate::item::{Due, Item, Kind, Priority};
+use crate::views::{self, Sort};
+use crate::{markdown, rank};
+
+const CONFLICT_MARK: &str = ".sync-conflict-";
+const MAX_NAME_LENGTH: usize = 64;
+
+pub struct Store {
+    root: PathBuf,
+    config: Config,
+    env: Box<dyn Environment>,
+}
+
+#[derive(Clone, Debug)]
+pub struct ConflictCopy {
+    pub item_id: String,
+    pub file: String,
+    pub when: Option<DateTime>,
+    pub device: String,
+    pub version: Item,
+}
+
+#[derive(Default)]
+pub struct Loaded {
+    pub items: Vec<Item>,
+    pub conflicts: Vec<ConflictCopy>,
+}
+
+impl Loaded {
+    pub fn has_conflict(&self, id: &str) -> bool {
+        self.conflicts.iter().any(|copy| copy.item_id == id)
+    }
+}
+
+impl Store {
+    pub fn open(
+        root: impl Into<PathBuf>,
+        config: Config,
+        env: Box<dyn Environment>,
+    ) -> Result<Store> {
+        let root = root.into();
+        fs::create_dir_all(&root).map_err(Error::io(&root))?;
+        Ok(Store { root, config, env })
+    }
+
+    pub fn config(&self) -> &Config {
+        &self.config
+    }
+
+    pub fn now(&self) -> ZonedDateTime {
+        self.env.now()
+    }
+
+    fn timestamp(&self) -> Timestamp {
+        self.env.now().timestamp()
+    }
+
+    pub fn workspaces(&self) -> Result<Vec<String>> {
+        let mut names: Vec<String> = fs::read_dir(&self.root)
+            .map_err(Error::io(&self.root))?
+            .filter_map(|entry| {
+                let entry = entry.ok()?;
+                let name = entry.file_name().into_string().ok()?;
+                (!name.starts_with(['.', '~']) && entry.path().is_dir()).then_some(name)
+            })
+            .collect();
+        names.sort_by(|a, b| {
+            a.to_lowercase()
+                .cmp(&b.to_lowercase())
+                .then_with(|| a.cmp(b))
+        });
+        Ok(names)
+    }
+
+    fn workspace_dir(&self, name: &str) -> Result<PathBuf> {
+        check_reference("workspace", name)?;
+        let dir = self.root.join(name);
+        if dir.is_dir() {
+            Ok(dir)
+        } else {
+            Err(Error::NotFound(format!("workspace {name:?}")))
+        }
+    }
+
+    fn check_new_name(&self, name: &str, renaming: Option<&str>) -> Result<()> {
+        let invalid = |reason: &str| {
+            Err(Error::InvalidArgument(format!(
+                "workspace name {name:?} {reason}"
+            )))
+        };
+        let length = name.chars().count();
+        if length == 0 || length > MAX_NAME_LENGTH {
+            return invalid("must be 1 to 64 characters");
+        }
+        if name.trim() != name {
+            return invalid("has leading or trailing whitespace");
+        }
+        if name.starts_with(['.', '~']) {
+            return invalid("starts with . or ~");
+        }
+        if name
+            .chars()
+            .any(|c| c.is_control() || "/\\:*?\"<>|".contains(c))
+        {
+            return invalid("contains a character that is not allowed");
+        }
+        let lower = name.to_lowercase();
+        let taken = self.workspaces()?.into_iter().any(|existing| {
+            existing.to_lowercase() == lower && renaming.is_none_or(|old| old != existing)
+        });
+        if taken {
+            return Err(Error::AlreadyExists(format!("workspace {name:?}")));
+        }
+        Ok(())
+    }
+
+    pub fn create_workspace(&self, name: &str) -> Result<()> {
+        self.check_new_name(name, None)?;
+        let dir = self.root.join(name);
+        for kind in [Kind::Todo, Kind::Note] {
+            let sub = dir.join(kind.dir());
+            fs::create_dir_all(&sub).map_err(Error::io(&sub))?;
+        }
+        Ok(())
+    }
+
+    pub fn rename_workspace(&self, name: &str, new_name: &str) -> Result<()> {
+        let dir = self.workspace_dir(name)?;
+        self.check_new_name(new_name, Some(name))?;
+        let target = self.root.join(new_name);
+        fs::rename(&dir, &target).map_err(Error::io(&target))
+    }
+
+    pub fn delete_workspace(&self, name: &str, force: bool) -> Result<()> {
+        let dir = self.workspace_dir(name)?;
+        if !force {
+            for kind in [Kind::Todo, Kind::Note] {
+                let loaded = self.load_all(name, kind)?;
+                if !loaded.items.is_empty() || !loaded.conflicts.is_empty() {
+                    return Err(Error::NotEmpty(name.to_string()));
+                }
+            }
+        }
+        fs::remove_dir_all(&dir).map_err(Error::io(&dir))
+    }
+
+    pub fn load_all(&self, workspace: &str, kind: Kind) -> Result<Loaded> {
+        let dir = self.workspace_dir(workspace)?.join(kind.dir());
+        let mut loaded = Loaded::default();
+        let entries = match fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(loaded),
+            Err(error) => return Err(Error::io(&dir)(error)),
+        };
+        let mut files: Vec<(String, PathBuf)> = entries
+            .filter_map(|entry| {
+                let entry = entry.ok()?;
+                let name = entry.file_name().into_string().ok()?;
+                let is_item = !name.starts_with(['.', '~']) && name.ends_with(".md");
+                (is_item && entry.path().is_file()).then(|| (name, entry.path()))
+            })
+            .collect();
+        files.sort();
+        for (name, path) in files {
+            match conflict_name(&name) {
+                Some((item_id, when, device)) => {
+                    let version = read_item(&path, kind, item_id.clone())?;
+                    loaded.conflicts.push(ConflictCopy {
+                        item_id,
+                        file: name,
+                        when,
+                        device,
+                        version,
+                    });
+                }
+                None => {
+                    let id = name
+                        .strip_suffix(".md")
+                        .expect("filtered on .md")
+                        .to_string();
+                    loaded.items.push(read_item(&path, kind, id)?);
+                }
+            }
+        }
+        Ok(loaded)
+    }
+
+    fn item_path(&self, workspace: &str, kind: Kind, id: &str) -> Result<PathBuf> {
+        check_reference("id", id)?;
+        Ok(self
+            .workspace_dir(workspace)?
+            .join(kind.dir())
+            .join(format!("{id}.md")))
+    }
+
+    pub fn load(&self, workspace: &str, kind: Kind, id: &str) -> Result<Item> {
+        let path = self.item_path(workspace, kind, id)?;
+        if !path.is_file() {
+            return Err(Error::NotFound(format!("{} {id:?}", kind_name(kind))));
+        }
+        read_item(&path, kind, id.to_string())
+    }
+
+    fn save(&self, workspace: &str, item: &Item) -> Result<()> {
+        let path = self.item_path(workspace, item.kind, &item.id)?;
+        write_atomic(&path, &item.render())
+    }
+
+    fn update(
+        &self,
+        workspace: &str,
+        kind: Kind,
+        id: &str,
+        change: impl FnOnce(&mut Item) -> Result<()>,
+    ) -> Result<Item> {
+        let mut item = self.load(workspace, kind, id)?;
+        change(&mut item)?;
+        item.touch(self.timestamp());
+        self.save(workspace, &item)?;
+        Ok(item)
+    }
+
+    fn create(&self, workspace: &str, kind: Kind, fill: impl FnOnce(&mut Item)) -> Result<Item> {
+        self.workspace_dir(workspace)?;
+        let id = self.env.new_id();
+        if self.item_path(workspace, kind, &id)?.exists() {
+            return Err(Error::AlreadyExists(format!("{} {id:?}", kind_name(kind))));
+        }
+        let mut item = Item::new(kind, id, self.timestamp());
+        fill(&mut item);
+        self.save(workspace, &item)?;
+        Ok(item)
+    }
+
+    pub fn add_todo(
+        &self,
+        workspace: &str,
+        text: &str,
+        details: &str,
+        due: Option<Due>,
+        priority: Option<Priority>,
+    ) -> Result<Item> {
+        check_todo_text(text)?;
+        let last_rank = self
+            .load_all(workspace, Kind::Todo)?
+            .items
+            .into_iter()
+            .filter_map(|item| item.order)
+            .max();
+        self.create(workspace, Kind::Todo, |item| {
+            item.set_todo_body(text, details);
+            item.set_due(due);
+            item.set_priority(priority);
+            item.set_order(rank::between(last_rank.as_deref(), None));
+        })
+    }
+
+    pub fn edit_todo(
+        &self,
+        workspace: &str,
+        id: &str,
+        text: Option<&str>,
+        details: Option<&str>,
+    ) -> Result<Item> {
+        if let Some(text) = text {
+            check_todo_text(text)?;
+        }
+        self.update(workspace, Kind::Todo, id, |item| {
+            let text = text.unwrap_or(item.text()).to_string();
+            let details = details.unwrap_or(item.details()).to_string();
+            item.set_todo_body(&text, &details);
+            Ok(())
+        })
+    }
+
+    pub fn set_done(&self, workspace: &str, id: &str, done: bool) -> Result<Item> {
+        self.update(workspace, Kind::Todo, id, |item| {
+            item.set_done(done);
+            Ok(())
+        })
+    }
+
+    pub fn set_due(&self, workspace: &str, id: &str, due: Option<Due>) -> Result<Item> {
+        self.update(workspace, Kind::Todo, id, |item| {
+            item.set_due(due);
+            item.set_snoozed_until(None);
+            Ok(())
+        })
+    }
+
+    pub fn set_priority(
+        &self,
+        workspace: &str,
+        id: &str,
+        priority: Option<Priority>,
+    ) -> Result<Item> {
+        self.update(workspace, Kind::Todo, id, |item| {
+            item.set_priority(priority);
+            Ok(())
+        })
+    }
+
+    pub fn snooze(&self, workspace: &str, id: &str, until: DateTime) -> Result<Item> {
+        self.update(workspace, Kind::Todo, id, |item| {
+            item.set_snoozed_until(Some(until));
+            Ok(())
+        })
+    }
+
+    pub fn move_todo(&self, workspace: &str, id: &str, position: usize) -> Result<()> {
+        let mut list: Vec<Item> = self
+            .load_all(workspace, Kind::Todo)?
+            .items
+            .into_iter()
+            .filter(|item| !item.done)
+            .collect();
+        list.sort_by(|a, b| views::compare(Sort::Manual, a, b, self.config.reminder_time));
+        let Some(from) = list.iter().position(|item| item.id == id) else {
+            self.load(workspace, Kind::Todo, id)?;
+            return Err(Error::InvalidArgument(format!("todo {id:?} is done")));
+        };
+        let moved = list.remove(from);
+        list.insert(position.min(list.len()), moved);
+        let mut previous: Option<String> = None;
+        for index in 0..list.len() {
+            let rank_of = |item: &Item| (item.id != id).then(|| item.order.clone()).flatten();
+            let above = |rank: &String| previous.as_ref().is_none_or(|p| rank > p);
+            if let Some(rank) = rank_of(&list[index]).filter(above) {
+                previous = Some(rank);
+                continue;
+            }
+            let next = list.get(index + 1).and_then(rank_of).filter(above);
+            let rank = rank::between(previous.as_deref(), next.as_deref());
+            list[index].set_order(rank.clone());
+            self.save(workspace, &list[index])?;
+            previous = Some(rank);
+        }
+        Ok(())
+    }
+
+    pub fn add_note(&self, workspace: &str, body: &str) -> Result<Item> {
+        self.create(workspace, Kind::Note, |item| item.set_note_body(body))
+    }
+
+    pub fn edit_note(&self, workspace: &str, id: &str, body: &str) -> Result<Item> {
+        self.update(workspace, Kind::Note, id, |item| {
+            item.set_note_body(body);
+            Ok(())
+        })
+    }
+
+    pub fn set_check(
+        &self,
+        workspace: &str,
+        id: &str,
+        index: usize,
+        checked: bool,
+    ) -> Result<Item> {
+        self.update(workspace, Kind::Note, id, |item| {
+            item.body = markdown::set_check(&item.body, index, checked)?;
+            Ok(())
+        })
+    }
+
+    fn copies_of(&self, workspace: &str, kind: Kind, id: &str) -> Result<Vec<ConflictCopy>> {
+        Ok(self
+            .load_all(workspace, kind)?
+            .conflicts
+            .into_iter()
+            .filter(|copy| copy.item_id == id)
+            .collect())
+    }
+
+    pub fn delete(&self, workspace: &str, kind: Kind, id: &str) -> Result<()> {
+        let path = self.item_path(workspace, kind, id)?;
+        if !path.is_file() {
+            return Err(Error::NotFound(format!("{} {id:?}", kind_name(kind))));
+        }
+        let dir = path
+            .parent()
+            .expect("item paths have a parent")
+            .to_path_buf();
+        for copy in self.copies_of(workspace, kind, id)? {
+            let copy_path = dir.join(&copy.file);
+            fs::remove_file(&copy_path).map_err(Error::io(&copy_path))?;
+        }
+        fs::remove_file(&path).map_err(Error::io(&path))
+    }
+
+    pub fn move_to_workspace(
+        &self,
+        workspace: &str,
+        kind: Kind,
+        id: &str,
+        target: &str,
+    ) -> Result<()> {
+        let path = self.item_path(workspace, kind, id)?;
+        if !path.is_file() {
+            return Err(Error::NotFound(format!("{} {id:?}", kind_name(kind))));
+        }
+        let target_path = self.item_path(target, kind, id)?;
+        if target_path.exists() {
+            return Err(Error::AlreadyExists(format!(
+                "{} {id:?} in {target:?}",
+                kind_name(kind)
+            )));
+        }
+        let from = path.parent().expect("item paths have a parent");
+        let to = target_path.parent().expect("item paths have a parent");
+        fs::create_dir_all(to).map_err(Error::io(to))?;
+        for copy in self.copies_of(workspace, kind, id)? {
+            let destination = to.join(&copy.file);
+            fs::rename(from.join(&copy.file), &destination).map_err(Error::io(&destination))?;
+        }
+        fs::rename(&path, &target_path).map_err(Error::io(&target_path))
+    }
+
+    pub fn has_conflict(&self, workspace: &str, kind: Kind, id: &str) -> Result<bool> {
+        let dir = self.workspace_dir(workspace)?.join(kind.dir());
+        let prefix = format!("{id}{CONFLICT_MARK}");
+        let entries = match fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            Err(error) => return Err(Error::io(&dir)(error)),
+        };
+        Ok(entries
+            .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+            .any(|name| name.starts_with(&prefix) && name.ends_with(".md")))
+    }
+
+    pub fn resolve_conflict(
+        &self,
+        workspace: &str,
+        kind: Kind,
+        id: &str,
+        keep: &str,
+    ) -> Result<()> {
+        let path = self.item_path(workspace, kind, id)?;
+        let copies = self.copies_of(workspace, kind, id)?;
+        if copies.is_empty() {
+            return Err(Error::NotFound(format!(
+                "conflict for {} {id:?}",
+                kind_name(kind)
+            )));
+        }
+        let dir = path.parent().expect("item paths have a parent");
+        if keep != "current" {
+            let copy = copies
+                .iter()
+                .find(|copy| copy.file == keep)
+                .ok_or_else(|| Error::NotFound(format!("conflict copy {keep:?}")))?;
+            let mut item = copy.version.clone();
+            item.touch(self.timestamp());
+            self.save(workspace, &item)?;
+        }
+        for copy in copies {
+            let copy_path = dir.join(&copy.file);
+            fs::remove_file(&copy_path).map_err(Error::io(&copy_path))?;
+        }
+        Ok(())
+    }
+}
+
+pub fn kind_name(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Todo => "todo",
+        Kind::Note => "note",
+    }
+}
+
+fn check_reference(what: &str, value: &str) -> Result<()> {
+    let valid = !value.is_empty()
+        && !value.starts_with(['.', '~'])
+        && !value.contains(['/', '\\'])
+        && !value.chars().any(char::is_control)
+        && !value.contains(CONFLICT_MARK);
+    if valid {
+        Ok(())
+    } else {
+        Err(Error::InvalidArgument(format!("invalid {what} {value:?}")))
+    }
+}
+
+fn check_todo_text(text: &str) -> Result<()> {
+    let text = text.trim();
+    if text.is_empty() || text.contains('\n') {
+        return Err(Error::InvalidArgument(
+            "todo text must be one non-empty line".to_string(),
+        ));
+    }
+    Ok(())
+}
+
+fn conflict_name(file: &str) -> Option<(String, Option<DateTime>, String)> {
+    let stem = file.strip_suffix(".md")?;
+    let (item_id, rest) = stem.split_once(CONFLICT_MARK)?;
+    let when = rest
+        .get(..15)
+        .and_then(|stamp| DateTime::strptime("%Y%m%d-%H%M%S", stamp).ok());
+    let device = rest.get(16..23).unwrap_or_default().to_string();
+    Some((item_id.to_string(), when, device))
+}
+
+fn read_item(path: &Path, kind: Kind, id: String) -> Result<Item> {
+    let bytes = fs::read(path).map_err(Error::io(path))?;
+    match String::from_utf8(bytes) {
+        Ok(text) => Ok(Item::parse(kind, id, &text)),
+        Err(error) => {
+            let mut item = Item::parse(kind, id, &String::from_utf8_lossy(error.as_bytes()));
+            item.issues.push("file is not valid UTF-8".to_string());
+            Ok(item)
+        }
+    }
+}
+
+fn write_atomic(path: &Path, content: &str) -> Result<()> {
+    let dir = path.parent().expect("item paths have a parent");
+    fs::create_dir_all(dir).map_err(Error::io(dir))?;
+    let temp = dir.join(format!(".memo-{}.tmp", ulid::Ulid::generate()));
+    let written = fs::File::create(&temp)
+        .and_then(|mut file| {
+            file.write_all(content.as_bytes())?;
+            file.sync_all()
+        })
+        .and_then(|()| fs::rename(&temp, path));
+    if let Err(error) = written {
+        let _ = fs::remove_file(&temp);
+        return Err(Error::io(path)(error));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_conflict_copy_names() {
+        let (item_id, when, device) =
+            conflict_name("01ABC.sync-conflict-20261207-101500-ABCDEF7.md").unwrap();
+        assert_eq!(item_id, "01ABC");
+        assert_eq!(device, "ABCDEF7");
+        assert_eq!(when.unwrap().to_string(), "2026-12-07T10:15:00");
+        let (nested, ..) = conflict_name(
+            "X.sync-conflict-20261207-101500-ABCDEF7.sync-conflict-20261208-101500-BBBBBB2.md",
+        )
+        .unwrap();
+        assert_eq!(nested, "X");
+        assert!(conflict_name("plain.md").is_none());
+    }
+}

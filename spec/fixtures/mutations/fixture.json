@@ -1,0 +1,1193 @@
+{
+  "description": "Every mutation, with the files it writes: creating, editing, completing, snoozing, due changes, manual order with unranked todos, checklists, conflict resolution, moves, deletes, workspace management and error codes.",
+  "now": "2026-12-07T10:00:00+01:00[+01:00]",
+  "ids": [
+    "01JF00000000000000000000T9",
+    "01JF00000000000000000000N9"
+  ],
+  "steps": [
+    {
+      "request": {
+        "op": "add_todo",
+        "workspace": "work",
+        "text": "  Ninth  ",
+        "details": "Some *details*",
+        "due": "2026-12-09",
+        "priority": "high"
+      },
+      "response": {
+        "workspace": "work",
+        "id": "01JF00000000000000000000T9",
+        "text": "Ninth",
+        "done": false,
+        "priority": "high",
+        "due": {
+          "value": "2026-12-09",
+          "label": "Wednesday",
+          "status": "upcoming"
+        },
+        "snoozed_until": null,
+        "has_details": true,
+        "conflict": false,
+        "actions": [
+          "complete",
+          "edit",
+          "delete",
+          "set_due",
+          "set_priority",
+          "snooze",
+          "move_workspace"
+        ],
+        "details": "Some *details*",
+        "details_blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Some "
+              },
+              {
+                "type": "emphasis",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "details"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "created": {
+          "value": "2026-12-07T09:00:00Z",
+          "label": "10:00"
+        },
+        "updated": {
+          "value": "2026-12-07T09:00:00Z",
+          "label": "10:00"
+        },
+        "snooze_options": [
+          {
+            "label": "In 1 hour",
+            "until": "2026-12-07T11:00"
+          },
+          {
+            "label": "This evening",
+            "until": "2026-12-07T18:00"
+          },
+          {
+            "label": "Tomorrow",
+            "until": "2026-12-08T09:00"
+          },
+          {
+            "label": "Next week",
+            "until": "2026-12-14T09:00"
+          }
+        ]
+      },
+      "files": {
+        "work/todo/01JF00000000000000000000T9.md": "---\nid: 01JF00000000000000000000T9\ndone: false\ndue: 2026-12-09\npriority: high\norder: s\ncreated: 2026-12-07T09:00:00Z\nupdated: 2026-12-07T09:00:00Z\n---\nNinth\n\nSome *details*\n"
+      }
+    },
+    {
+      "request": {
+        "op": "todos",
+        "workspace": "work",
+        "sort": "manual"
+      },
+      "response": {
+        "workspace": "work",
+        "sort": "manual",
+        "open": [
+          {
+            "id": "01JF00000000000000000000T1",
+            "text": "First",
+            "done": false,
+            "priority": null,
+            "due": null,
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "move",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T2",
+            "text": "Second",
+            "done": false,
+            "priority": null,
+            "due": {
+              "value": "2026-12-07",
+              "label": "Today",
+              "status": "today"
+            },
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "snooze",
+              "move",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T9",
+            "text": "Ninth",
+            "done": false,
+            "priority": "high",
+            "due": {
+              "value": "2026-12-09",
+              "label": "Wednesday",
+              "status": "upcoming"
+            },
+            "snoozed_until": null,
+            "has_details": true,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "snooze",
+              "move",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T3",
+            "text": "Third, unranked",
+            "done": false,
+            "priority": null,
+            "due": null,
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "move",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T4",
+            "text": "Fourth, unranked",
+            "done": false,
+            "priority": null,
+            "due": null,
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "move",
+              "move_workspace"
+            ]
+          }
+        ],
+        "done": [],
+        "counts": {
+          "open": 5,
+          "done": 0,
+          "overdue": 0,
+          "due_today": 1,
+          "badge": 1
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "move_todo",
+        "workspace": "work",
+        "id": "01JF00000000000000000000T4",
+        "position": 0
+      },
+      "response": {
+        "workspace": "work",
+        "sort": "manual",
+        "open": [
+          {
+            "id": "01JF00000000000000000000T4",
+            "text": "Fourth, unranked",
+            "done": false,
+            "priority": null,
+            "due": null,
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "move",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T1",
+            "text": "First",
+            "done": false,
+            "priority": null,
+            "due": null,
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "move",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T2",
+            "text": "Second",
+            "done": false,
+            "priority": null,
+            "due": {
+              "value": "2026-12-07",
+              "label": "Today",
+              "status": "today"
+            },
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "snooze",
+              "move",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T9",
+            "text": "Ninth",
+            "done": false,
+            "priority": "high",
+            "due": {
+              "value": "2026-12-09",
+              "label": "Wednesday",
+              "status": "upcoming"
+            },
+            "snoozed_until": null,
+            "has_details": true,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "snooze",
+              "move",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T3",
+            "text": "Third, unranked",
+            "done": false,
+            "priority": null,
+            "due": null,
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "move",
+              "move_workspace"
+            ]
+          }
+        ],
+        "done": [],
+        "counts": {
+          "open": 5,
+          "done": 0,
+          "overdue": 0,
+          "due_today": 1,
+          "badge": 1
+        }
+      },
+      "files": {
+        "work/todo/01JF00000000000000000000T1.md": "---\nid: 01JF00000000000000000000T1\ndone: false\norder: V\ncreated: 2026-12-01T08:00:00Z\nupdated: 2026-12-01T08:00:00Z\n---\nFirst\n",
+        "work/todo/01JF00000000000000000000T3.md": "---\nid: 01JF00000000000000000000T3\ndone: false\norder: w\ncreated: 2026-12-01T08:02:00Z\nupdated: 2026-12-01T08:02:00Z\ncolour: blue\n---\nThird, unranked\n",
+        "work/todo/01JF00000000000000000000T4.md": "---\nid: 01JF00000000000000000000T4\ndone: false\norder: F\ncreated: 2026-12-01T08:03:00Z\nupdated: 2026-12-01T08:03:00Z\n---\nFourth, unranked\n"
+      }
+    },
+    {
+      "now": "2026-12-07T10:05:00+01:00[+01:00]",
+      "request": {
+        "op": "complete",
+        "workspace": "work",
+        "id": "01JF00000000000000000000T1"
+      },
+      "response": {
+        "workspace": "work",
+        "id": "01JF00000000000000000000T1",
+        "text": "First",
+        "done": true,
+        "priority": null,
+        "due": null,
+        "snoozed_until": null,
+        "has_details": false,
+        "conflict": false,
+        "actions": [
+          "reopen",
+          "edit",
+          "delete",
+          "move_workspace"
+        ],
+        "details": "",
+        "details_blocks": [],
+        "created": {
+          "value": "2026-12-01T08:00:00Z",
+          "label": "1 Dec"
+        },
+        "updated": {
+          "value": "2026-12-07T09:05:00Z",
+          "label": "10:05"
+        },
+        "snooze_options": []
+      },
+      "files": {
+        "work/todo/01JF00000000000000000000T1.md": "---\nid: 01JF00000000000000000000T1\ndone: true\norder: V\ncreated: 2026-12-01T08:00:00Z\nupdated: 2026-12-07T09:05:00Z\n---\nFirst\n"
+      }
+    },
+    {
+      "request": {
+        "op": "move_todo",
+        "workspace": "work",
+        "id": "01JF00000000000000000000T1",
+        "position": 0
+      },
+      "response": {
+        "error": {
+          "code": "invalid_argument"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "snooze",
+        "workspace": "work",
+        "id": "01JF00000000000000000000T2",
+        "until": "2026-12-07T18:00"
+      },
+      "response": {
+        "workspace": "work",
+        "id": "01JF00000000000000000000T2",
+        "text": "Second",
+        "done": false,
+        "priority": null,
+        "due": {
+          "value": "2026-12-07",
+          "label": "Today",
+          "status": "today"
+        },
+        "snoozed_until": {
+          "value": "2026-12-07T18:00",
+          "label": "Today 18:00"
+        },
+        "has_details": false,
+        "conflict": false,
+        "actions": [
+          "complete",
+          "edit",
+          "delete",
+          "set_due",
+          "set_priority",
+          "snooze",
+          "move_workspace"
+        ],
+        "details": "",
+        "details_blocks": [],
+        "created": {
+          "value": "2026-12-01T08:01:00Z",
+          "label": "1 Dec"
+        },
+        "updated": {
+          "value": "2026-12-07T09:05:00Z",
+          "label": "10:05"
+        },
+        "snooze_options": [
+          {
+            "label": "In 1 hour",
+            "until": "2026-12-07T11:05"
+          },
+          {
+            "label": "This evening",
+            "until": "2026-12-07T18:00"
+          },
+          {
+            "label": "Tomorrow",
+            "until": "2026-12-08T09:00"
+          },
+          {
+            "label": "Next week",
+            "until": "2026-12-14T09:00"
+          }
+        ]
+      },
+      "files": {
+        "work/todo/01JF00000000000000000000T2.md": "---\nid: 01JF00000000000000000000T2\ndone: false\ndue: 2026-12-07\norder: k\nsnoozed_until: 2026-12-07T18:00\ncreated: 2026-12-01T08:01:00Z\nupdated: 2026-12-07T09:05:00Z\n---\nSecond\n"
+      }
+    },
+    {
+      "request": {
+        "op": "set_due",
+        "workspace": "work",
+        "id": "01JF00000000000000000000T2",
+        "due": "2026-12-08T09:15"
+      },
+      "response": {
+        "workspace": "work",
+        "id": "01JF00000000000000000000T2",
+        "text": "Second",
+        "done": false,
+        "priority": null,
+        "due": {
+          "value": "2026-12-08T09:15",
+          "label": "Tomorrow 09:15",
+          "status": "tomorrow"
+        },
+        "snoozed_until": null,
+        "has_details": false,
+        "conflict": false,
+        "actions": [
+          "complete",
+          "edit",
+          "delete",
+          "set_due",
+          "set_priority",
+          "snooze",
+          "move_workspace"
+        ],
+        "details": "",
+        "details_blocks": [],
+        "created": {
+          "value": "2026-12-01T08:01:00Z",
+          "label": "1 Dec"
+        },
+        "updated": {
+          "value": "2026-12-07T09:05:00Z",
+          "label": "10:05"
+        },
+        "snooze_options": [
+          {
+            "label": "In 1 hour",
+            "until": "2026-12-07T11:05"
+          },
+          {
+            "label": "This evening",
+            "until": "2026-12-07T18:00"
+          },
+          {
+            "label": "Tomorrow",
+            "until": "2026-12-08T09:00"
+          },
+          {
+            "label": "Next week",
+            "until": "2026-12-14T09:00"
+          }
+        ]
+      },
+      "files": {
+        "work/todo/01JF00000000000000000000T2.md": "---\nid: 01JF00000000000000000000T2\ndone: false\ndue: 2026-12-08T09:15\norder: k\ncreated: 2026-12-01T08:01:00Z\nupdated: 2026-12-07T09:05:00Z\n---\nSecond\n"
+      }
+    },
+    {
+      "request": {
+        "op": "edit_todo",
+        "workspace": "work",
+        "id": "01JF00000000000000000000T2",
+        "text": "Second, edited"
+      },
+      "response": {
+        "workspace": "work",
+        "id": "01JF00000000000000000000T2",
+        "text": "Second, edited",
+        "done": false,
+        "priority": null,
+        "due": {
+          "value": "2026-12-08T09:15",
+          "label": "Tomorrow 09:15",
+          "status": "tomorrow"
+        },
+        "snoozed_until": null,
+        "has_details": false,
+        "conflict": false,
+        "actions": [
+          "complete",
+          "edit",
+          "delete",
+          "set_due",
+          "set_priority",
+          "snooze",
+          "move_workspace"
+        ],
+        "details": "",
+        "details_blocks": [],
+        "created": {
+          "value": "2026-12-01T08:01:00Z",
+          "label": "1 Dec"
+        },
+        "updated": {
+          "value": "2026-12-07T09:05:00Z",
+          "label": "10:05"
+        },
+        "snooze_options": [
+          {
+            "label": "In 1 hour",
+            "until": "2026-12-07T11:05"
+          },
+          {
+            "label": "This evening",
+            "until": "2026-12-07T18:00"
+          },
+          {
+            "label": "Tomorrow",
+            "until": "2026-12-08T09:00"
+          },
+          {
+            "label": "Next week",
+            "until": "2026-12-14T09:00"
+          }
+        ]
+      },
+      "files": {
+        "work/todo/01JF00000000000000000000T2.md": "---\nid: 01JF00000000000000000000T2\ndone: false\ndue: 2026-12-08T09:15\norder: k\ncreated: 2026-12-01T08:01:00Z\nupdated: 2026-12-07T09:05:00Z\n---\nSecond, edited\n"
+      }
+    },
+    {
+      "request": {
+        "op": "set_priority",
+        "workspace": "work",
+        "id": "01JF00000000000000000000T9",
+        "priority": null
+      },
+      "response": {
+        "workspace": "work",
+        "id": "01JF00000000000000000000T9",
+        "text": "Ninth",
+        "done": false,
+        "priority": null,
+        "due": {
+          "value": "2026-12-09",
+          "label": "Wednesday",
+          "status": "upcoming"
+        },
+        "snoozed_until": null,
+        "has_details": true,
+        "conflict": false,
+        "actions": [
+          "complete",
+          "edit",
+          "delete",
+          "set_due",
+          "set_priority",
+          "snooze",
+          "move_workspace"
+        ],
+        "details": "Some *details*",
+        "details_blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Some "
+              },
+              {
+                "type": "emphasis",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "details"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "created": {
+          "value": "2026-12-07T09:00:00Z",
+          "label": "10:00"
+        },
+        "updated": {
+          "value": "2026-12-07T09:05:00Z",
+          "label": "10:05"
+        },
+        "snooze_options": [
+          {
+            "label": "In 1 hour",
+            "until": "2026-12-07T11:05"
+          },
+          {
+            "label": "This evening",
+            "until": "2026-12-07T18:00"
+          },
+          {
+            "label": "Tomorrow",
+            "until": "2026-12-08T09:00"
+          },
+          {
+            "label": "Next week",
+            "until": "2026-12-14T09:00"
+          }
+        ]
+      },
+      "files": {
+        "work/todo/01JF00000000000000000000T9.md": "---\nid: 01JF00000000000000000000T9\ndone: false\ndue: 2026-12-09\norder: s\ncreated: 2026-12-07T09:00:00Z\nupdated: 2026-12-07T09:05:00Z\n---\nNinth\n\nSome *details*\n"
+      }
+    },
+    {
+      "request": {
+        "op": "reopen",
+        "workspace": "work",
+        "id": "01JF00000000000000000000T1"
+      },
+      "response": {
+        "workspace": "work",
+        "id": "01JF00000000000000000000T1",
+        "text": "First",
+        "done": false,
+        "priority": null,
+        "due": null,
+        "snoozed_until": null,
+        "has_details": false,
+        "conflict": false,
+        "actions": [
+          "complete",
+          "edit",
+          "delete",
+          "set_due",
+          "set_priority",
+          "move_workspace"
+        ],
+        "details": "",
+        "details_blocks": [],
+        "created": {
+          "value": "2026-12-01T08:00:00Z",
+          "label": "1 Dec"
+        },
+        "updated": {
+          "value": "2026-12-07T09:05:00Z",
+          "label": "10:05"
+        },
+        "snooze_options": []
+      }
+    },
+    {
+      "request": {
+        "op": "set_check",
+        "workspace": "work",
+        "id": "01JF00000000000000000000N1",
+        "index": 1,
+        "checked": true
+      },
+      "response": {
+        "workspace": "work",
+        "id": "01JF00000000000000000000N1",
+        "title": "Packing",
+        "excerpt": "☐ socks ☑ charger",
+        "updated": {
+          "value": "2026-12-07T09:05:00Z",
+          "label": "10:05"
+        },
+        "checklist": {
+          "done": 1,
+          "total": 2
+        },
+        "conflict": false,
+        "actions": [
+          "edit",
+          "delete",
+          "move_workspace"
+        ],
+        "body": "# Packing\n\n- [ ] socks\n- [x] charger\n",
+        "blocks": [
+          {
+            "type": "heading",
+            "level": 1,
+            "content": [
+              {
+                "type": "text",
+                "text": "Packing"
+              }
+            ]
+          },
+          {
+            "type": "list",
+            "ordered": false,
+            "start": null,
+            "items": [
+              {
+                "check": {
+                  "index": 0,
+                  "checked": false
+                },
+                "blocks": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "socks"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "check": {
+                  "index": 1,
+                  "checked": true
+                },
+                "blocks": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "charger"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "plain": "Packing\n☐ socks\n☑ charger",
+        "created": {
+          "value": "2026-12-01T10:00:00Z",
+          "label": "1 Dec"
+        }
+      },
+      "files": {
+        "work/notes/01JF00000000000000000000N1.md": "---\nid: 01JF00000000000000000000N1\ncreated: 2026-12-01T10:00:00Z\nupdated: 2026-12-07T09:05:00Z\n---\n# Packing\n\n- [ ] socks\n- [x] charger\n"
+      }
+    },
+    {
+      "request": {
+        "op": "set_check",
+        "workspace": "work",
+        "id": "01JF00000000000000000000N1",
+        "index": 5,
+        "checked": true
+      },
+      "response": {
+        "error": {
+          "code": "not_found"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "resolve_conflict",
+        "workspace": "work",
+        "kind": "note",
+        "id": "01JF00000000000000000000N2",
+        "keep": "01JF00000000000000000000N2.sync-conflict-20261206-120000-ABCDEF7.md"
+      },
+      "response": {
+        "workspace": "work",
+        "conflicts": []
+      },
+      "files": {
+        "work/notes/01JF00000000000000000000N2.md": "---\nid: 01JF00000000000000000000N2\ncreated: 2026-12-01T10:00:00Z\nupdated: 2026-12-07T09:05:00Z\n---\n# Recipe\n\nFlour, water, salt.\n",
+        "work/notes/01JF00000000000000000000N2.sync-conflict-20261206-120000-ABCDEF7.md": null
+      }
+    },
+    {
+      "request": {
+        "op": "add_note",
+        "workspace": "work",
+        "body": "# Fresh\n\nNew note."
+      },
+      "response": {
+        "workspace": "work",
+        "id": "01JF00000000000000000000N9",
+        "title": "Fresh",
+        "excerpt": "New note.",
+        "updated": {
+          "value": "2026-12-07T09:05:00Z",
+          "label": "10:05"
+        },
+        "checklist": null,
+        "conflict": false,
+        "actions": [
+          "edit",
+          "delete",
+          "move_workspace"
+        ],
+        "body": "# Fresh\n\nNew note.\n",
+        "blocks": [
+          {
+            "type": "heading",
+            "level": 1,
+            "content": [
+              {
+                "type": "text",
+                "text": "Fresh"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "New note."
+              }
+            ]
+          }
+        ],
+        "plain": "Fresh\nNew note.",
+        "created": {
+          "value": "2026-12-07T09:05:00Z",
+          "label": "10:05"
+        }
+      },
+      "files": {
+        "work/notes/01JF00000000000000000000N9.md": "---\nid: 01JF00000000000000000000N9\ncreated: 2026-12-07T09:05:00Z\nupdated: 2026-12-07T09:05:00Z\n---\n# Fresh\n\nNew note.\n"
+      }
+    },
+    {
+      "request": {
+        "op": "edit_note",
+        "workspace": "work",
+        "id": "01JF00000000000000000000N9",
+        "body": "# Fresh\n\nEdited.\n\n\n"
+      },
+      "response": {
+        "workspace": "work",
+        "id": "01JF00000000000000000000N9",
+        "title": "Fresh",
+        "excerpt": "Edited.",
+        "updated": {
+          "value": "2026-12-07T09:05:00Z",
+          "label": "10:05"
+        },
+        "checklist": null,
+        "conflict": false,
+        "actions": [
+          "edit",
+          "delete",
+          "move_workspace"
+        ],
+        "body": "# Fresh\n\nEdited.\n",
+        "blocks": [
+          {
+            "type": "heading",
+            "level": 1,
+            "content": [
+              {
+                "type": "text",
+                "text": "Fresh"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Edited."
+              }
+            ]
+          }
+        ],
+        "plain": "Fresh\nEdited.",
+        "created": {
+          "value": "2026-12-07T09:05:00Z",
+          "label": "10:05"
+        }
+      },
+      "files": {
+        "work/notes/01JF00000000000000000000N9.md": "---\nid: 01JF00000000000000000000N9\ncreated: 2026-12-07T09:05:00Z\nupdated: 2026-12-07T09:05:00Z\n---\n# Fresh\n\nEdited.\n"
+      }
+    },
+    {
+      "request": {
+        "op": "move_to_workspace",
+        "workspace": "work",
+        "kind": "todo",
+        "id": "01JF00000000000000000000T3",
+        "to": "personal"
+      },
+      "response": {
+        "workspace": "personal",
+        "id": "01JF00000000000000000000T3",
+        "text": "Third, unranked",
+        "done": false,
+        "priority": null,
+        "due": null,
+        "snoozed_until": null,
+        "has_details": false,
+        "conflict": false,
+        "actions": [
+          "complete",
+          "edit",
+          "delete",
+          "set_due",
+          "set_priority",
+          "move_workspace"
+        ],
+        "details": "",
+        "details_blocks": [],
+        "created": {
+          "value": "2026-12-01T08:02:00Z",
+          "label": "1 Dec"
+        },
+        "updated": {
+          "value": "2026-12-01T08:02:00Z",
+          "label": "1 Dec"
+        },
+        "snooze_options": []
+      },
+      "files": {
+        "work/todo/01JF00000000000000000000T3.md": null,
+        "personal/todo/01JF00000000000000000000T3.md": "---\nid: 01JF00000000000000000000T3\ndone: false\norder: w\ncreated: 2026-12-01T08:02:00Z\nupdated: 2026-12-01T08:02:00Z\ncolour: blue\n---\nThird, unranked\n"
+      }
+    },
+    {
+      "request": {
+        "op": "delete",
+        "workspace": "work",
+        "kind": "todo",
+        "id": "01JF00000000000000000000T4"
+      },
+      "response": {
+        "ok": true
+      },
+      "files": {
+        "work/todo/01JF00000000000000000000T4.md": null
+      }
+    },
+    {
+      "request": {
+        "op": "create_workspace",
+        "name": "Ideas"
+      },
+      "response": {
+        "workspaces": [
+          {
+            "name": "Ideas",
+            "open": 0,
+            "overdue": 0,
+            "due_today": 0,
+            "notes": 0,
+            "conflicts": 0
+          },
+          {
+            "name": "personal",
+            "open": 1,
+            "overdue": 0,
+            "due_today": 0,
+            "notes": 0,
+            "conflicts": 0
+          },
+          {
+            "name": "work",
+            "open": 3,
+            "overdue": 0,
+            "due_today": 0,
+            "notes": 3,
+            "conflicts": 0
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "op": "rename_workspace",
+        "name": "Ideas",
+        "new_name": "ideas"
+      },
+      "response": {
+        "workspaces": [
+          {
+            "name": "ideas",
+            "open": 0,
+            "overdue": 0,
+            "due_today": 0,
+            "notes": 0,
+            "conflicts": 0
+          },
+          {
+            "name": "personal",
+            "open": 1,
+            "overdue": 0,
+            "due_today": 0,
+            "notes": 0,
+            "conflicts": 0
+          },
+          {
+            "name": "work",
+            "open": 3,
+            "overdue": 0,
+            "due_today": 0,
+            "notes": 3,
+            "conflicts": 0
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "op": "create_workspace",
+        "name": "IDEAS"
+      },
+      "response": {
+        "error": {
+          "code": "already_exists"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "create_workspace",
+        "name": ".hidden"
+      },
+      "response": {
+        "error": {
+          "code": "invalid_argument"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "create_workspace",
+        "name": "a/b"
+      },
+      "response": {
+        "error": {
+          "code": "invalid_argument"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "delete_workspace",
+        "name": "work"
+      },
+      "response": {
+        "error": {
+          "code": "not_empty"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "delete_workspace",
+        "name": "ideas"
+      },
+      "response": {
+        "workspaces": [
+          {
+            "name": "personal",
+            "open": 1,
+            "overdue": 0,
+            "due_today": 0,
+            "notes": 0,
+            "conflicts": 0
+          },
+          {
+            "name": "work",
+            "open": 3,
+            "overdue": 0,
+            "due_today": 0,
+            "notes": 3,
+            "conflicts": 0
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "op": "todo",
+        "workspace": "work",
+        "id": "missing"
+      },
+      "response": {
+        "error": {
+          "code": "not_found"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "add_todo",
+        "workspace": "work",
+        "text": "   "
+      },
+      "response": {
+        "error": {
+          "code": "invalid_argument"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "add_todo",
+        "workspace": "work",
+        "text": "Later",
+        "due": "tomorrow"
+      },
+      "response": {
+        "error": {
+          "code": "invalid_argument"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "resolve_conflict",
+        "workspace": "work",
+        "kind": "note",
+        "id": "01JF00000000000000000000N2",
+        "keep": "current"
+      },
+      "response": {
+        "error": {
+          "code": "not_found"
+        }
+      }
+    }
+  ]
+}

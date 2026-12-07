@@ -1,0 +1,1606 @@
+{
+  "description": "Read-only views over a data folder with every kind of item: due statuses, sort modes, snoozes, done todos, hand-made and invalid files, conflict copies, notes with Markdown, search and reminders.",
+  "now": "2026-12-07T10:00:00+01:00[+01:00]",
+  "config": {
+    "reminder_time": "09:00"
+  },
+  "steps": [
+    {
+      "request": {
+        "op": "workspaces"
+      },
+      "response": {
+        "workspaces": [
+          {
+            "name": "Archive",
+            "open": 0,
+            "overdue": 0,
+            "due_today": 0,
+            "notes": 0,
+            "conflicts": 0
+          },
+          {
+            "name": "personal",
+            "open": 1,
+            "overdue": 0,
+            "due_today": 1,
+            "notes": 0,
+            "conflicts": 0
+          },
+          {
+            "name": "work",
+            "open": 7,
+            "overdue": 1,
+            "due_today": 1,
+            "notes": 3,
+            "conflicts": 1
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "op": "todos",
+        "workspace": "work"
+      },
+      "response": {
+        "workspace": "work",
+        "sort": "priority",
+        "open": [
+          {
+            "id": "01JF00000000000000000000T1",
+            "text": "Call the plumber",
+            "done": false,
+            "priority": "high",
+            "due": {
+              "value": "2026-12-07T14:00",
+              "label": "Today 14:00",
+              "status": "today"
+            },
+            "snoozed_until": null,
+            "has_details": true,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "snooze",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T2",
+            "text": "Pay rent",
+            "done": false,
+            "priority": "medium",
+            "due": {
+              "value": "2026-12-05",
+              "label": "5 Dec",
+              "status": "overdue"
+            },
+            "snoozed_until": {
+              "value": "2026-12-07T12:00",
+              "label": "Today 12:00"
+            },
+            "has_details": false,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "snooze",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T3",
+            "text": "Buy milk",
+            "done": false,
+            "priority": "low",
+            "due": null,
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": true,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "move_workspace",
+              "resolve_conflict"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T7",
+            "text": "Fix bike",
+            "done": false,
+            "priority": null,
+            "due": {
+              "value": "2026-12-08",
+              "label": "Tomorrow",
+              "status": "tomorrow"
+            },
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": false,
+            "issues": [
+              "invalid priority \"urgent\""
+            ],
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "snooze",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T8",
+            "text": "Dentist",
+            "done": false,
+            "priority": null,
+            "due": {
+              "value": "2026-12-10T09:30",
+              "label": "Thursday 09:30",
+              "status": "upcoming"
+            },
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "snooze",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T4",
+            "text": "Renew passport",
+            "done": false,
+            "priority": null,
+            "due": {
+              "value": "2026-12-20",
+              "label": "20 Dec",
+              "status": "later"
+            },
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "snooze",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "groceries",
+            "text": "Eggs",
+            "done": false,
+            "priority": null,
+            "due": null,
+            "snoozed_until": null,
+            "has_details": true,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "move_workspace"
+            ]
+          }
+        ],
+        "done": [
+          {
+            "id": "01JF00000000000000000000T5",
+            "text": "Book flights",
+            "done": true,
+            "priority": null,
+            "due": {
+              "value": "2026-12-03",
+              "label": "3 Dec",
+              "status": null
+            },
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": false,
+            "actions": [
+              "reopen",
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T6",
+            "text": "Old task",
+            "done": true,
+            "priority": null,
+            "due": null,
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": false,
+            "actions": [
+              "reopen",
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          }
+        ],
+        "counts": {
+          "open": 7,
+          "done": 2,
+          "overdue": 1,
+          "due_today": 1,
+          "badge": 2
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "todos",
+        "workspace": "work",
+        "sort": "due"
+      },
+      "response": {
+        "workspace": "work",
+        "sort": "due",
+        "open": [
+          {
+            "id": "01JF00000000000000000000T2",
+            "text": "Pay rent",
+            "done": false,
+            "priority": "medium",
+            "due": {
+              "value": "2026-12-05",
+              "label": "5 Dec",
+              "status": "overdue"
+            },
+            "snoozed_until": {
+              "value": "2026-12-07T12:00",
+              "label": "Today 12:00"
+            },
+            "has_details": false,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "snooze",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T1",
+            "text": "Call the plumber",
+            "done": false,
+            "priority": "high",
+            "due": {
+              "value": "2026-12-07T14:00",
+              "label": "Today 14:00",
+              "status": "today"
+            },
+            "snoozed_until": null,
+            "has_details": true,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "snooze",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T7",
+            "text": "Fix bike",
+            "done": false,
+            "priority": null,
+            "due": {
+              "value": "2026-12-08",
+              "label": "Tomorrow",
+              "status": "tomorrow"
+            },
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": false,
+            "issues": [
+              "invalid priority \"urgent\""
+            ],
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "snooze",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T8",
+            "text": "Dentist",
+            "done": false,
+            "priority": null,
+            "due": {
+              "value": "2026-12-10T09:30",
+              "label": "Thursday 09:30",
+              "status": "upcoming"
+            },
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "snooze",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T4",
+            "text": "Renew passport",
+            "done": false,
+            "priority": null,
+            "due": {
+              "value": "2026-12-20",
+              "label": "20 Dec",
+              "status": "later"
+            },
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "snooze",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T3",
+            "text": "Buy milk",
+            "done": false,
+            "priority": "low",
+            "due": null,
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": true,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "move_workspace",
+              "resolve_conflict"
+            ]
+          },
+          {
+            "id": "groceries",
+            "text": "Eggs",
+            "done": false,
+            "priority": null,
+            "due": null,
+            "snoozed_until": null,
+            "has_details": true,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "move_workspace"
+            ]
+          }
+        ],
+        "done": [
+          {
+            "id": "01JF00000000000000000000T5",
+            "text": "Book flights",
+            "done": true,
+            "priority": null,
+            "due": {
+              "value": "2026-12-03",
+              "label": "3 Dec",
+              "status": null
+            },
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": false,
+            "actions": [
+              "reopen",
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T6",
+            "text": "Old task",
+            "done": true,
+            "priority": null,
+            "due": null,
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": false,
+            "actions": [
+              "reopen",
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          }
+        ],
+        "counts": {
+          "open": 7,
+          "done": 2,
+          "overdue": 1,
+          "due_today": 1,
+          "badge": 2
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "todos",
+        "workspace": "work",
+        "sort": "manual"
+      },
+      "response": {
+        "workspace": "work",
+        "sort": "manual",
+        "open": [
+          {
+            "id": "01JF00000000000000000000T3",
+            "text": "Buy milk",
+            "done": false,
+            "priority": "low",
+            "due": null,
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": true,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "move",
+              "move_workspace",
+              "resolve_conflict"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T1",
+            "text": "Call the plumber",
+            "done": false,
+            "priority": "high",
+            "due": {
+              "value": "2026-12-07T14:00",
+              "label": "Today 14:00",
+              "status": "today"
+            },
+            "snoozed_until": null,
+            "has_details": true,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "snooze",
+              "move",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T4",
+            "text": "Renew passport",
+            "done": false,
+            "priority": null,
+            "due": {
+              "value": "2026-12-20",
+              "label": "20 Dec",
+              "status": "later"
+            },
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "snooze",
+              "move",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T2",
+            "text": "Pay rent",
+            "done": false,
+            "priority": "medium",
+            "due": {
+              "value": "2026-12-05",
+              "label": "5 Dec",
+              "status": "overdue"
+            },
+            "snoozed_until": {
+              "value": "2026-12-07T12:00",
+              "label": "Today 12:00"
+            },
+            "has_details": false,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "snooze",
+              "move",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T7",
+            "text": "Fix bike",
+            "done": false,
+            "priority": null,
+            "due": {
+              "value": "2026-12-08",
+              "label": "Tomorrow",
+              "status": "tomorrow"
+            },
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": false,
+            "issues": [
+              "invalid priority \"urgent\""
+            ],
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "snooze",
+              "move",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T8",
+            "text": "Dentist",
+            "done": false,
+            "priority": null,
+            "due": {
+              "value": "2026-12-10T09:30",
+              "label": "Thursday 09:30",
+              "status": "upcoming"
+            },
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "snooze",
+              "move",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "groceries",
+            "text": "Eggs",
+            "done": false,
+            "priority": null,
+            "due": null,
+            "snoozed_until": null,
+            "has_details": true,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "move",
+              "move_workspace"
+            ]
+          }
+        ],
+        "done": [
+          {
+            "id": "01JF00000000000000000000T5",
+            "text": "Book flights",
+            "done": true,
+            "priority": null,
+            "due": {
+              "value": "2026-12-03",
+              "label": "3 Dec",
+              "status": null
+            },
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": false,
+            "actions": [
+              "reopen",
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000T6",
+            "text": "Old task",
+            "done": true,
+            "priority": null,
+            "due": null,
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": false,
+            "actions": [
+              "reopen",
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          }
+        ],
+        "counts": {
+          "open": 7,
+          "done": 2,
+          "overdue": 1,
+          "due_today": 1,
+          "badge": 2
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "todo",
+        "workspace": "work",
+        "id": "01JF00000000000000000000T1"
+      },
+      "response": {
+        "workspace": "work",
+        "id": "01JF00000000000000000000T1",
+        "text": "Call the plumber",
+        "done": false,
+        "priority": "high",
+        "due": {
+          "value": "2026-12-07T14:00",
+          "label": "Today 14:00",
+          "status": "today"
+        },
+        "snoozed_until": null,
+        "has_details": true,
+        "conflict": false,
+        "actions": [
+          "complete",
+          "edit",
+          "delete",
+          "set_due",
+          "set_priority",
+          "snooze",
+          "move_workspace"
+        ],
+        "details": "Ask about the **boiler** as well.",
+        "details_blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Ask about the "
+              },
+              {
+                "type": "strong",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "boiler"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " as well."
+              }
+            ]
+          }
+        ],
+        "created": {
+          "value": "2026-12-01T08:00:00Z",
+          "label": "1 Dec"
+        },
+        "updated": {
+          "value": "2026-12-01T08:00:00Z",
+          "label": "1 Dec"
+        },
+        "snooze_options": [
+          {
+            "label": "In 1 hour",
+            "until": "2026-12-07T11:00"
+          },
+          {
+            "label": "This evening",
+            "until": "2026-12-07T18:00"
+          },
+          {
+            "label": "Tomorrow",
+            "until": "2026-12-08T09:00"
+          },
+          {
+            "label": "Next week",
+            "until": "2026-12-14T09:00"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "op": "todo",
+        "workspace": "work",
+        "id": "groceries"
+      },
+      "response": {
+        "workspace": "work",
+        "id": "groceries",
+        "text": "Eggs",
+        "done": false,
+        "priority": null,
+        "due": null,
+        "snoozed_until": null,
+        "has_details": true,
+        "conflict": false,
+        "actions": [
+          "complete",
+          "edit",
+          "delete",
+          "set_due",
+          "set_priority",
+          "move_workspace"
+        ],
+        "details": "six of them",
+        "details_blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "six of them"
+              }
+            ]
+          }
+        ],
+        "created": null,
+        "updated": null,
+        "snooze_options": []
+      }
+    },
+    {
+      "request": {
+        "op": "notes",
+        "workspace": "work"
+      },
+      "response": {
+        "workspace": "work",
+        "notes": [
+          {
+            "id": "01JF00000000000000000000N1",
+            "title": "Shopping list",
+            "excerpt": "For the weekend. ☐ milk ☑ bread ☐ cheese",
+            "updated": {
+              "value": "2026-12-07T08:30:00Z",
+              "label": "09:30"
+            },
+            "checklist": {
+              "done": 1,
+              "total": 3
+            },
+            "conflict": false,
+            "actions": [
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000N2",
+            "title": "Remember that the boiler pressure should be 1.5 bar.",
+            "excerpt": "",
+            "updated": {
+              "value": "2026-12-05T10:00:00Z",
+              "label": "5 Dec"
+            },
+            "checklist": null,
+            "conflict": false,
+            "actions": [
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000N3",
+            "title": "Project ideas",
+            "excerpt": "Memo Sync with Syncthing. Keep it small. 1. one 2. two ——— fn main() {}",
+            "updated": {
+              "value": "2026-11-30T12:00:00Z",
+              "label": "30 Nov"
+            },
+            "checklist": null,
+            "conflict": false,
+            "actions": [
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "op": "note",
+        "workspace": "work",
+        "id": "01JF00000000000000000000N3"
+      },
+      "response": {
+        "workspace": "work",
+        "id": "01JF00000000000000000000N3",
+        "title": "Project ideas",
+        "excerpt": "Memo Sync with Syncthing. Keep it small. 1. one 2. two ——— fn main() {}",
+        "updated": {
+          "value": "2026-11-30T12:00:00Z",
+          "label": "30 Nov"
+        },
+        "checklist": null,
+        "conflict": false,
+        "actions": [
+          "edit",
+          "delete",
+          "move_workspace"
+        ],
+        "body": "# Project ideas\n\n## Memo\n\nSync with [Syncthing](https://syncthing.net).\n\n> Keep it *small*.\n\n1. one\n2. two\n\n---\n\n```rust\nfn main() {}\n```\n",
+        "blocks": [
+          {
+            "type": "heading",
+            "level": 1,
+            "content": [
+              {
+                "type": "text",
+                "text": "Project ideas"
+              }
+            ]
+          },
+          {
+            "type": "heading",
+            "level": 2,
+            "content": [
+              {
+                "type": "text",
+                "text": "Memo"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Sync with "
+              },
+              {
+                "type": "link",
+                "url": "https://syncthing.net",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Syncthing"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "."
+              }
+            ]
+          },
+          {
+            "type": "quote",
+            "blocks": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Keep it "
+                  },
+                  {
+                    "type": "emphasis",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "small"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "text",
+                    "text": "."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "list",
+            "ordered": true,
+            "start": 1,
+            "items": [
+              {
+                "check": null,
+                "blocks": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "one"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "check": null,
+                "blocks": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "two"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rule"
+          },
+          {
+            "type": "code",
+            "lang": "rust",
+            "text": "fn main() {}\n"
+          }
+        ],
+        "plain": "Project ideas\nMemo\nSync with Syncthing.\nKeep it small.\n1. one\n2. two\n———\nfn main() {}",
+        "created": {
+          "value": "2026-11-30T12:00:00Z",
+          "label": "30 Nov"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "note",
+        "workspace": "work",
+        "id": "01JF00000000000000000000N1"
+      },
+      "response": {
+        "workspace": "work",
+        "id": "01JF00000000000000000000N1",
+        "title": "Shopping list",
+        "excerpt": "For the weekend. ☐ milk ☑ bread ☐ cheese",
+        "updated": {
+          "value": "2026-12-07T08:30:00Z",
+          "label": "09:30"
+        },
+        "checklist": {
+          "done": 1,
+          "total": 3
+        },
+        "conflict": false,
+        "actions": [
+          "edit",
+          "delete",
+          "move_workspace"
+        ],
+        "body": "# Shopping list\n\nFor the weekend.\n\n- [ ] milk\n- [x] bread\n- [ ] cheese\n",
+        "blocks": [
+          {
+            "type": "heading",
+            "level": 1,
+            "content": [
+              {
+                "type": "text",
+                "text": "Shopping list"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "For the weekend."
+              }
+            ]
+          },
+          {
+            "type": "list",
+            "ordered": false,
+            "start": null,
+            "items": [
+              {
+                "check": {
+                  "index": 0,
+                  "checked": false
+                },
+                "blocks": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "milk"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "check": {
+                  "index": 1,
+                  "checked": true
+                },
+                "blocks": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "bread"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "check": {
+                  "index": 2,
+                  "checked": false
+                },
+                "blocks": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "cheese"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "plain": "Shopping list\nFor the weekend.\n☐ milk\n☑ bread\n☐ cheese",
+        "created": {
+          "value": "2026-12-01T10:00:00Z",
+          "label": "1 Dec"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "conflicts",
+        "workspace": "work"
+      },
+      "response": {
+        "workspace": "work",
+        "conflicts": [
+          {
+            "kind": "todo",
+            "id": "01JF00000000000000000000T3",
+            "current": {
+              "title": "Buy milk",
+              "body": "Buy milk\n",
+              "done": false,
+              "due": null,
+              "priority": "low",
+              "updated": {
+                "value": "2026-12-01T08:02:00Z",
+                "label": "1 Dec"
+              }
+            },
+            "copies": [
+              {
+                "file": "01JF00000000000000000000T3.sync-conflict-20261206-120000-ABCDEF7.md",
+                "device": "ABCDEF7",
+                "conflicted_at": {
+                  "value": "2026-12-06T12:00",
+                  "label": "Yesterday 12:00"
+                },
+                "title": "Buy oat milk",
+                "body": "Buy oat milk\n",
+                "done": false,
+                "due": null,
+                "priority": "low",
+                "updated": {
+                  "value": "2026-12-06T11:00:00Z",
+                  "label": "Yesterday"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "op": "search",
+        "query": "milk"
+      },
+      "response": {
+        "query": "milk",
+        "results": [
+          {
+            "kind": "todo",
+            "workspace": "work",
+            "id": "01JF00000000000000000000T3",
+            "done": false,
+            "matched": "title",
+            "title": [
+              {
+                "text": "Buy ",
+                "highlight": false
+              },
+              {
+                "text": "milk",
+                "highlight": true
+              }
+            ],
+            "snippet": null
+          },
+          {
+            "kind": "note",
+            "workspace": "work",
+            "id": "01JF00000000000000000000N1",
+            "done": false,
+            "matched": "body",
+            "title": [
+              {
+                "text": "Shopping list",
+                "highlight": false
+              }
+            ],
+            "snippet": [
+              {
+                "text": "☐ ",
+                "highlight": false
+              },
+              {
+                "text": "milk",
+                "highlight": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "op": "search",
+        "query": "boiler",
+        "workspace": "work"
+      },
+      "response": {
+        "query": "boiler",
+        "results": [
+          {
+            "kind": "note",
+            "workspace": "work",
+            "id": "01JF00000000000000000000N2",
+            "done": false,
+            "matched": "title",
+            "title": [
+              {
+                "text": "Remember that the ",
+                "highlight": false
+              },
+              {
+                "text": "boiler",
+                "highlight": true
+              },
+              {
+                "text": " pressure should be 1.5 bar.",
+                "highlight": false
+              }
+            ],
+            "snippet": null
+          },
+          {
+            "kind": "todo",
+            "workspace": "work",
+            "id": "01JF00000000000000000000T1",
+            "done": false,
+            "matched": "body",
+            "title": [
+              {
+                "text": "Call the plumber",
+                "highlight": false
+              }
+            ],
+            "snippet": [
+              {
+                "text": "Ask about the ",
+                "highlight": false
+              },
+              {
+                "text": "boiler",
+                "highlight": true
+              },
+              {
+                "text": " as well.",
+                "highlight": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "op": "search",
+        "query": "   "
+      },
+      "response": {
+        "query": "   ",
+        "results": []
+      }
+    },
+    {
+      "request": {
+        "op": "reminders"
+      },
+      "response": {
+        "active": [
+          {
+            "key": "01JF00000000000000000000P1@2026-12-07T09:00",
+            "workspace": "personal",
+            "id": "01JF00000000000000000000P1",
+            "text": "Water the plants",
+            "at": "2026-12-07T09:00",
+            "due": {
+              "value": "2026-12-07",
+              "label": "Today",
+              "status": "today"
+            },
+            "snooze_options": [
+              {
+                "label": "In 1 hour",
+                "until": "2026-12-07T11:00"
+              },
+              {
+                "label": "This evening",
+                "until": "2026-12-07T18:00"
+              },
+              {
+                "label": "Tomorrow",
+                "until": "2026-12-08T09:00"
+              },
+              {
+                "label": "Next week",
+                "until": "2026-12-14T09:00"
+              }
+            ]
+          }
+        ],
+        "upcoming": [
+          {
+            "key": "01JF00000000000000000000T2@2026-12-07T12:00",
+            "workspace": "work",
+            "id": "01JF00000000000000000000T2",
+            "text": "Pay rent",
+            "at": "2026-12-07T12:00",
+            "due": {
+              "value": "2026-12-05",
+              "label": "5 Dec",
+              "status": "overdue"
+            },
+            "snooze_options": []
+          },
+          {
+            "key": "01JF00000000000000000000T1@2026-12-07T14:00",
+            "workspace": "work",
+            "id": "01JF00000000000000000000T1",
+            "text": "Call the plumber",
+            "at": "2026-12-07T14:00",
+            "due": {
+              "value": "2026-12-07T14:00",
+              "label": "Today 14:00",
+              "status": "today"
+            },
+            "snooze_options": []
+          },
+          {
+            "key": "01JF00000000000000000000T7@2026-12-08T09:00",
+            "workspace": "work",
+            "id": "01JF00000000000000000000T7",
+            "text": "Fix bike",
+            "at": "2026-12-08T09:00",
+            "due": {
+              "value": "2026-12-08",
+              "label": "Tomorrow",
+              "status": "tomorrow"
+            },
+            "snooze_options": []
+          },
+          {
+            "key": "01JF00000000000000000000T8@2026-12-10T09:30",
+            "workspace": "work",
+            "id": "01JF00000000000000000000T8",
+            "text": "Dentist",
+            "at": "2026-12-10T09:30",
+            "due": {
+              "value": "2026-12-10T09:30",
+              "label": "Thursday 09:30",
+              "status": "upcoming"
+            },
+            "snooze_options": []
+          },
+          {
+            "key": "01JF00000000000000000000T4@2026-12-20T09:00",
+            "workspace": "work",
+            "id": "01JF00000000000000000000T4",
+            "text": "Renew passport",
+            "at": "2026-12-20T09:00",
+            "due": {
+              "value": "2026-12-20",
+              "label": "20 Dec",
+              "status": "later"
+            },
+            "snooze_options": []
+          }
+        ],
+        "next": "2026-12-07T12:00"
+      }
+    },
+    {
+      "now": "2026-12-07T14:30:00+01:00[+01:00]",
+      "request": {
+        "op": "reminders"
+      },
+      "response": {
+        "active": [
+          {
+            "key": "01JF00000000000000000000P1@2026-12-07T09:00",
+            "workspace": "personal",
+            "id": "01JF00000000000000000000P1",
+            "text": "Water the plants",
+            "at": "2026-12-07T09:00",
+            "due": {
+              "value": "2026-12-07",
+              "label": "Today",
+              "status": "today"
+            },
+            "snooze_options": [
+              {
+                "label": "In 1 hour",
+                "until": "2026-12-07T15:30"
+              },
+              {
+                "label": "This evening",
+                "until": "2026-12-07T18:00"
+              },
+              {
+                "label": "Tomorrow",
+                "until": "2026-12-08T09:00"
+              },
+              {
+                "label": "Next week",
+                "until": "2026-12-14T09:00"
+              }
+            ]
+          },
+          {
+            "key": "01JF00000000000000000000T2@2026-12-07T12:00",
+            "workspace": "work",
+            "id": "01JF00000000000000000000T2",
+            "text": "Pay rent",
+            "at": "2026-12-07T12:00",
+            "due": {
+              "value": "2026-12-05",
+              "label": "5 Dec",
+              "status": "overdue"
+            },
+            "snooze_options": [
+              {
+                "label": "In 1 hour",
+                "until": "2026-12-07T15:30"
+              },
+              {
+                "label": "This evening",
+                "until": "2026-12-07T18:00"
+              },
+              {
+                "label": "Tomorrow",
+                "until": "2026-12-08T09:00"
+              },
+              {
+                "label": "Next week",
+                "until": "2026-12-14T09:00"
+              }
+            ]
+          },
+          {
+            "key": "01JF00000000000000000000T1@2026-12-07T14:00",
+            "workspace": "work",
+            "id": "01JF00000000000000000000T1",
+            "text": "Call the plumber",
+            "at": "2026-12-07T14:00",
+            "due": {
+              "value": "2026-12-07T14:00",
+              "label": "Today 14:00",
+              "status": "overdue"
+            },
+            "snooze_options": [
+              {
+                "label": "In 1 hour",
+                "until": "2026-12-07T15:30"
+              },
+              {
+                "label": "This evening",
+                "until": "2026-12-07T18:00"
+              },
+              {
+                "label": "Tomorrow",
+                "until": "2026-12-08T09:00"
+              },
+              {
+                "label": "Next week",
+                "until": "2026-12-14T09:00"
+              }
+            ]
+          }
+        ],
+        "upcoming": [
+          {
+            "key": "01JF00000000000000000000T7@2026-12-08T09:00",
+            "workspace": "work",
+            "id": "01JF00000000000000000000T7",
+            "text": "Fix bike",
+            "at": "2026-12-08T09:00",
+            "due": {
+              "value": "2026-12-08",
+              "label": "Tomorrow",
+              "status": "tomorrow"
+            },
+            "snooze_options": []
+          },
+          {
+            "key": "01JF00000000000000000000T8@2026-12-10T09:30",
+            "workspace": "work",
+            "id": "01JF00000000000000000000T8",
+            "text": "Dentist",
+            "at": "2026-12-10T09:30",
+            "due": {
+              "value": "2026-12-10T09:30",
+              "label": "Thursday 09:30",
+              "status": "upcoming"
+            },
+            "snooze_options": []
+          },
+          {
+            "key": "01JF00000000000000000000T4@2026-12-20T09:00",
+            "workspace": "work",
+            "id": "01JF00000000000000000000T4",
+            "text": "Renew passport",
+            "at": "2026-12-20T09:00",
+            "due": {
+              "value": "2026-12-20",
+              "label": "20 Dec",
+              "status": "later"
+            },
+            "snooze_options": []
+          }
+        ],
+        "next": "2026-12-08T09:00"
+      }
+    },
+    {
+      "request": {
+        "op": "todos",
+        "workspace": "Archive"
+      },
+      "response": {
+        "workspace": "Archive",
+        "sort": "priority",
+        "open": [],
+        "done": [],
+        "counts": {
+          "open": 0,
+          "done": 0,
+          "overdue": 0,
+          "due_today": 0,
+          "badge": null
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "todos",
+        "workspace": "nope"
+      },
+      "response": {
+        "error": {
+          "code": "not_found"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "todos",
+        "workspace": "../etc"
+      },
+      "response": {
+        "error": {
+          "code": "invalid_argument"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "bogus"
+      },
+      "response": {
+        "error": {
+          "code": "invalid_argument"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,323 @@
+# memo core API
+
+Version 1. Every frontend talks to the core through one request/response protocol, whatever the transport: the CLI
+(JSON on stdin/stdout), UniFFI (Kotlin) and the C ABI all pass the same JSON. The core does the rules; frontends
+render the view models they get back and send requests for every action.
+
+The rules behind the views (due status, reminders, manual order, conflicts) are defined in [format.md](format.md).
+
+## Protocol
+
+A request is a JSON object with an `op` field and the op's parameters. Unknown fields are rejected.
+
+```json
+{"op": "todos", "workspace": "work", "sort": "due"}
+```
+
+A successful response is the view model of the op. A failed one is an error object:
+
+```json
+{"error": {"code": "not_found", "message": "workspace \"nope\" not found"}}
+```
+
+| Code | Meaning |
+|---|---|
+| `invalid_argument` | malformed request, invalid name, id, date or text |
+| `not_found` | workspace, item, checklist item or conflict does not exist |
+| `already_exists` | workspace name taken (case-insensitively) |
+| `not_empty` | deleting a workspace that still has items, without `force` |
+| `io` | filesystem error |
+
+Messages are for humans and logs; frontends act on the code only.
+
+The core keeps no state between requests: every request reads the data folder, so changes arriving through sync show
+up in the next request. Frontends re-request their current view when the folder changes (file watcher) or
+periodically.
+
+### Inputs
+
+- `due`: `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`; `null` clears it.
+- `until` (snooze): `YYYY-MM-DDTHH:MM`.
+- `priority`: `low`, `medium`, `high` or `null`.
+- `kind`: `todo` or `note`.
+- `sort`: `priority` (default), `due` or `manual`.
+
+The device setting `reminder_time` (default `09:00`) is part of the core's configuration, not of requests.
+
+## Operations
+
+| `op` | Parameters | Response |
+|---|---|---|
+| `workspaces` | — | WorkspaceList |
+| `create_workspace` | `name` | WorkspaceList |
+| `rename_workspace` | `name`, `new_name` | WorkspaceList |
+| `delete_workspace` | `name`, `force` (default `false`) | WorkspaceList |
+| `todos` | `workspace`, `sort` | TodoList |
+| `todo` | `workspace`, `id` | TodoDetail |
+| `add_todo` | `workspace`, `text`, `details` (default `""`), `due`, `priority` | TodoDetail |
+| `edit_todo` | `workspace`, `id`, `text`, `details` (each optional, absent keeps the current value) | TodoDetail |
+| `complete` / `reopen` | `workspace`, `id` | TodoDetail |
+| `set_due` | `workspace`, `id`, `due` | TodoDetail |
+| `set_priority` | `workspace`, `id`, `priority` | TodoDetail |
+| `snooze` | `workspace`, `id`, `until` | TodoDetail |
+| `move_todo` | `workspace`, `id`, `position` (0-based index among open todos in manual order) | TodoList, sorted `manual` |
+| `notes` | `workspace` | NoteList |
+| `note` | `workspace`, `id` | NoteDetail |
+| `add_note` | `workspace`, `body` | NoteDetail |
+| `edit_note` | `workspace`, `id`, `body` | NoteDetail |
+| `set_check` | `workspace`, `id`, `index`, `checked` | NoteDetail |
+| `delete` | `workspace`, `kind`, `id` | `{"ok": true}` |
+| `move_to_workspace` | `workspace`, `kind`, `id`, `to` | TodoDetail or NoteDetail in the target workspace |
+| `conflicts` | `workspace` | ConflictList |
+| `resolve_conflict` | `workspace`, `kind`, `id`, `keep` (`"current"` or a copy's `file`) | ConflictList |
+| `search` | `query`, `workspace` (absent: all workspaces), `limit` (default 50) | SearchResults |
+| `reminders` | — | Reminders |
+
+Notes:
+
+- `add_todo` and `edit_todo` take the todo text as one non-empty line; surrounding whitespace is trimmed.
+- `set_due` also clears `snoozed_until`.
+- `set_check` sets a checklist item to `checked` rather than toggling it, so a repeated request is harmless.
+- `move_todo` on a done todo is `invalid_argument`. `position` past the end moves to the end.
+
+## View models
+
+Field order in the examples is the order the core emits; consumers MUST NOT depend on it. Optional values are
+`null`, never absent, except `issues`, which is omitted when empty.
+
+### Shared shapes
+
+```jsonc
+// Moment: a point in time with its display label
+{"value": "2026-12-07T08:30:00Z", "label": "09:30"}
+
+// DueView: status is null for done todos
+{"value": "2026-12-07T14:00", "label": "Today 14:00", "status": "today"}
+
+// Segment: a piece of text, highlighted where it matched a search
+{"text": "milk", "highlight": true}
+```
+
+- `status`: `overdue`, `today`, `tomorrow`, `upcoming`, `later` (see format.md). Frontends map it to colour tokens.
+- Labels: `Today`, `Tomorrow`, `Yesterday`, a weekday name for the next 2–6 days, otherwise `9 Dec` (this year) or
+  `9 Jan 2027`; date-times append ` HH:MM`. Timestamps (`created`, `updated`) are labelled `HH:MM` when today,
+  otherwise like dates, in the device's time zone.
+- Actions: `complete`, `reopen`, `edit`, `delete`, `set_due`, `set_priority`, `snooze`, `move`, `move_workspace`,
+  `resolve_conflict`. A frontend offers exactly the actions listed on a row.
+
+### WorkspaceList
+
+```json
+{"workspaces": [{"name": "work", "open": 7, "overdue": 1, "due_today": 1, "notes": 3, "conflicts": 1}]}
+```
+
+`conflicts` counts items with at least one conflict copy.
+
+### TodoList
+
+```json
+{
+  "workspace": "work",
+  "sort": "priority",
+  "open": [TodoRow],
+  "done": [TodoRow],
+  "counts": {"open": 7, "done": 2, "overdue": 1, "due_today": 1, "badge": 2}
+}
+```
+
+- `open` is sorted by `sort`:
+  - `priority`: high → low → none, then due moment (no due last);
+  - `due`: due moment (no due last), then priority;
+  - `manual`: rank (unranked last);
+  - all three then by `created` (missing last), then id.
+- `done` is sorted by `updated`, newest first.
+- `badge` is `overdue + due_today`, or `null` when that is 0.
+
+### TodoRow
+
+```json
+{
+  "id": "01JF00000000000000000000T2",
+  "text": "Pay rent",
+  "done": false,
+  "priority": "medium",
+  "due": {"value": "2026-12-05", "label": "5 Dec", "status": "overdue"},
+  "snoozed_until": {"value": "2026-12-07T12:00", "label": "Today 12:00"},
+  "has_details": false,
+  "conflict": false,
+  "issues": ["invalid priority \"urgent\""],
+  "actions": ["complete", "edit", "delete", "set_due", "set_priority", "snooze", "move_workspace"]
+}
+```
+
+- `snoozed_until` is only set while the snooze is active.
+- Actions of an open todo: `complete`, `edit`, `delete`, `set_due`, `set_priority`, `snooze` (only with a due date),
+  `move` (only in a `manual` list), `move_workspace`. Of a done todo: `reopen`, `edit`, `delete`, `move_workspace`.
+  `resolve_conflict` is added when the todo has conflict copies.
+
+### TodoDetail
+
+A TodoRow plus:
+
+```json
+{
+  "workspace": "work",
+  "details": "Ask about the **boiler** as well.",
+  "details_blocks": [Block],
+  "created": Moment,
+  "updated": Moment,
+  "snooze_options": [{"label": "In 1 hour", "until": "2026-12-07T11:00"}]
+}
+```
+
+`snooze_options` is empty for done todos and todos without a due date. Otherwise: `In 1 hour`; `This evening`
+(18:00, only while that is more than an hour away); `Tomorrow` at `reminder_time`; `Next week` (next Monday at
+`reminder_time`, left out when that is tomorrow).
+
+### NoteList, NoteRow, NoteDetail
+
+```json
+{"workspace": "work", "notes": [NoteRow]}
+```
+
+Notes are sorted by `updated`, newest first.
+
+```json
+{
+  "id": "01JF00000000000000000000N1",
+  "title": "Shopping list",
+  "excerpt": "For the weekend. ☐ milk ☑ bread ☐ cheese",
+  "updated": Moment,
+  "checklist": {"done": 1, "total": 3},
+  "conflict": false,
+  "actions": ["edit", "delete", "move_workspace"]
+}
+```
+
+- `excerpt`: plain text of the note without its title block, whitespace collapsed, at most 140 characters (`…`
+  appended when cut).
+- `checklist` is `null` when the note has no checklist items.
+
+A NoteDetail is a NoteRow plus `workspace`, `body` (the Markdown source), `blocks` ([Block]), `plain` (plain-text
+rendering, for widgets) and `created`.
+
+### Block and Inline
+
+The fixed Markdown structure every frontend renders. Anything else in the source (tables, HTML) arrives as text.
+
+| Block `type` | Fields |
+|---|---|
+| `heading` | `level` (1–6), `content` [Inline] |
+| `paragraph` | `content` [Inline] |
+| `list` | `ordered`, `start` (number or `null`), `items`: [{`check`: `null` or {`index`, `checked`}, `blocks`: [Block]}] |
+| `code` | `lang` (or `null`), `text` |
+| `quote` | `blocks` [Block] |
+| `rule` | — |
+
+| Inline `type` | Fields |
+|---|---|
+| `text` | `text` |
+| `emphasis`, `strong`, `strikethrough` | `content` [Inline] |
+| `code` | `text` |
+| `link` | `url`, `content` [Inline] (images become links with their alt text) |
+| `break` | — (hard line break) |
+
+`check.index` is the checklist index to pass to `set_check`.
+
+Plain text: one line per paragraph or heading; list items prefixed `• `, `1. `, `☐ ` or `☑ `, nested items
+indented; code as is; rules as `———`.
+
+### ConflictList
+
+```json
+{
+  "workspace": "work",
+  "conflicts": [{
+    "kind": "todo",
+    "id": "01JF00000000000000000000T3",
+    "current": Version,
+    "copies": [{"file": "01JF…T3.sync-conflict-20261206-120000-ABCDEF7.md", "device": "ABCDEF7",
+                "conflicted_at": Moment, …Version}]
+  }]
+}
+```
+
+Version: `title` (todo text or note title), `body`, `done` (`null` for notes), `due` (DueView), `priority`,
+`updated`. `current` is `null` for an orphaned copy.
+
+### SearchResults
+
+```json
+{
+  "query": "milk",
+  "results": [{
+    "kind": "todo", "workspace": "work", "id": "…", "done": false,
+    "matched": "title",
+    "title": [{"text": "Buy ", "highlight": false}, {"text": "milk", "highlight": true}],
+    "snippet": null
+  }]
+}
+```
+
+- Titles (todo text, note title) are matched fuzzily (fzf syntax and scoring, smart case). Title hits come first,
+  best score first.
+- Note bodies and todo details are matched on whole words: every word of the query must occur. Body hits follow the
+  title hits, most occurrences first; their `snippet` is the first matching line, cut to 120 characters around the
+  first match.
+- Ties: most recently updated first, then id. An empty query returns no results.
+
+### Reminders
+
+```json
+{
+  "active": [Reminder],
+  "upcoming": [Reminder],
+  "next": "2026-12-07T12:00"
+}
+```
+
+```json
+{
+  "key": "01JF00000000000000000000P1@2026-12-07T09:00",
+  "workspace": "personal",
+  "id": "01JF00000000000000000000P1",
+  "text": "Water the plants",
+  "at": "2026-12-07T09:00",
+  "due": DueView,
+  "snooze_options": [SnoozeOption]
+}
+```
+
+- `active`: reminders whose moment has passed; show a notification for each (keyed by `key`) and withdraw shown
+  notifications whose key is no longer active. `snooze_options` is filled for active reminders only, for
+  notification actions.
+- `upcoming`: future reminders, soonest first; `next` is the first one's moment, for scheduling a wake-up.
+
+## Conformance fixtures
+
+`spec/fixtures/<name>/` holds one fixture:
+
+- `data/`: a data folder.
+- `fixture.json`:
+
+  ```jsonc
+  {
+    "description": "…",
+    "now": "2026-12-07T10:00:00+01:00[+01:00]",   // RFC 9557, the device's local time and zone
+    "config": {"reminder_time": "09:00"},           // optional
+    "ids": ["01JF00000000000000000000T9"],          // ids handed out to created items, in order
+    "steps": [{
+      "now": "…",                                   // optional, changes the clock from this step on
+      "request": {"op": "…"},
+      "response": {…},
+      "files": {"work/todo/X.md": "…file content…", "work/todo/Y.md": null}   // optional
+    }]
+  }
+  ```
+
+An implementation passes a fixture when, running the steps in order against a copy of `data/`, every response equals
+`response` (JSON equality; for errors only `code` is compared) and every listed file has exactly the given content
+(`null`: the file does not exist).
+
+The Rust core runs all fixtures in `core/tests/conformance.rs`; `MEMO_BLESS=1 cargo test` rewrites expectations from
+the current output, to be reviewed before committing.

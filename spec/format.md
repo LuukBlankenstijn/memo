@@ -1,0 +1,210 @@
+# memo data format
+
+Version 1. The data folder is the only interface between devices: anything that reads and writes it according to this
+document interoperates with the core, whatever moves the files between devices.
+
+Keywords MUST, SHOULD and MAY are used as in RFC 2119.
+
+## Folder layout
+
+```
+<root>/
+  work/                          workspace "work"
+    todo/01JEXAMPLE0000000000000001.md
+    todo/01JEXAMPLE0000000000000001.sync-conflict-20261207-101500-ABCDEF7.md
+    notes/01JEXAMPLE0000000000000002.md
+  personal/
+    todo/…
+    notes/…
+```
+
+- `<root>` is `$XDG_DATA_HOME/memo/` on desktop and the app's private storage on Android.
+- Every direct subdirectory of `<root>` whose name does not start with `.` or `~` is a workspace; its name is the
+  directory name. Files directly in `<root>` and dot-directories (`.stfolder`, `.stversions`, …) are not
+  workspaces and are ignored.
+- Inside a workspace only `todo/` and `notes/` are read. Other files and directories are ignored and left alone.
+- A workspace with neither `todo/` nor `notes/` is an empty workspace. Creating a workspace creates both
+  subdirectories, so the empty workspace also syncs.
+- Workspaces are listed in case-insensitive name order (Unicode lowercase), ties broken by the exact name.
+
+### Workspace names
+
+A name the core creates or renames to MUST:
+
+- be 1 to 64 characters, with no leading or trailing whitespace;
+- not start with `.` or `~`;
+- not contain `/`, `\`, `:`, `*`, `?`, `"`, `<`, `>`, `|` or control characters;
+- not equal another workspace's name case-insensitively (renaming a workspace to a different casing of its own name
+  is allowed).
+
+The portable character set keeps names valid on every filesystem Syncthing may sync to.
+
+## Items
+
+- One file per item: `<workspace>/todo/<id>.md` for todos, `<workspace>/notes/<id>.md` for notes.
+- The file stem is the item's id. Ids the core creates are ULIDs in canonical form (26 characters, Crockford
+  base32, upper case), so ids never collide across devices.
+- Files whose name does not end in `.md`, or starts with `.` or `~`, are not items.
+- Hand-made files (`groceries.md`) are items too; their id is the stem. Ids MUST NOT contain `/`, `\`, control
+  characters or `.sync-conflict-`, and MUST NOT start with `.` or `~`.
+
+### File structure
+
+```
+---
+id: 01JEXAMPLE0000000000000001
+done: false
+due: 2026-12-09T14:00
+priority: high
+order: V
+snoozed_until: 2026-12-09T15:00
+created: 2026-12-07T09:00:00Z
+updated: 2026-12-07T09:30:00Z
+---
+Call the plumber
+
+Ask about the boiler as well.
+```
+
+A file starts with front matter: a line `---`, field lines, and a closing line `---`. The rest of the file is the
+body, in Markdown (CommonMark plus task list items and strikethrough).
+
+A file that does not start with a `---` line has no front matter; the whole file is the body. A file with an opening
+`---` but no closing line is read the same way and reported as an issue.
+
+### Front matter
+
+Front matter is a restricted YAML block: one `key: value` pair per line, flat scalar values only.
+
+Readers MUST:
+
+- accept `\n` and `\r\n` line endings, and trailing whitespace on the `---` lines;
+- accept values in double quotes (escapes `\"` and `\\`) and single quotes (`''` for a quote);
+- treat an empty value, `null` and `~` as an absent field;
+- keep lines they do not understand (unknown keys, comments, malformed lines) and write them back unchanged.
+
+Writers MUST write known fields unquoted, in the order of the table below, followed by all other lines in their
+original order. Absent optional fields are omitted. A known field whose value does not parse is treated as absent,
+reported as an issue, and written back unchanged unless the field itself is being changed.
+
+| Field | Items | Value | Required |
+|---|---|---|---|
+| `id` | all | the item id; MUST equal the file stem, the stem wins on mismatch (reported as an issue) | written always |
+| `done` | todos | `true` or `false` | written always for todos; absent means `false` |
+| `due` | todos | a date `YYYY-MM-DD` (all day) or a local date-time `YYYY-MM-DDTHH:MM` | no |
+| `priority` | todos | `low`, `medium` or `high` | no |
+| `order` | todos | manual-order rank, see [Manual order](#manual-order) | no |
+| `snoozed_until` | todos | local date-time `YYYY-MM-DDTHH:MM` | no |
+| `created` | all | RFC 3339 timestamp, written in UTC with second precision (`2026-12-07T09:00:00Z`) | written by the core |
+| `updated` | all | same format as `created` | written by the core |
+
+- Readers MUST also accept seconds in local date-times (`2026-12-09T14:00:30`) and a space instead of `T`;
+  seconds are ignored. Timestamps with any UTC offset are accepted.
+- `due` and `snoozed_until` are wall-clock times without a time zone: a due time stays at 14:00 when travelling.
+- Todo-only fields in a note are unknown fields for that note: kept, not interpreted.
+- Duplicate known keys: the first occurrence counts, later ones are reported as an issue and dropped on rewrite.
+
+### Body
+
+**Todos.** The first non-blank line, trimmed, is the todo's text. Everything after it, with leading blank lines
+removed and trailing whitespace trimmed, is the todo's details (Markdown). Writers produce `text\n` or
+`text\n\ndetails\n`.
+
+**Notes.** The body is the note. The title is the text of the first level-1 heading (`# Title` or a setext `===`
+heading). Without one, the title is the plain text of the first block, cut to 80 characters; an empty note is
+titled `Untitled`. Writers end a non-empty body with exactly one newline.
+
+**Checklists** are Markdown task list items (`- [ ] milk`, `- [x] bread`) inside a note. They are part of the note:
+ticking one rewrites the marker in the note body (`[ ]` ↔ `[x]`), and they never appear in the todo list. Task list
+items are numbered from 0 in document order; that index addresses them.
+
+### Writing files
+
+- Writes are atomic: write `.memo-<random>.tmp` in the target directory, then rename it over the item file. The sync
+  layer MUST ignore `.memo-*.tmp` (Syncthing: ignore pattern `(?d).memo-*.tmp`).
+- Every change to an item's content or fields sets `updated` to the current time. Changing only `order` does not.
+- `created` is set when the core creates the item and never changed afterwards.
+- Writers never touch files they do not change.
+
+## Due dates and reminders
+
+All rules use the device's current local date-time `now`; `today` is its date. `reminder_time` is a device setting,
+default `09:00`.
+
+- The **due moment** of a date-only `due` is that date at `reminder_time`; of a date-time `due`, the date-time
+  itself.
+- **Due status** of an open todo:
+
+  | Status | date-only `due` | date-time `due` |
+  |---|---|---|
+  | `overdue` | date before `today` | date-time before `now` |
+  | `today` | date is `today` | date is `today`, not overdue |
+  | `tomorrow` | date is `today` + 1 | same |
+  | `upcoming` | date within `today` + 2 … `today` + 7 | same |
+  | `later` | anything after that | same |
+
+  Done todos have no due status.
+- A todo is **snoozed** while `snoozed_until` is after `now`.
+- The **reminder moment** of an open todo with a `due` is its due moment, or `snoozed_until` when that is later.
+  Done todos and todos without `due` have no reminder.
+- A reminder is **active** from its reminder moment on, until the todo is completed, its `due` changes, or it is
+  snoozed. Every device shows active reminders itself; because completing or snoozing rewrites the item file, the
+  other devices withdraw their notification as soon as the change syncs in.
+- Setting a new `due` removes `snoozed_until`.
+- A reminder is identified by its key `<id>@<reminder moment>`; a platform that lets the user dismiss a
+  notification remembers dismissed keys locally, so a dismissed reminder stays dismissed until its moment changes.
+
+## Manual order
+
+`order` is a fractional rank: a non-empty string over the base-62 alphabet `0-9A-Za-z`, compared byte-wise (ASCII
+order) after removing trailing `0`s. It represents a fraction between 0 and 1 (`V` is about one half).
+
+- Moving a todo between neighbours A and B writes a rank strictly between their ranks to the moved todo only;
+  moving to the top or bottom ranks it before the first or after the last rank.
+- The core assigns a rank after the current last one to every todo it creates.
+- Todos without a valid `order` sort after all ranked todos (by `created`, then id). A move next to an unranked
+  todo first ranks the unranked todos in their current order.
+- Equal ranks (two devices inserting at the same spot) are ordered by id. Concurrent moves on two devices only
+  change order, never content.
+
+The midpoint of ranks `a < b` (`a` empty for the start, `b` absent for the end) is computed digit by digit:
+
+1. If `b` is present, take the longest common prefix `p` of `a` (padded with `0`) and `b`; when `p` is non-empty,
+   the result is `p` followed by the midpoint of the remainders.
+2. Let `da` be the first digit of `a` (0 if empty) and `db` the first digit of `b` (62 if absent).
+3. If `db - da > 1`, the result is the single digit `⌊(da + db) / 2⌋`.
+4. Otherwise, if `b` has more than one digit, the result is `b`'s first digit.
+5. Otherwise the result is digit `da` followed by the midpoint of the rest of `a` and the end.
+
+## Conflicts
+
+Syncthing resolves concurrent edits of one file by keeping one version and renaming the other to a conflict copy:
+
+```
+<id>.sync-conflict-<YYYYMMDD>-<HHMMSS>-<device>.md
+```
+
+`<device>` is the first 7 characters of the losing device's ID. A copy of a copy keeps the first id; the core
+attributes it to the item named before the first `.sync-conflict-`.
+
+- Conflict copies are never items and never silently dropped. The core reports them with their item, and in the
+  workspace's conflict count.
+- A copy whose item file no longer exists is an orphan: reported as a conflict with no current version.
+- Resolving a conflict keeps one version: either the current file (all copies are deleted) or one copy (its content
+  replaces the current file, its `id` field set to the item id, then all copies are deleted). Merging by hand is
+  editing the current version and then keeping it.
+- Deleting an item deletes its conflict copies; moving an item to another workspace moves them along.
+
+## Deletion and history
+
+Deleting an item deletes its file; deleting a workspace deletes its directory. There is no trash: history is
+Syncthing's file versioning on the server peer only.
+
+## Assumptions
+
+Decisions taken while writing version 1 of this document, open to revision:
+
+- Display texts the core produces (`Untitled`, due labels) are English; localisation is out of scope.
+- `reminder_time` and the todo sort mode are device-local settings passed in by the frontend, not synced.
+- Hand-made files without front matter are valid items, so notes can be written in any editor.
+- Deleting a non-empty workspace needs an explicit `force` flag in the API.

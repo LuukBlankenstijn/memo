@@ -1,0 +1,352 @@
+openapi: 3.1.0
+info:
+  title: memo registry
+  version: 1.0.0
+  summary: Device membership list for memo's Syncthing mesh.
+  description: |
+    The registry is the source of device membership. Every agent (see `spec/agent.md`) registers its own Syncthing
+    device ID with `PUT /devices/{deviceId}`, reads the full list with `GET /devices` and applies it to its local
+    Syncthing. The registry never talks to Syncthing itself and stores nothing secret.
+
+    ## Authentication
+
+    The API has **no authentication of its own**. It is only reachable through the cluster ingress, which enforces
+    mutual TLS against the own CA (OpenBao PKI) and accepts only client certificates of the device role
+    (`pki-hosts`); the ingress must also check revocation. A NetworkPolicy lets only the ingress controller reach the
+    API port, so nothing else inside the cluster can register a device. Whatever reaches the API is one of the
+    user's devices. There is no approval step: a valid device certificate is the approval. The registry does not
+    bind a certificate to a device ID: any device certificate may register, refresh or delete any device ID.
+
+    The `mutualTLS` security scheme below documents the ingress requirement; the registry process itself never sees
+    or checks the certificate.
+
+    ## Expiry
+
+    A device that has not been registered (`PUT`) for **1 hour** is dropped. Expired devices are never returned,
+    even if the periodic purge has not yet deleted their rows: `GET /devices` filters on
+    `lastSeen > now - 1h`. A dropped device that comes back simply registers again with its next `PUT`.
+
+    ## Identity
+
+    The Syncthing device ID is the only identity: no names, no labels. Device IDs are the canonical Syncthing form,
+    8 groups of 7 uppercase base32 characters (`A`–`Z`, `2`–`7`) separated by dashes. The registry rejects any other
+    spelling (lowercase, missing dashes, the 52/56-character forms without dashes) with `400`; clients send
+    exactly the form Syncthing reports in `/rest/system/status` `myID`.
+
+    ## Errors
+
+    Every error response is `application/problem+json` (RFC 9457) using the `Problem` schema.
+
+    ## Ports
+
+    | Port | Serves | Reachable from |
+    |---|---|---|
+    | 8080 | everything except `/healthz` | the ingress controller only (NetworkPolicy) |
+    | 8081 | `/healthz` only | kubelet probes (NetworkPolicy allows it from the node network) |
+
+    The probe port exists so the NetworkPolicy can admit kubelet probes without opening the API port to anything
+    but the ingress.
+
+    ## Decisions
+
+    - `PUT` answers `201` when the device ID was not stored (new or expired), `200` when it refreshed a stored one.
+      Both return the stored device.
+    - `PUT` replaces `platform` and `addresses` completely; there is no partial update.
+    - `GET /devices` wraps the list in an object (`{"devices": [...]}`) so fields can be added later without
+      breaking clients; the list is sorted by `deviceId`.
+    - `lastSeen` is the registry's own clock (UTC). Agents never compare it with their own clock.
+    - `addresses` must contain at least one entry; agents that rely on discovery send `["dynamic"]`.
+    - Request bodies reject unknown fields (`400`), so a misspelled field never silently becomes a default.
+    - Storage: SQLite on a persistent volume; one row per device ID.
+  license:
+    name: MIT
+servers:
+  - url: https://memo.{domain}
+    description: Cluster ingress (mTLS, device-role client certificate required).
+    variables:
+      domain:
+        default: example.org
+        description: The user's domain; set per deployment.
+security:
+  - deviceCert: []
+tags:
+  - name: devices
+  - name: probes
+paths:
+  /devices:
+    get:
+      tags: [devices]
+      operationId: listDevices
+      summary: List all registered devices.
+      description: Returns every device seen within the last hour, the caller included.
+      responses:
+        "200":
+          description: All non-expired devices, sorted by `deviceId`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceList"
+              example:
+                devices:
+                  - deviceId: MFZWI3D-BONSGYC-YLTMRWG-C43ENR5-QXGZDMM-FZWI3DP-BONSGYY-LTMRWAD
+                    platform: server
+                    addresses: ["tcp://sync.example.org:22000"]
+                    lastSeen: "2026-12-07T10:15:02Z"
+                  - deviceId: P56IOI7-MZJNU2Y-IQGDREY-DM2MGTI-MGL3BXN-PQ6W5BM-TBBZ4TJ-XZWICQ2
+                    platform: linux
+                    addresses: ["dynamic"]
+                    lastSeen: "2026-12-07T10:12:40Z"
+        default:
+          $ref: "#/components/responses/Error"
+  /devices/{deviceId}:
+    parameters:
+      - $ref: "#/components/parameters/DeviceIdPath"
+    put:
+      tags: [devices]
+      operationId: registerDevice
+      summary: Register a device or refresh its registration.
+      description: |
+        Stores `platform` and `addresses` for the device and sets `lastSeen` to now. Agents call this on every poll;
+        it is idempotent.
+      requestBody:
+        description: The device's platform and Syncthing addresses.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceRegistration"
+            example:
+              platform: linux
+              addresses: ["dynamic"]
+      responses:
+        "200":
+          description: Existing registration refreshed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+        "201":
+          description: Device was not registered (new or expired) and is now stored.
+          headers:
+            Location:
+              description: "`/devices/{deviceId}`"
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+              example:
+                deviceId: P56IOI7-MZJNU2Y-IQGDREY-DM2MGTI-MGL3BXN-PQ6W5BM-TBBZ4TJ-XZWICQ2
+                platform: linux
+                addresses: ["dynamic"]
+                lastSeen: "2026-12-07T10:12:40Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      tags: [devices]
+      operationId: deleteDevice
+      summary: Remove a device.
+      description: |
+        Admin use (e.g. `curl --cert … -X DELETE`). Agents also call it once for their own previous device ID when
+        their Syncthing identity changed. Agents remove the device from Syncthing on their next poll. A device whose
+        certificate is still valid can register again; removal for good means revoking the certificate.
+      responses:
+        "204":
+          description: Device removed.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Error"
+  /healthz:
+    servers:
+      - url: http://{podIP}:8081
+        description: Probe port, reached by the kubelet directly, not through the ingress.
+        variables:
+          podIP:
+            default: 127.0.0.1
+    get:
+      tags: [probes]
+      operationId: healthz
+      summary: Liveness and readiness probe.
+      description: |
+        Served only on the probe port (8081), never on the API port, and without mTLS: the kubelet must reach it
+        for liveness/readiness probes, while the NetworkPolicy keeps the API port reachable from the ingress only.
+        Returns `200` when the process runs and the SQLite database answers a trivial query, `503` otherwise.
+        Reveals nothing about devices.
+      security: []
+      responses:
+        "200":
+          description: Healthy.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+              example:
+                status: ok
+        "503":
+          description: Database unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+components:
+  securitySchemes:
+    deviceCert:
+      type: mutualTLS
+      description: |
+        Enforced by the cluster ingress, not by the registry: client certificate issued by the own CA (OpenBao PKI)
+        for the device role (`pki-hosts`), not revoked, not expired.
+  parameters:
+    DeviceIdPath:
+      name: deviceId
+      in: path
+      required: true
+      description: Syncthing device ID in canonical form.
+      schema:
+        $ref: "#/components/schemas/DeviceId"
+  schemas:
+    DeviceId:
+      type: string
+      description: Canonical Syncthing device ID, 8 dash-separated groups of 7 uppercase base32 characters.
+      pattern: "^[A-Z2-7]{7}(-[A-Z2-7]{7}){7}$"
+      minLength: 63
+      maxLength: 63
+      examples:
+        - P56IOI7-MZJNU2Y-IQGDREY-DM2MGTI-MGL3BXN-PQ6W5BM-TBBZ4TJ-XZWICQ2
+    Platform:
+      type: string
+      enum: [linux, android, server]
+      description: |
+        `linux` and `android` are trusted devices: they hold the plaintext folder and the folder encryption
+        password. `server` devices are untrusted Syncthing peers: trusted devices share the folder with them
+        encrypted, and they keep it as `receiveencrypted`.
+    SyncthingAddress:
+      type: string
+      description: |
+        A Syncthing device address as used in the device's `addresses` config: `dynamic` (resolve through
+        discovery) or a URL with scheme `tcp`, `tcp4`, `tcp6`, `quic`, `quic4`, `quic6` or `relay`.
+      pattern: "^(dynamic|(tcp|tcp4|tcp6|quic|quic4|quic6|relay)://[^\\s]+)$"
+      maxLength: 2048
+      examples:
+        - dynamic
+        - tcp://sync.example.org:22000
+        - quic://192.0.2.10:22000
+    DeviceRegistration:
+      description: Body of `PUT /devices/{deviceId}`.
+      type: object
+      additionalProperties: false
+      required: [platform, addresses]
+      properties:
+        platform:
+          $ref: "#/components/schemas/Platform"
+        addresses:
+          type: array
+          minItems: 1
+          maxItems: 32
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/SyncthingAddress"
+    Device:
+      description: A stored registration.
+      type: object
+      additionalProperties: false
+      required: [deviceId, platform, addresses, lastSeen]
+      properties:
+        deviceId:
+          $ref: "#/components/schemas/DeviceId"
+        platform:
+          $ref: "#/components/schemas/Platform"
+        addresses:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/SyncthingAddress"
+        lastSeen:
+          type: string
+          format: date-time
+          description: Time of the last `PUT`, RFC 3339 in UTC (`Z`), registry clock.
+    DeviceList:
+      description: Response of `GET /devices`.
+      type: object
+      additionalProperties: false
+      required: [devices]
+      properties:
+        devices:
+          type: array
+          items:
+            $ref: "#/components/schemas/Device"
+    Health:
+      description: Probe response.
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          const: ok
+    Problem:
+      type: object
+      description: RFC 9457 problem details.
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: |
+            Problem type. Values used: `about:blank` (generic, `title` is the HTTP reason phrase),
+            `/problems/invalid-device-id`, `/problems/invalid-body`, `/problems/not-found`.
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+          description: Human-readable explanation, e.g. which field failed validation.
+        instance:
+          type: string
+          format: uri-reference
+          description: The request path.
+  responses:
+    BadRequest:
+      description: Malformed device ID, invalid JSON, unknown field, or a field failing validation.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: /problems/invalid-device-id
+            title: Invalid device ID
+            status: 400
+            detail: device ID must be 8 dash-separated groups of 7 characters A-Z, 2-7
+            instance: /devices/p56ioi7
+    NotFound:
+      description: No non-expired device with this ID.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: /problems/not-found
+            title: Device not found
+            status: 404
+            instance: /devices/P56IOI7-MZJNU2Y-IQGDREY-DM2MGTI-MGL3BXN-PQ6W5BM-TBBZ4TJ-XZWICQ2
+    UnsupportedMediaType:
+      description: Request body is not `application/json`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Error:
+      description: Any other error (`405`, `500`, `503`, …).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"

@@ -9,7 +9,9 @@ Keywords MUST, SHOULD and MAY are used as in RFC 2119.
 
 ```
 <root>/
+  settings.md                    global settings
   work/                          workspace "work"
+    settings.md                  settings of "work"
     todo/01JEXAMPLE0000000000000001.md
     todo/01JEXAMPLE0000000000000001.sync-conflict-20261207-101500-ABCDEF7.md
     notes/01JEXAMPLE0000000000000002.md
@@ -21,8 +23,9 @@ Keywords MUST, SHOULD and MAY are used as in RFC 2119.
 - `<root>` is `$XDG_DATA_HOME/memo/` on desktop and the app's private storage on Android.
 - Every direct subdirectory of `<root>` whose name does not start with `.` or `~` is a workspace; its name is the
   directory name. Files directly in `<root>` and dot-directories (`.stfolder`, `.stversions`, …) are not
-  workspaces and are ignored.
-- Inside a workspace only `todo/` and `notes/` are read. Other files and directories are ignored and left alone.
+  workspaces; of those files only `settings.md` is read.
+- Inside a workspace only `settings.md`, `todo/` and `notes/` are read. Other files and directories are ignored and
+  left alone.
 - A workspace with neither `todo/` nor `notes/` is an empty workspace. Creating a workspace creates both
   subdirectories, so the empty workspace also syncs.
 - Workspaces are listed in case-insensitive name order (Unicode lowercase), ties broken by the exact name.
@@ -128,8 +131,8 @@ items are numbered from 0 in document order; that index addresses them.
 
 ## Due dates and reminders
 
-All rules use the device's current local date-time `now`; `today` is its date. `reminder_time` is a device setting,
-default `09:00`.
+All rules use the device's current local date-time `now`; `today` is its date. `reminder_time` is the global
+setting of that name (see [Settings](#settings)).
 
 - The **due moment** of a date-only `due` is that date at `reminder_time`; of a date-time `due`, the date-time
   itself.
@@ -195,6 +198,23 @@ attributes it to the item named before the first `.sync-conflict-`.
   editing the current version and then keeping it.
 - Deleting an item deletes its conflict copies; moving an item to another workspace moves them along.
 
+## Settings
+
+Settings are synced like items, so every device sorts and reminds the same way. A settings file has only front
+matter, in the same format and with the same rules as items (unknown lines kept, known fields first). A missing
+file, field or invalid value means the default.
+
+| File | Field | Value | Default |
+|---|---|---|---|
+| `<root>/settings.md` | `reminder_time` | `HH:MM`, the reminder time of date-only due dates | `09:00` |
+| `<workspace>/settings.md` | `sort` | todo sort mode: `priority`, `due` or `manual` | `priority` |
+
+Workspace settings live in the workspace directory, so they move along when a workspace is renamed.
+
+Settings are not content: a conflict copy of a settings file (`settings.sync-conflict-*.md`) is ignored, and the
+core deletes the conflict copies next to a settings file whenever it writes that file. Syncthing keeps the most
+recently changed version as the current file, so the last change wins.
+
 ## Deletion and history
 
 Deleting an item deletes its file; deleting a workspace deletes its directory. There is no trash: history is
@@ -205,6 +225,6 @@ Syncthing's file versioning on the server peer only.
 Decisions taken while writing version 1 of this document, open to revision:
 
 - Display texts the core produces (`Untitled`, due labels) are English; localisation is out of scope.
-- `reminder_time` and the todo sort mode are device-local settings passed in by the frontend, not synced.
+- Settings are last-writer-wins: concurrent changes to a setting on two devices keep the most recent one.
 - Hand-made files without front matter are valid items, so notes can be written in any editor.
 - Deleting a non-empty workspace needs an explicit `force` flag in the API.

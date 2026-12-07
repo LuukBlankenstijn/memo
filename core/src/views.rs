@@ -100,6 +100,7 @@ pub struct WorkspaceList {
 #[derive(Clone, Debug, Serialize)]
 pub struct WorkspaceSummary {
     pub name: String,
+    pub sort: Sort,
     pub open: usize,
     pub overdue: usize,
     pub due_today: usize,
@@ -213,6 +214,11 @@ pub struct Version {
     pub due: Option<DueView>,
     pub priority: Option<Priority>,
     pub updated: Option<Moment>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Settings {
+    pub reminder_time: String,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -419,6 +425,7 @@ pub fn note_detail(workspace: &str, item: &Item, conflict: bool, context: &Conte
 
 pub fn workspace_summary(
     name: &str,
+    sort: Sort,
     todos: &Loaded,
     notes: &Loaded,
     context: &Context,
@@ -426,6 +433,7 @@ pub fn workspace_summary(
     let counts = todo_counts(&todos.items, context);
     WorkspaceSummary {
         name: name.to_string(),
+        sort,
         open: counts.open,
         overdue: counts.overdue,
         due_today: counts.due_today,

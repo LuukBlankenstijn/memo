@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use jiff::ZonedDateTime;
-use memo_core::{Config, Environment, Store};
+use memo_core::{Environment, Store};
 use serde_json::{Map, Value};
 
 struct FixtureEnvironment {
@@ -73,11 +73,7 @@ fn run(fixture_dir: &Path, bless: bool) -> Vec<String> {
         now: Mutex::new(parse_now(&fixture["now"])),
         ids: Mutex::new(ids),
     });
-    let config: Config = fixture
-        .get("config")
-        .map(|config| serde_json::from_value(config.clone()).unwrap())
-        .unwrap_or_default();
-    let store = Store::open(&root, config, Box::new(Shared(environment.clone()))).unwrap();
+    let store = Store::open(&root, Box::new(Shared(environment.clone()))).unwrap();
     let mut failures = Vec::new();
     let name = fixture_dir
         .file_name()

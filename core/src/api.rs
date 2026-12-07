@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use crate::error::{Error, Result};
 use crate::item::{Due, Kind, Priority, parse_local};
 use crate::search;
+use crate::settings::{format_time, parse_time};
 use crate::store::Store;
 use crate::views::{self, Context, Sort};
 
@@ -28,7 +29,9 @@ pub enum Request {
     },
     Todos {
         workspace: String,
-        #[serde(default)]
+    },
+    SetSort {
+        workspace: String,
         sort: Sort,
     },
     Todo {
@@ -125,6 +128,10 @@ pub enum Request {
         limit: Option<usize>,
     },
     Reminders,
+    Settings,
+    SetReminderTime {
+        time: String,
+    },
 }
 
 fn parse_due(due: Option<String>) -> Result<Option<Due>> {
@@ -149,8 +156,14 @@ impl Store {
 
     pub fn handle(&self, request: Request) -> Result<Value> {
         let now = self.now();
-        let context = Context::new(&now, self.config().reminder_time);
+        let reminder_time = self.reminder_time()?;
+        let context = Context::new(&now, reminder_time);
         let context = &context;
+        let todo_list = |workspace: &str| -> Result<Value> {
+            let loaded = self.load_all(workspace, Kind::Todo)?;
+            let sort = self.sort(workspace)?;
+            to_value(views::todo_list(workspace, loaded, sort, context))
+        };
         let todo = |workspace: &str, item: crate::item::Item| -> Result<Value> {
             let conflict = self.has_conflict(workspace, Kind::Todo, &item.id)?;
             to_value(views::todo_detail(workspace, &item, conflict, context))
@@ -166,7 +179,10 @@ impl Store {
                 .map(|name| {
                     let todos = self.load_all(&name, Kind::Todo)?;
                     let notes = self.load_all(&name, Kind::Note)?;
-                    Ok(views::workspace_summary(&name, &todos, &notes, context))
+                    let sort = self.sort(&name)?;
+                    Ok(views::workspace_summary(
+                        &name, sort, &todos, &notes, context,
+                    ))
                 })
                 .collect::<Result<Vec<_>>>()?;
             to_value(views::WorkspaceList {
@@ -192,9 +208,10 @@ impl Store {
                 self.delete_workspace(&name, force)?;
                 workspaces()
             }
-            Request::Todos { workspace, sort } => {
-                let loaded = self.load_all(&workspace, Kind::Todo)?;
-                to_value(views::todo_list(&workspace, loaded, sort, context))
+            Request::Todos { workspace } => todo_list(&workspace),
+            Request::SetSort { workspace, sort } => {
+                self.set_sort(&workspace, sort)?;
+                todo_list(&workspace)
             }
             Request::Todo { workspace, id } => {
                 todo(&workspace, self.load(&workspace, Kind::Todo, &id)?)
@@ -246,8 +263,7 @@ impl Store {
                 position,
             } => {
                 self.move_todo(&workspace, &id, position)?;
-                let loaded = self.load_all(&workspace, Kind::Todo)?;
-                to_value(views::todo_list(&workspace, loaded, Sort::Manual, context))
+                todo_list(&workspace)
             }
             Request::Notes { workspace } => {
                 let loaded = self.load_all(&workspace, Kind::Note)?;
@@ -334,6 +350,18 @@ impl Store {
                     })
                     .collect::<Result<Vec<_>>>()?;
                 to_value(views::reminders(todos, context))
+            }
+            Request::Settings => to_value(views::Settings {
+                reminder_time: format_time(reminder_time),
+            }),
+            Request::SetReminderTime { time } => {
+                let parsed = parse_time(&time).ok_or_else(|| {
+                    Error::InvalidArgument(format!("invalid time {time:?}, expected HH:MM"))
+                })?;
+                self.set_reminder_time(parsed)?;
+                to_value(views::Settings {
+                    reminder_time: format_time(parsed),
+                })
             }
         }
     }

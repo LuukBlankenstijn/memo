@@ -1,5 +1,5 @@
 {
-  "description": "Every mutation, with the files it writes: creating, editing, completing, snoozing, due changes, manual order with unranked todos, checklists, conflict resolution, moves, deletes, workspace management and error codes.",
+  "description": "Every mutation, with the files it writes: creating, editing, completing, snoozing, due changes, manual order with unranked todos, checklists, conflict resolution, moves, deletes, workspace management, synced settings and error codes.",
   "now": "2026-12-07T10:00:00+01:00[+01:00]",
   "ids": [
     "01JF00000000000000000000T9",
@@ -92,7 +92,7 @@
     },
     {
       "request": {
-        "op": "todos",
+        "op": "set_sort",
         "workspace": "work",
         "sort": "manual"
       },
@@ -214,6 +214,10 @@
           "due_today": 1,
           "badge": 1
         }
+      },
+      "files": {
+        "work/settings.md": "---\nsort: manual\n---\n",
+        "work/settings.sync-conflict-20261206-120000-ABCDEF7.md": null
       }
     },
     {
@@ -1008,6 +1012,7 @@
         "workspaces": [
           {
             "name": "Ideas",
+            "sort": "priority",
             "open": 0,
             "overdue": 0,
             "due_today": 0,
@@ -1016,6 +1021,7 @@
           },
           {
             "name": "personal",
+            "sort": "priority",
             "open": 1,
             "overdue": 0,
             "due_today": 0,
@@ -1024,6 +1030,7 @@
           },
           {
             "name": "work",
+            "sort": "manual",
             "open": 3,
             "overdue": 0,
             "due_today": 0,
@@ -1043,6 +1050,7 @@
         "workspaces": [
           {
             "name": "ideas",
+            "sort": "priority",
             "open": 0,
             "overdue": 0,
             "due_today": 0,
@@ -1051,6 +1059,7 @@
           },
           {
             "name": "personal",
+            "sort": "priority",
             "open": 1,
             "overdue": 0,
             "due_today": 0,
@@ -1059,6 +1068,7 @@
           },
           {
             "name": "work",
+            "sort": "manual",
             "open": 3,
             "overdue": 0,
             "due_today": 0,
@@ -1121,6 +1131,7 @@
         "workspaces": [
           {
             "name": "personal",
+            "sort": "priority",
             "open": 1,
             "overdue": 0,
             "due_today": 0,
@@ -1129,6 +1140,7 @@
           },
           {
             "name": "work",
+            "sort": "manual",
             "open": 3,
             "overdue": 0,
             "due_today": 0,
@@ -1187,6 +1199,113 @@
         "error": {
           "code": "not_found"
         }
+      }
+    },
+    {
+      "request": {
+        "op": "settings"
+      },
+      "response": {
+        "reminder_time": "09:00"
+      }
+    },
+    {
+      "request": {
+        "op": "set_reminder_time",
+        "time": "08:30"
+      },
+      "response": {
+        "reminder_time": "08:30"
+      },
+      "files": {
+        "settings.md": "---\nreminder_time: 08:30\n---\n"
+      }
+    },
+    {
+      "request": {
+        "op": "reminders"
+      },
+      "response": {
+        "active": [],
+        "upcoming": [
+          {
+            "key": "01JF00000000000000000000T2@2026-12-08T09:15",
+            "workspace": "work",
+            "id": "01JF00000000000000000000T2",
+            "text": "Second, edited",
+            "at": "2026-12-08T09:15",
+            "due": {
+              "value": "2026-12-08T09:15",
+              "label": "Tomorrow 09:15",
+              "status": "tomorrow"
+            },
+            "snooze_options": []
+          },
+          {
+            "key": "01JF00000000000000000000T9@2026-12-09T08:30",
+            "workspace": "work",
+            "id": "01JF00000000000000000000T9",
+            "text": "Ninth",
+            "at": "2026-12-09T08:30",
+            "due": {
+              "value": "2026-12-09",
+              "label": "Wednesday",
+              "status": "upcoming"
+            },
+            "snooze_options": []
+          }
+        ],
+        "next": "2026-12-08T09:15"
+      }
+    },
+    {
+      "request": {
+        "op": "set_reminder_time",
+        "time": "8:30"
+      },
+      "response": {
+        "error": {
+          "code": "invalid_argument"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "set_sort",
+        "workspace": "work",
+        "sort": "alphabetical"
+      },
+      "response": {
+        "error": {
+          "code": "invalid_argument"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "workspaces"
+      },
+      "response": {
+        "workspaces": [
+          {
+            "name": "personal",
+            "sort": "priority",
+            "open": 1,
+            "overdue": 0,
+            "due_today": 0,
+            "notes": 0,
+            "conflicts": 0
+          },
+          {
+            "name": "work",
+            "sort": "manual",
+            "open": 3,
+            "overdue": 0,
+            "due_today": 0,
+            "notes": 3,
+            "conflicts": 0
+          }
+        ]
       }
     }
   ]

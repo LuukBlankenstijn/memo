@@ -2,21 +2,20 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use jiff::civil::DateTime;
+use jiff::civil::{DateTime, Time};
 use jiff::{Timestamp, ZonedDateTime};
 
-use crate::env::{Config, Environment};
+use crate::env::Environment;
 use crate::error::{Error, Result};
 use crate::item::{Due, Item, Kind, Priority};
 use crate::views::{self, Sort};
-use crate::{markdown, rank};
+use crate::{markdown, rank, settings};
 
 const CONFLICT_MARK: &str = ".sync-conflict-";
 const MAX_NAME_LENGTH: usize = 64;
 
 pub struct Store {
     root: PathBuf,
-    config: Config,
     env: Box<dyn Environment>,
 }
 
@@ -42,18 +41,26 @@ impl Loaded {
 }
 
 impl Store {
-    pub fn open(
-        root: impl Into<PathBuf>,
-        config: Config,
-        env: Box<dyn Environment>,
-    ) -> Result<Store> {
+    pub fn open(root: impl Into<PathBuf>, env: Box<dyn Environment>) -> Result<Store> {
         let root = root.into();
         fs::create_dir_all(&root).map_err(Error::io(&root))?;
-        Ok(Store { root, config, env })
+        Ok(Store { root, env })
     }
 
-    pub fn config(&self) -> &Config {
-        &self.config
+    pub fn reminder_time(&self) -> Result<Time> {
+        settings::reminder_time(&self.root)
+    }
+
+    pub fn set_reminder_time(&self, time: Time) -> Result<()> {
+        settings::set_reminder_time(&self.root, time)
+    }
+
+    pub fn sort(&self, workspace: &str) -> Result<Sort> {
+        settings::sort(&self.workspace_dir(workspace)?)
+    }
+
+    pub fn set_sort(&self, workspace: &str, sort: Sort) -> Result<()> {
+        settings::set_sort(&self.workspace_dir(workspace)?, sort)
     }
 
     pub fn now(&self) -> ZonedDateTime {
@@ -325,7 +332,8 @@ impl Store {
             .into_iter()
             .filter(|item| !item.done)
             .collect();
-        list.sort_by(|a, b| views::compare(Sort::Manual, a, b, self.config.reminder_time));
+        let reminder_time = self.reminder_time()?;
+        list.sort_by(|a, b| views::compare(Sort::Manual, a, b, reminder_time));
         let Some(from) = list.iter().position(|item| item.id == id) else {
             self.load(workspace, Kind::Todo, id)?;
             return Err(Error::InvalidArgument(format!("todo {id:?} is done")));
@@ -536,7 +544,7 @@ fn scanned_item(path: &Path, kind: Kind, id: String) -> Option<Item> {
     }
 }
 
-fn write_atomic(path: &Path, content: &str) -> Result<()> {
+pub(crate) fn write_atomic(path: &Path, content: &str) -> Result<()> {
     let dir = path.parent().expect("item paths have a parent");
     fs::create_dir_all(dir).map_err(Error::io(dir))?;
     let temp = dir.join(format!(".memo-{}.tmp", ulid::Ulid::generate()));

@@ -7,12 +7,13 @@ mod item;
 mod markdown;
 mod rank;
 mod search;
+mod settings;
 mod store;
 pub mod views;
 
 pub use api::Request;
 pub use calendar::{DueStatus, SnoozeOption};
-pub use env::{Config, Environment, SystemEnvironment};
+pub use env::{Environment, SystemEnvironment};
 pub use error::{Error, Result};
 pub use item::{Kind, Priority};
 pub use markdown::{Block, Check, Checklist, Inline, ListItem};

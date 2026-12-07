@@ -1,9 +1,6 @@
 {
-  "description": "Read-only views over a data folder with every kind of item: due statuses, sort modes, snoozes, done todos, hand-made and invalid files, conflict copies, notes with Markdown, search and reminders.",
+  "description": "Views over a data folder with every kind of item: due statuses, the three sort modes (switched through the synced workspace setting), snoozes, done todos, hand-made and invalid files, conflict copies, notes with Markdown, search and reminders.",
   "now": "2026-12-07T10:00:00+01:00[+01:00]",
-  "config": {
-    "reminder_time": "09:00"
-  },
   "steps": [
     {
       "request": {
@@ -13,6 +10,7 @@
         "workspaces": [
           {
             "name": "Archive",
+            "sort": "priority",
             "open": 0,
             "overdue": 0,
             "due_today": 0,
@@ -21,6 +19,7 @@
           },
           {
             "name": "personal",
+            "sort": "due",
             "open": 1,
             "overdue": 0,
             "due_today": 1,
@@ -29,6 +28,7 @@
           },
           {
             "name": "work",
+            "sort": "priority",
             "open": 7,
             "overdue": 1,
             "due_today": 1,
@@ -255,7 +255,7 @@
     },
     {
       "request": {
-        "op": "todos",
+        "op": "set_sort",
         "workspace": "work",
         "sort": "due"
       },
@@ -467,11 +467,14 @@
           "due_today": 1,
           "badge": 2
         }
+      },
+      "files": {
+        "work/settings.md": "---\nsort: due\n---\n"
       }
     },
     {
       "request": {
-        "op": "todos",
+        "op": "set_sort",
         "workspace": "work",
         "sort": "manual"
       },
@@ -690,6 +693,9 @@
           "due_today": 1,
           "badge": 2
         }
+      },
+      "files": {
+        "work/settings.md": "---\nsort: manual\n---\n"
       }
     },
     {

@@ -11,7 +11,7 @@ The rules behind the views (due status, reminders, manual order, conflicts) are 
 A request is a JSON object with an `op` field and the op's parameters. Unknown fields are rejected.
 
 ```json
-{"op": "todos", "workspace": "work", "sort": "due"}
+{"op": "set_due", "workspace": "work", "id": "01JF00000000000000000000T1", "due": "2026-12-09"}
 ```
 
 A successful response is the view model of the op. A failed one is an error object:
@@ -40,9 +40,11 @@ periodically.
 - `until` (snooze): `YYYY-MM-DDTHH:MM`.
 - `priority`: `low`, `medium`, `high` or `null`.
 - `kind`: `todo` or `note`.
-- `sort`: `priority` (default), `due` or `manual`.
+- `sort`: `priority`, `due` or `manual`.
+- `time` (reminder time): `HH:MM`.
 
-The device setting `reminder_time` (default `09:00`) is part of the core's configuration, not of requests.
+Settings (the workspace sort mode, the reminder time) are stored in the data folder and synced, see format.md;
+requests never carry them except to change them.
 
 ## Operations
 
@@ -52,7 +54,8 @@ The device setting `reminder_time` (default `09:00`) is part of the core's confi
 | `create_workspace` | `name` | WorkspaceList |
 | `rename_workspace` | `name`, `new_name` | WorkspaceList |
 | `delete_workspace` | `name`, `force` (default `false`) | WorkspaceList |
-| `todos` | `workspace`, `sort` | TodoList |
+| `todos` | `workspace` | TodoList, in the workspace's sort mode |
+| `set_sort` | `workspace`, `sort` | TodoList |
 | `todo` | `workspace`, `id` | TodoDetail |
 | `add_todo` | `workspace`, `text`, `details` (default `""`), `due`, `priority` | TodoDetail |
 | `edit_todo` | `workspace`, `id`, `text`, `details` (each optional, absent keeps the current value) | TodoDetail |
@@ -60,7 +63,7 @@ The device setting `reminder_time` (default `09:00`) is part of the core's confi
 | `set_due` | `workspace`, `id`, `due` | TodoDetail |
 | `set_priority` | `workspace`, `id`, `priority` | TodoDetail |
 | `snooze` | `workspace`, `id`, `until` | TodoDetail |
-| `move_todo` | `workspace`, `id`, `position` (0-based index among open todos in manual order) | TodoList, sorted `manual` |
+| `move_todo` | `workspace`, `id`, `position` (0-based index among open todos in manual order) | TodoList |
 | `notes` | `workspace` | NoteList |
 | `note` | `workspace`, `id` | NoteDetail |
 | `add_note` | `workspace`, `body` | NoteDetail |
@@ -72,6 +75,8 @@ The device setting `reminder_time` (default `09:00`) is part of the core's confi
 | `resolve_conflict` | `workspace`, `kind`, `id`, `keep` (`"current"` or a copy's `file`) | ConflictList |
 | `search` | `query`, `workspace` (absent: all workspaces), `limit` (default 50) | SearchResults |
 | `reminders` | — | Reminders |
+| `settings` | — | Settings |
+| `set_reminder_time` | `time` | Settings |
 
 Notes:
 
@@ -108,7 +113,7 @@ Field order in the examples is the order the core emits; consumers MUST NOT depe
 ### WorkspaceList
 
 ```json
-{"workspaces": [{"name": "work", "open": 7, "overdue": 1, "due_today": 1, "notes": 3, "conflicts": 1}]}
+{"workspaces": [{"name": "work", "sort": "priority", "open": 7, "overdue": 1, "due_today": 1, "notes": 3, "conflicts": 1}]}
 ```
 
 `conflicts` counts items with at least one conflict copy.
@@ -125,7 +130,7 @@ Field order in the examples is the order the core emits; consumers MUST NOT depe
 }
 ```
 
-- `open` is sorted by `sort`:
+- `sort` is the workspace's sort mode; `open` is sorted by it:
   - `priority`: high → low → none, then due moment (no due last);
   - `due`: due moment (no due last), then priority;
   - `manual`: rank (unranked last);
@@ -293,6 +298,14 @@ Version: `title` (todo text or note title), `body`, `done` (`null` for notes), `
   notification actions.
 - `upcoming`: future reminders, soonest first; `next` is the first one's moment, for scheduling a wake-up.
 
+### Settings
+
+```json
+{"reminder_time": "09:00"}
+```
+
+The workspace sort mode is not part of Settings: it is the `sort` field of WorkspaceList entries and TodoList.
+
 ## Conformance fixtures
 
 `spec/fixtures/<name>/` holds one fixture:
@@ -304,7 +317,6 @@ Version: `title` (todo text or note title), `body`, `done` (`null` for notes), `
   {
     "description": "…",
     "now": "2026-12-07T10:00:00+01:00[+01:00]",   // RFC 9557, the device's local time and zone
-    "config": {"reminder_time": "09:00"},           // optional
     "ids": ["01JF00000000000000000000T9"],          // ids handed out to created items, in order
     "steps": [{
       "now": "…",                                   // optional, changes the clock from this step on

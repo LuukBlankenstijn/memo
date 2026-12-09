@@ -101,10 +101,20 @@
               cp ${self}/bindings/ffi/include/memo.h $out/include/
             '';
           };
-          noctalia-plugin = pkgs.runCommand "memo-noctalia-plugin" { } ''
-            mkdir -p $out
-            cp -rL ${self}/frontends/noctalia/memo $out/memo
-          '';
+          noctalia-plugin =
+            let
+              src = nixpkgs.lib.fileset.toSource {
+                root = ./.;
+                fileset = nixpkgs.lib.fileset.unions [
+                  ./frontends/noctalia/memo
+                  ./tokens/gen/memo_tokens.luau
+                ];
+              };
+            in
+            pkgs.runCommand "memo-noctalia-plugin" { } ''
+              mkdir -p $out
+              cp -rL ${src}/frontends/noctalia/memo $out/memo
+            '';
           registry-image = pkgs.dockerTools.buildLayeredImage {
             name = "memo-registry";
             tag = "latest";

@@ -39,7 +39,7 @@ inline constexpr ColorRole later = ColorRole::on_surface_variant;
 namespace color::priority {
 inline constexpr ColorRole high = ColorRole::error;
 inline constexpr ColorRole medium = ColorRole::tertiary;
-inline constexpr ColorRole low = ColorRole::on_surface_variant;
+inline constexpr ColorRole low = ColorRole::primary;
 }
 
 namespace color::text {

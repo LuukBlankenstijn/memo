@@ -10,7 +10,7 @@ return {
     priority = {
       high = "error",
       medium = "tertiary",
-      low = "on_surface_variant",
+      low = "primary",
     },
     text = {
       primary = "on_surface",

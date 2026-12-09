@@ -8,7 +8,7 @@ later = "on_surface_variant"
 [color.priority]
 high = "error"
 medium = "tertiary"
-low = "on_surface_variant"
+low = "primary"
 
 [color.text]
 primary = "on_surface"

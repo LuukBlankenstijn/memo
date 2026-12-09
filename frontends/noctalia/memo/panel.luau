@@ -21,7 +21,7 @@ local REFRESH_TICKS = 60
 local CELL_W, CELL_H = 44, 36
 
 local PRIORITY_LABEL = { high = "High", medium = "Medium", low = "Low", none = "None" }
-local NEXT_PRIORITY = { none = "high", high = "medium", medium = "low", low = "none" }
+local NEXT_PRIORITY = { none = "high", high = "medium", medium = "low", low = "high" }
 local BULK_GLYPH = { high = "chevrons-up", medium = "equal", low = "chevrons-down" }
 local NEXT_SORT = { priority = "due", due = "manual", manual = "priority" }
 local SORT_LABEL = { priority = "Priority", due = "Due date", manual = "Manual" }
@@ -299,11 +299,7 @@ local function setView(name)
 end
 
 local function setPriority(row, priority)
-    if priority == "none" then
-        act({ op = "set_priority", workspace = current, id = row.id }, { "priority" })
-    else
-        act({ op = "set_priority", workspace = current, id = row.id, priority = priority })
-    end
+    act({ op = "set_priority", workspace = current, id = row.id, priority = priority })
 end
 
 local function setDone(row, done)
@@ -346,7 +342,7 @@ local function commitEdit()
     editingId = nil
     if id == "new" then
         if text ~= "" then
-            act({ op = "add_todo", workspace = current, text = text })
+            act({ op = "add_todo", workspace = current, text = text, priority = "medium" })
             return
         end
     elseif id ~= nil and text ~= "" then
@@ -449,7 +445,7 @@ local function openRowMenu(row)
     if hasAction(row, "set_priority") then
         table.insert(entries, { kind = "separator" })
         table.insert(entries, { kind = "header", label = "Priority" })
-        for _, priority in ipairs({ "high", "medium", "low", "none" }) do
+        for _, priority in ipairs({ "high", "medium", "low" }) do
             local selected = (row.priority or "none") == priority
             table.insert(entries, { id = "prio-" .. priority, label = (selected and "● " or "") .. PRIORITY_LABEL[priority] })
         end
@@ -756,7 +752,7 @@ local function noteRow(row)
     local fixed = tokens.size.icon.md + ROW_GAP
     local trailing = {}
     if row.checklist ~= nil then
-        table.insert(trailing, fixedLabel("check-" .. id, row.checklist.done .. "/" .. row.checklist.total, 40, tokens.color.text.secondary))
+        table.insert(trailing, fixedLabel("check-" .. id, row.checklist.done .. "/" .. row.checklist.total, 40, tokens.color.text.secondary, "end"))
         fixed += 40 + ROW_GAP
     end
     table.insert(trailing, fixedLabel("updated-" .. id, row.updated.label, DUE_LABEL_W, tokens.color.text.secondary, "end"))

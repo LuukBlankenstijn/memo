@@ -36,7 +36,7 @@ object Tokens {
         object Priority {
             val high = ColorRole.Error
             val medium = ColorRole.Tertiary
-            val low = ColorRole.OnSurfaceVariant
+            val low = ColorRole.Primary
         }
         object Text {
             val primary = ColorRole.OnSurface

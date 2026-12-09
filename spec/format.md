@@ -95,7 +95,7 @@ reported as an issue, and written back unchanged unless the field itself is bein
 | `id` | all | the item id; MUST equal the file stem, the stem wins on mismatch (reported as an issue) | written always |
 | `done` | todos | `true` or `false` | written always for todos; absent means `false` |
 | `due` | todos | a date `YYYY-MM-DD` (all day) or a local date-time `YYYY-MM-DDTHH:MM` | no |
-| `priority` | todos | `low`, `medium` or `high` | written always for todos; absent or invalid means `medium` |
+| `priority` | todos | `low`, `medium` or `high` | written when a todo is created or its priority set; absent or invalid means `medium` |
 | `order` | todos | manual-order rank, see [Manual order](#manual-order) | no |
 | `snoozed_until` | todos | local date-time `YYYY-MM-DDTHH:MM` | no |
 | `created` | all | RFC 3339 timestamp, written in UTC with second precision (`2026-12-07T09:00:00Z`) | written by the core |

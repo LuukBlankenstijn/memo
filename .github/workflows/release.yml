@@ -10,15 +10,10 @@ permissions:
 
 jobs:
   images:
-    runs-on: ubuntu-latest
+    runs-on: home
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
-      - uses: DeterminateSystems/nix-installer-action@main
-      - uses: Mic92/niks3-action@v1
-        with:
-          server-url: https://cache.luukblankenstijn.nl
-          skip-push: true
       - name: Push images
         env:
           GH_TOKEN: ${{ github.token }}
@@ -31,19 +26,10 @@ jobs:
           done
 
   android:
-    runs-on: ubuntu-latest
+    runs-on: home
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
-      - uses: DeterminateSystems/nix-installer-action@main
-      - uses: nix-community/cache-nix-action@v6
-        with:
-          primary-key: nix-android-sdk-${{ hashFiles('flake.lock', 'flake.nix', 'nix/android.nix') }}
-          gc-max-store-size-linux: 10G
-      - uses: Mic92/niks3-action@v1
-        with:
-          server-url: https://cache.luukblankenstijn.nl
-          skip-push: true
       - uses: actions/cache@v4
         with:
           path: |
@@ -71,7 +57,7 @@ jobs:
           export MEMO_KEYSTORE="$RUNNER_TEMP/release.jks"
           echo "$MEMO_KEYSTORE_BASE64" | base64 -d > "$MEMO_KEYSTORE"
           cd android
-          nix develop ..#android-build --profile "$HOME/android-shell" -c gradle --no-daemon --build-cache assembleRelease
+          nix develop ..#android-build -c gradle --no-daemon --build-cache assembleRelease
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -83,4 +69,4 @@ jobs:
             cp "$apk" "dist/memo-$version-$abi.apk"
           done
           (cd dist && sha256sum memo-*.apk > SHA256SUMS)
-          gh release create "$GITHUB_REF_NAME" dist/* --title "memo $version" --generate-notes
+          nix run nixpkgs#gh -- release create "$GITHUB_REF_NAME" dist/* --title "memo $version" --generate-notes

@@ -15,18 +15,10 @@ permissions:
 
 jobs:
   android:
-    runs-on: ubuntu-latest
+    runs-on: home
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
-      - uses: DeterminateSystems/nix-installer-action@main
-      - uses: nix-community/cache-nix-action@v6
-        with:
-          primary-key: nix-android-sdk-${{ hashFiles('flake.lock', 'flake.nix', 'nix/android.nix') }}
-          gc-max-store-size-linux: 10G
-      - uses: Mic92/niks3-action@v1
-        with:
-          server-url: https://cache.luukblankenstijn.nl
       - uses: actions/cache@v4
         with:
           path: |
@@ -47,16 +39,22 @@ jobs:
       - name: Build
         run: |
           cd android
-          nix develop ..#android-build --profile "$HOME/android-shell" -c gradle --no-daemon --build-cache assembleDebug compileReleaseKotlin
+          nix develop ..#android-build -c gradle --no-daemon --build-cache assembleDebug compileReleaseKotlin
 
-  images:
-    runs-on: ubuntu-latest
+  packages:
+    runs-on: home
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
-      - uses: DeterminateSystems/nix-installer-action@main
-      - uses: Mic92/niks3-action@v1
+      - id: niks3
+        uses: Mic92/niks3-action@v1
         with:
           server-url: https://cache.luukblankenstijn.nl
+          skip-push: true
       - name: Build
-        run: nix build .#registry-image .#agent-image .#memo .#memo-agent .#noctalia-plugin
+        run: nix build --no-link --print-out-paths .#registry-image .#agent-image .#memo .#memo-agent .#noctalia-plugin > "$RUNNER_TEMP/outputs"
+      - name: Push to the binary cache
+        run: |
+          xargs "${{ steps.niks3.outputs.binary-dir }}/niks3" push \
+            --server-url https://cache.luukblankenstijn.nl \
+            --auth-token-script "${{ steps.niks3.outputs.auth-token-script }}" < "$RUNNER_TEMP/outputs"

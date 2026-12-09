@@ -1,0 +1,86 @@
+package nl.luukblankenstijn.memo
+
+import android.Manifest
+import android.app.AlarmManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDialog
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import memo.core.Request
+import memo.core.Response
+import memo.tokens.Tokens
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ReminderSettingsSection(model: MemoViewModel) {
+    val context = LocalContext.current
+    val time = rememberResponse<Response.Settings>(model, Request.Settings)?.v1?.reminderTime
+    var picking by remember { mutableStateOf(false) }
+    var notifications by remember {
+        mutableStateOf(context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notifications = it }
+    val exact = context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+
+    Column(verticalArrangement = Arrangement.spacedBy(Tokens.Size.Space.sm.dp)) {
+        Text("Reminders", style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Size.Space.sm.dp)) {
+            Pill(false, { picking = true }) {
+                MemoIcon(Tokens.Icon.Ui.overdue, null, size = 16.dp)
+                PillText("Due dates without a time: ${time ?: "…"}", false)
+            }
+        }
+        if (!notifications) {
+            Pill(false, { permission.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
+                PillText("Allow notifications", false)
+            }
+        }
+        if (!exact) {
+            Pill(false, {
+                context.startActivity(
+                    Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")),
+                )
+            }) { PillText("Allow exact reminder times", false) }
+            Text(
+                "Without this, reminders can arrive a few minutes late.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Tokens.Color.Text.secondary.color(),
+            )
+        }
+    }
+
+    if (picking) {
+        val (hour, minute) = (time ?: "09:00").split(":").map { it.toInt() }
+        val state = rememberTimePickerState(hour, minute, is24Hour = true)
+        TimePickerDialog(
+            onDismissRequest = { picking = false },
+            title = { Text("Reminder time") },
+            confirmButton = {
+                TextButton(onClick = {
+                    picking = false
+                    model.send(Request.SetReminderTime("%02d:%02d".format(state.hour, state.minute)))
+                }) { Text("Set") }
+            },
+            dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } },
+        ) { TimePicker(state) }
+    }
+}

@@ -192,6 +192,7 @@ fun HomeScreen(model: MemoViewModel) {
                         Pill(selected, { model.selectPalette(palette) }) { PillText(palette.label, selected) }
                     }
                 }
+                Box(Modifier.padding(top = Tokens.Size.Space.sm.dp)) { ReminderSettingsSection(model) }
                 Box(Modifier.padding(top = Tokens.Size.Space.sm.dp)) { SyncSettingsSection() }
             }
         }

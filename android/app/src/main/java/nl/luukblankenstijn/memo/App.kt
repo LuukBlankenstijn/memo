@@ -28,7 +28,10 @@ class MemoApplication : Application() {
         memo = Memo.open(File(filesDir, "memo").also { it.mkdirs() }.path)
         widgets = memo.watch(object : WatchListener {
             override fun onChanges(changes: Changes) {
-                scope.launch { TodoWidget().updateAll(this@MemoApplication) }
+                scope.launch {
+                    TodoWidget().updateAll(this@MemoApplication)
+                    Reminders.refresh(this@MemoApplication)
+                }
             }
 
             override fun onError(error: MemoException) {}
@@ -36,6 +39,7 @@ class MemoApplication : Application() {
         sync = SyncController(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(sync)
         sync.schedule()
+        scope.launch { Reminders.refresh(this@MemoApplication) }
     }
 }
 

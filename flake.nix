@@ -70,11 +70,12 @@
         pkgs:
         let
           registry = crate pkgs "memo-registry" "memo-registry" { };
+          agent = crate pkgs "memo-agent" "memo-agent" { };
         in
         {
           memo = crate pkgs "memo-cli" "memo" { };
           memo-registry = registry;
-          memo-agent = crate pkgs "memo-agent" "memo-agent" { };
+          memo-agent = agent;
           memo-ffi = crate pkgs "memo-ffi" "uniffi-bindgen" {
             buildFeatures = [ "bindgen" ];
             postInstall = ''
@@ -98,6 +99,21 @@
                 "8081/tcp" = { };
               };
               Volumes."/data" = { };
+              User = "65534:65534";
+            };
+          };
+          agent-image = pkgs.dockerTools.buildLayeredImage {
+            name = "memo-agent";
+            tag = "latest";
+            contents = [ agent ];
+            config = {
+              Entrypoint = [ "${agent}/bin/memo-agent" ];
+              Cmd = [
+                "--config"
+                "/config/agent.toml"
+              ];
+              Env = [ "XDG_STATE_HOME=/state" ];
+              Volumes."/state" = { };
               User = "65534:65534";
             };
           };

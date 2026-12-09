@@ -14,16 +14,20 @@ let
   };
 
   buildTools = "36.0.0";
-  android = pkgs.androidenv.composeAndroidPackages {
-    platformVersions = [ "36" ];
-    buildToolsVersions = [ buildTools ];
-    includeNDK = true;
-    includeEmulator = true;
-    includeSystemImages = true;
-    systemImageTypes = [ "google_apis" ];
-    abiVersions = [ "x86_64" ];
-  };
-  sdk = "${android.androidsdk}/libexec/android-sdk";
+  compose =
+    emulator:
+    pkgs.androidenv.composeAndroidPackages {
+      platformVersions = [ "36" ];
+      buildToolsVersions = [ buildTools ];
+      includeNDK = true;
+      includeEmulator = emulator;
+      includeSystemImages = emulator;
+      systemImageTypes = [ "google_apis" ];
+      abiVersions = [ "x86_64" ];
+    };
+  android = compose false;
+  sdkOf = packages: "${packages.androidsdk}/libexec/android-sdk";
+  sdk = sdkOf android;
   ndk = "${sdk}/ndk-bundle";
 
   rust = pkgs.rust-bin.stable.latest.default.override {
@@ -91,23 +95,30 @@ let
     name = "syncthing-android-${pkgs.syncthing.version}";
     paths = map syncthingFor abis;
   };
+  shellFor =
+    packages:
+    let
+      root = sdkOf packages;
+    in
+    pkgs.mkShell {
+      packages = [
+        rust
+        pkgs.cargo-ndk
+        pkgs.gradle
+        pkgs.jdk17
+        pkgs.android-tools
+        packages.androidsdk
+      ];
+      ANDROID_HOME = root;
+      ANDROID_SDK_ROOT = root;
+      ANDROID_NDK_HOME = "${root}/ndk-bundle";
+      JAVA_HOME = pkgs.jdk17.home;
+      MEMO_SYNCTHING_LIBS = syncthing;
+      GRADLE_OPTS = "-Dorg.gradle.project.android.aapt2FromMavenOverride=${root}/build-tools/${buildTools}/aapt2";
+    };
 in
 {
   inherit syncthing;
-  shell = pkgs.mkShell {
-    packages = [
-      rust
-      pkgs.cargo-ndk
-      pkgs.gradle
-      pkgs.jdk17
-      pkgs.android-tools
-      android.androidsdk
-    ];
-    ANDROID_HOME = sdk;
-    ANDROID_SDK_ROOT = sdk;
-    ANDROID_NDK_HOME = ndk;
-    JAVA_HOME = pkgs.jdk17.home;
-    MEMO_SYNCTHING_LIBS = syncthing;
-    GRADLE_OPTS = "-Dorg.gradle.project.android.aapt2FromMavenOverride=${sdk}/build-tools/${buildTools}/aapt2";
-  };
+  shell = shellFor (compose true);
+  buildShell = shellFor android;
 }

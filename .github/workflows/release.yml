@@ -15,6 +15,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: DeterminateSystems/nix-installer-action@main
+      - uses: nix-community/cache-nix-action@v6
+        with:
+          primary-key: nix-images-${{ hashFiles('flake.lock', 'Cargo.lock') }}
+          restore-prefixes-first-match: nix-images-
+          gc-max-store-size-linux: 4G
       - name: Push images
         env:
           GH_TOKEN: ${{ github.token }}
@@ -32,7 +37,28 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: DeterminateSystems/nix-installer-action@main
-      - uses: DeterminateSystems/magic-nix-cache-action@main
+      - uses: nix-community/cache-nix-action@v6
+        with:
+          primary-key: nix-android-${{ hashFiles('flake.lock', 'nix/android.nix') }}
+          restore-prefixes-first-match: nix-android-
+          gc-max-store-size-linux: 8G
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-android-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
+          restore-keys: |
+            cargo-android-${{ hashFiles('Cargo.lock') }}-
+            cargo-android-
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties') }}
+          restore-keys: gradle-
       - name: Build signed APKs
         env:
           MEMO_KEYSTORE_BASE64: ${{ secrets.MEMO_KEYSTORE_BASE64 }}
@@ -42,7 +68,7 @@ jobs:
           export MEMO_KEYSTORE="$RUNNER_TEMP/release.jks"
           echo "$MEMO_KEYSTORE_BASE64" | base64 -d > "$MEMO_KEYSTORE"
           cd android
-          nix develop ..#android -c gradle --no-daemon assembleRelease
+          nix develop ..#android-build -c gradle --no-daemon --build-cache assembleRelease
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

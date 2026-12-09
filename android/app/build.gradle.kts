@@ -27,7 +27,7 @@ val uniffiBindgen by tasks.registering(Exec::class) {
     inputs.dir(rustJniLibs)
     outputs.dir(rustBindings)
     commandLine(
-        "cargo", "run", "--release", "-p", "memo-ffi", "--features", "bindgen", "--bin", "uniffi-bindgen", "--",
+        "cargo", "run", "-p", "uniffi-bindgen", "--",
         "generate", rustJniLibs.get().file("arm64-v8a/libmemo_ffi.so").asFile.path,
         "--language", "kotlin", "--no-format", "--out-dir", rustBindings.get().asFile.path,
     )

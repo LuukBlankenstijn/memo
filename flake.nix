@@ -77,7 +77,12 @@
           memo-registry = registry;
           memo-agent = agent;
           memo-ffi = crate pkgs "memo-ffi" "uniffi-bindgen" {
-            buildFeatures = [ "bindgen" ];
+            cargoBuildFlags = [
+              "-p"
+              "memo-ffi"
+              "-p"
+              "uniffi-bindgen"
+            ];
             postInstall = ''
               mkdir -p $out/include
               cp ${self}/bindings/ffi/include/memo.h $out/include/
@@ -157,6 +162,7 @@
         }
         // pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
           android = (android pkgs).shell;
+          android-build = (android pkgs).buildShell;
         }
       );
     };

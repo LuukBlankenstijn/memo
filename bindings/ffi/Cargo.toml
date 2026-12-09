@@ -7,14 +7,6 @@ edition = "2024"
 name = "memo_ffi"
 crate-type = ["cdylib", "staticlib", "lib"]
 
-[[bin]]
-name = "uniffi-bindgen"
-path = "src/bindgen.rs"
-required-features = ["bindgen"]
-
-[features]
-bindgen = ["uniffi/cli"]
-
 [dependencies]
 memo-agent = { path = "../../agent", default-features = false }
 memo-core = { path = "../../core", features = ["uniffi"] }

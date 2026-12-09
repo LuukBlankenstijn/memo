@@ -7,6 +7,7 @@ use axum::extract::{OriginalUri, Path, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use memo_device_id::valid_device_id;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -113,17 +114,6 @@ fn internal(instance: &str, error: rusqlite::Error) -> Problem {
     Problem::generic(StatusCode::INTERNAL_SERVER_ERROR, instance).detail(error.to_string())
 }
 
-pub fn valid_device_id(id: &str) -> bool {
-    let groups: Vec<&str> = id.split('-').collect();
-    groups.len() == 8
-        && groups.iter().all(|group| {
-            group.len() == 7
-                && group
-                    .bytes()
-                    .all(|byte| byte.is_ascii_uppercase() || (b'2'..=b'7').contains(&byte))
-        })
-}
-
 fn valid_address(address: &str) -> bool {
     if address == "dynamic" {
         return true;
@@ -156,7 +146,7 @@ fn invalid_device_id(instance: &str) -> Problem {
         "Invalid device ID",
         instance,
     )
-    .detail("device ID must be 8 dash-separated groups of 7 characters A-Z, 2-7")
+    .detail("device ID must be 8 dash-separated groups of 7 characters A-Z, 2-7 with valid check characters")
 }
 
 fn invalid_body(instance: &str, detail: String) -> Problem {

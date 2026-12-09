@@ -8,6 +8,7 @@ name = "memo-registry"
 path = "src/main.rs"
 
 [dependencies]
+memo-device-id = { path = "../device-id" }
 axum = "0.8.9"
 clap = { version = "4.6.10", features = ["derive", "env"] }
 jiff = "1.1.0"

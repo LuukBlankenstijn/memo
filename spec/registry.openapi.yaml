@@ -29,9 +29,11 @@ info:
     ## Identity
 
     The Syncthing device ID is the only identity: no names, no labels. Device IDs are the canonical Syncthing form,
-    8 groups of 7 uppercase base32 characters (`A`–`Z`, `2`–`7`) separated by dashes. The registry rejects any other
-    spelling (lowercase, missing dashes, the 52/56-character forms without dashes) with `400`; clients send
-    exactly the form Syncthing reports in `/rest/system/status` `myID`.
+    8 groups of 7 uppercase base32 characters (`A`–`Z`, `2`–`7`) separated by dashes, with valid check characters
+    (Syncthing's Luhn mod 32 over each 13-character chunk; positions 14, 28, 42 and 56 of the 56-character form).
+    The registry rejects any other spelling (lowercase, missing dashes, the 52/56-character forms without dashes)
+    and any ID with a wrong check character with `400`; clients send exactly the form Syncthing reports in
+    `/rest/system/status` `myID`. Agents drop list entries that fail the same check.
 
     ## Errors
 
@@ -214,7 +216,9 @@ components:
   schemas:
     DeviceId:
       type: string
-      description: Canonical Syncthing device ID, 8 dash-separated groups of 7 uppercase base32 characters.
+      description: |
+        Canonical Syncthing device ID, 8 dash-separated groups of 7 uppercase base32 characters, with valid check
+        characters (see Identity). The pattern below checks the shape only.
       pattern: "^[A-Z2-7]{7}(-[A-Z2-7]{7}){7}$"
       minLength: 63
       maxLength: 63
@@ -325,7 +329,7 @@ components:
             type: /problems/invalid-device-id
             title: Invalid device ID
             status: 400
-            detail: device ID must be 8 dash-separated groups of 7 characters A-Z, 2-7
+            detail: device ID must be 8 dash-separated groups of 7 characters A-Z, 2-7 with valid check characters
             instance: /devices/p56ioi7
     NotFound:
       description: No non-expired device with this ID.

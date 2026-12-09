@@ -28,7 +28,14 @@
             pname
           ];
           nativeBuildInputs = [ pkgs.pkg-config ];
-          buildInputs = [ pkgs.sqlite ];
+          buildInputs = [
+            pkgs.sqlite
+            pkgs.aws-lc
+          ];
+          nativeCheckInputs = [
+            pkgs.syncthing
+            pkgs.dbus
+          ];
         };
     in
     {
@@ -40,6 +47,7 @@
         {
           memo = crate pkgs "memo-cli";
           memo-registry = registry;
+          memo-agent = crate pkgs "memo-agent";
           registry-image = pkgs.dockerTools.buildLayeredImage {
             name = "memo-registry";
             tag = "latest";
@@ -68,6 +76,8 @@
             rust-analyzer
             pkg-config
             sqlite
+            syncthing
+            dbus
           ];
         };
       });

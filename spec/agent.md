@@ -278,8 +278,8 @@ core decides what is due; the agent only displays. Request and response shapes a
   other devices or folders into the mesh.
 - Secrets (password, API key, private key) are never logged, never sent to the registry and never stored in the state
   file.
-- The Syncthing REST API is bound to localhost (desktop, Android) or the pod's loopback (server); the agent expects
-  `http://127.0.0.1` and should refuse a non-loopback `http://` URL.
+- The Syncthing REST API is bound to localhost (desktop, Android) or the pod's loopback (server); the agent accepts
+  only an `http://` URL on a loopback address (`127.0.0.1`, `::1`, `localhost`) and refuses anything else at start.
 
 ## Decisions
 

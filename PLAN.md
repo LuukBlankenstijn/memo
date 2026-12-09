@@ -68,6 +68,7 @@ bindings/ffi/    UniFFI + C ABI
 cli/             JSON CLI for scripting frontends
 agent/           Rust: registry client + Syncthing REST driver (service on desktop, library on Android)
 registry/        registry service
+device-id/       Syncthing device ID validation shared by agent and registry
 tokens/          design tokens + codegen
 frontends/
   noctalia/

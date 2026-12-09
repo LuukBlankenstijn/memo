@@ -94,6 +94,19 @@ inline constexpr std::string_view due = "calendar-due";
 inline constexpr std::string_view manual = "arrows-sort";
 }
 
+namespace icon::ui {
+inline constexpr std::string_view back = "arrow-left";
+inline constexpr std::string_view close = "x";
+inline constexpr std::string_view more = "dots-vertical";
+inline constexpr std::string_view expand = "chevron-down";
+inline constexpr std::string_view collapse = "chevron-up";
+inline constexpr std::string_view send = "arrow-up";
+inline constexpr std::string_view new_workspace = "folder-plus";
+inline constexpr std::string_view settings = "settings";
+inline constexpr std::string_view overdue = "alarm";
+inline constexpr std::string_view grip = "menu-2";
+}
+
 namespace size::space {
 inline constexpr int xs = 4;
 inline constexpr int sm = 8;

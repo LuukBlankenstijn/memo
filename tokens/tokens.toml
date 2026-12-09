@@ -56,6 +56,18 @@ priority = "flag"
 due = "calendar-due"
 manual = "arrows-sort"
 
+[icon.ui]
+back = "arrow-left"
+close = "x"
+more = "dots-vertical"
+expand = "chevron-down"
+collapse = "chevron-up"
+send = "arrow-up"
+new_workspace = "folder-plus"
+settings = "settings"
+overdue = "alarm"
+grip = "menu-2"
+
 [size.space]
 xs = 4
 sm = 8

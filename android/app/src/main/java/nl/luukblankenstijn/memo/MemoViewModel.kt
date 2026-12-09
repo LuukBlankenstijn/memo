@@ -1,6 +1,12 @@
 package nl.luukblankenstijn.memo
 
 import android.app.Application
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.File
@@ -14,65 +20,87 @@ import kotlinx.coroutines.withContext
 import memo.core.Changes
 import memo.core.Request
 import memo.core.Response
-import memo.core.TodoList
-import memo.core.WorkspaceSummary
 import memo.ffi.Memo
 import memo.ffi.MemoException
 import memo.ffi.WatchHandle
 import memo.ffi.WatchListener
 
-data class UiState(
-    val workspaces: List<WorkspaceSummary> = emptyList(),
-    val current: String? = null,
-    val todos: TodoList? = null,
-    val error: String? = null,
-)
+sealed interface Screen {
+    data object Home : Screen
+    data class Note(val workspace: String, val id: String?, val draft: String = "") : Screen
+    data class Conflicts(val workspace: String) : Screen
+}
+
+enum class Tab { TODOS, NOTES }
+
+data class OpenTodo(val workspace: String, val id: String)
 
 class MemoViewModel(application: Application) : AndroidViewModel(application) {
     private val memo: Memo = Memo.open(File(application.filesDir, "memo").also { it.mkdirs() }.path)
-    private val state = MutableStateFlow(UiState())
-    val ui: StateFlow<UiState> = state.asStateFlow()
+    private val preferences = application.getSharedPreferences("memo", Context.MODE_PRIVATE)
+    private val changes = MutableStateFlow(0)
+    val version: StateFlow<Int> = changes.asStateFlow()
+
+    val stack = mutableStateListOf<Screen>(Screen.Home)
+    var workspace by mutableStateOf(preferences.getString("workspace", null))
+        private set
+    var tab by mutableStateOf(Tab.TODOS)
+    var query by mutableStateOf("")
+    var showDone by mutableStateOf(false)
+    var todo by mutableStateOf<OpenTodo?>(null)
+    var error by mutableStateOf<String?>(null)
+    var palette by mutableStateOf(
+        Palette.entries.firstOrNull { it.name == preferences.getString("palette", null) } ?: Palette.WALLPAPER,
+    )
+        private set
+
     private val watch: WatchHandle = memo.watch(object : WatchListener {
-        override fun onChanges(changes: Changes) = reload()
+        override fun onChanges(changes: Changes) = changed()
         override fun onError(error: MemoException) {}
     })
 
-    init {
-        reload()
+    private fun changed() = changes.update { it + 1 }
+
+    fun selectWorkspace(name: String?) {
+        workspace = name
+        preferences.edit { putString("workspace", name) }
     }
 
-    private suspend fun call(request: Request): Response? = withContext(Dispatchers.IO) {
+    fun selectPalette(choice: Palette) {
+        palette = choice
+        preferences.edit { putString("palette", choice.name) }
+    }
+
+    suspend fun query(request: Request): Response? = withContext(Dispatchers.IO) {
         try {
             memo.handle(request)
-        } catch (error: MemoException.Failed) {
-            state.update { it.copy(error = error.reason) }
+        } catch (failure: MemoException.Failed) {
             null
         }
     }
 
-    fun reload() {
+    fun send(request: Request, then: (Response) -> Unit = {}) {
         viewModelScope.launch {
-            val workspaces = (call(Request.Workspaces) as? Response.Workspaces)?.v1?.workspaces ?: return@launch
-            val current = state.value.current?.takeIf { name -> workspaces.any { it.name == name } }
-                ?: workspaces.firstOrNull()?.name
-            val todos = current?.let { (call(Request.Todos(workspace = it)) as? Response.Todos)?.v1 }
-            state.update { it.copy(workspaces = workspaces, current = current, todos = todos) }
+            val response = withContext(Dispatchers.IO) {
+                try {
+                    memo.handle(request)
+                } catch (failure: MemoException.Failed) {
+                    error = failure.reason
+                    null
+                }
+            }
+            response?.let(then)
+            changed()
         }
     }
 
-    fun select(workspace: String) {
-        state.update { it.copy(current = workspace, todos = null) }
-        reload()
+    fun open(screen: Screen) {
+        stack.add(screen)
     }
 
-    fun act(request: Request) {
-        viewModelScope.launch {
-            call(request)
-            reload()
-        }
+    fun back() {
+        if (stack.size > 1) stack.removeAt(stack.lastIndex)
     }
-
-    fun dismissError() = state.update { it.copy(error = null) }
 
     override fun onCleared() {
         watch.stop()

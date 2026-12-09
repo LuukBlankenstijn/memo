@@ -86,6 +86,18 @@ object Tokens {
             const val due = "calendar-due"
             const val manual = "arrows-sort"
         }
+        object Ui {
+            const val back = "arrow-left"
+            const val close = "x"
+            const val more = "dots-vertical"
+            const val expand = "chevron-down"
+            const val collapse = "chevron-up"
+            const val send = "arrow-up"
+            const val newWorkspace = "folder-plus"
+            const val settings = "settings"
+            const val overdue = "alarm"
+            const val grip = "menu-2"
+        }
     }
     object Size {
         object Space {

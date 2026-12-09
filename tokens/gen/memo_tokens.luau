@@ -60,6 +60,18 @@ return {
       due = "calendar-due",
       manual = "arrows-sort",
     },
+    ui = {
+      back = "arrow-left",
+      close = "x",
+      more = "dots-vertical",
+      expand = "chevron-down",
+      collapse = "chevron-up",
+      send = "arrow-up",
+      new_workspace = "folder-plus",
+      settings = "settings",
+      overdue = "alarm",
+      grip = "menu-2",
+    },
   },
   size = {
     space = {

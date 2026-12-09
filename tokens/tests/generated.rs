@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use memo_tokens::{Tokens, cpp, kotlin, luau, parse};
+use memo_tokens::{Tokens, cpp, icon_names, kotlin, kotlin_icons, luau, parse, svg_paths};
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf()
@@ -16,9 +16,20 @@ fn generated_files_match_the_token_file() {
     let bless = std::env::var_os("MEMO_BLESS").is_some();
     let tokens = tokens();
     let dir = root().join("gen");
+    let svgs: Vec<(&str, String)> = icon_names(&tokens)
+        .into_iter()
+        .map(|name| {
+            let path = root().join("icons").join(format!("{name}.svg"));
+            let svg = fs::read_to_string(&path)
+                .unwrap_or_else(|_| panic!("tokens/icons/{name}.svg is missing"));
+            (name, svg)
+        })
+        .collect();
+    let icons = kotlin_icons(svgs.iter().map(|(name, svg)| (*name, svg_paths(svg))));
     let files = [
         ("memo_tokens.luau", luau(&tokens)),
         ("MemoTokens.kt", kotlin(&tokens)),
+        ("MemoIcons.kt", icons),
         ("memo_tokens.hpp", cpp(&tokens)),
     ];
     for (file, generated) in files {

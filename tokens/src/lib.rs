@@ -298,6 +298,38 @@ pub fn kotlin(tokens: &Tokens) -> String {
     out
 }
 
+pub fn icon_names(tokens: &Tokens) -> Vec<&str> {
+    let mut names: Vec<&str> = tokens
+        .icon
+        .values()
+        .flat_map(|group| group.values().map(String::as_str))
+        .collect();
+    names.sort_unstable();
+    names.dedup();
+    names
+}
+
+pub fn svg_paths(svg: &str) -> Vec<&str> {
+    svg.split("<path")
+        .skip(1)
+        .filter(|element| !element.contains("stroke=\"none\""))
+        .filter_map(|element| element.split_once("d=\"")?.1.split_once('"'))
+        .map(|(path, _)| path)
+        .collect()
+}
+
+pub fn kotlin_icons<'a>(icons: impl IntoIterator<Item = (&'a str, Vec<&'a str>)>) -> String {
+    let mut out = String::from(
+        "package memo.tokens\n\nobject MemoIcons {\n    val paths: Map<String, List<String>> = mapOf(\n",
+    );
+    for (name, paths) in icons {
+        let paths: Vec<String> = paths.iter().map(|path| format!("\"{path}\"")).collect();
+        writeln!(out, "        \"{name}\" to listOf({}),", paths.join(", ")).unwrap();
+    }
+    out.push_str("    )\n}\n");
+    out
+}
+
 fn cpp_section<T>(
     out: &mut String,
     name: &str,

@@ -22,9 +22,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import memo.core.Request
 import memo.core.Response
 import memo.tokens.Tokens
@@ -82,5 +84,16 @@ fun ReminderSettingsSection(model: MemoViewModel) {
             },
             dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } },
         ) { TimePicker(state) }
+    }
+}
+
+@Composable
+fun UpdateSettingsSection() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    Column(verticalArrangement = Arrangement.spacedBy(Tokens.Size.Space.sm.dp)) {
+        Text("memo ${Updater.current}", style = MaterialTheme.typography.titleMedium)
+        Updater.status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Tokens.Color.Text.secondary.color()) }
+        Pill(false, { scope.launch { Updater.update(context) } }) { PillText("Check for updates", false) }
     }
 }

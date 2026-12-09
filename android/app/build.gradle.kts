@@ -38,16 +38,45 @@ android {
     compileSdk = 36
     buildToolsVersion = "36.0.0"
 
+    val version = System.getenv("MEMO_VERSION") ?: "0.0.0"
+    val (major, minor, patch) = version.split(".").map { it.toInt() }
+
     defaultConfig {
         applicationId = "nl.luukblankenstijn.memo"
         minSdk = 31
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = maxOf(1, major * 10000 + minor * 100 + patch)
+        versionName = version
+    }
+
+    signingConfigs {
+        create("release") {
+            System.getenv("MEMO_KEYSTORE")?.let { storeFile = file(it) }
+            storePassword = System.getenv("MEMO_KEYSTORE_PASSWORD")
+            keyAlias = "memo"
+            keyPassword = System.getenv("MEMO_KEYSTORE_PASSWORD")
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include(*abis.toTypedArray())
+            isUniversalApk = false
+        }
     }
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     sourceSets["main"].apply {

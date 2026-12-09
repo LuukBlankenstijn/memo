@@ -1,0 +1,39 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: DeterminateSystems/nix-installer-action@main
+      - uses: DeterminateSystems/magic-nix-cache-action@main
+      - name: Build signed APKs
+        env:
+          MEMO_KEYSTORE_BASE64: ${{ secrets.MEMO_KEYSTORE_BASE64 }}
+          MEMO_KEYSTORE_PASSWORD: ${{ secrets.MEMO_KEYSTORE_PASSWORD }}
+        run: |
+          export MEMO_VERSION="${GITHUB_REF_NAME#v}"
+          export MEMO_KEYSTORE="$RUNNER_TEMP/release.jks"
+          echo "$MEMO_KEYSTORE_BASE64" | base64 -d > "$MEMO_KEYSTORE"
+          cd android
+          nix develop ..#android -c gradle --no-daemon assembleRelease
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mkdir dist
+          for apk in android/app/build/outputs/apk/release/app-*-release.apk; do
+            abi=$(basename "$apk" | sed -E 's/^app-(.*)-release\.apk$/\1/')
+            cp "$apk" "dist/memo-$version-$abi.apk"
+          done
+          (cd dist && sha256sum memo-*.apk > SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" dist/* --title "memo $version" --generate-notes

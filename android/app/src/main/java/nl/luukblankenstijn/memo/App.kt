@@ -40,6 +40,7 @@ class MemoApplication : Application() {
         ProcessLifecycleOwner.get().lifecycle.addObserver(sync)
         sync.schedule()
         scope.launch { Reminders.refresh(this@MemoApplication) }
+        if (!BuildConfig.DEBUG) scope.launch { Updater.daily(this@MemoApplication) }
     }
 }
 

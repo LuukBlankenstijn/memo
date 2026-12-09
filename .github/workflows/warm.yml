@@ -51,4 +51,4 @@ jobs:
         with:
           server-url: https://cache.luukblankenstijn.nl
       - name: Build
-        run: nix build .#registry-image .#agent-image
+        run: nix build .#registry-image .#agent-image .#memo .#memo-agent

@@ -9,6 +9,7 @@ Keywords MUST, SHOULD and MAY are used as in RFC 2119.
 
 ```
 <root>/
+  README.md                      written by the core when missing, never read
   settings.md                    global settings
   work/                          workspace "work"
     settings.md                  settings of "work"

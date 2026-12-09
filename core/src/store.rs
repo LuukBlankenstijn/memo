@@ -13,6 +13,7 @@ use crate::{markdown, rank, settings};
 
 const CONFLICT_MARK: &str = ".sync-conflict-";
 const MAX_NAME_LENGTH: usize = 64;
+const README: &str = include_str!("README.md");
 
 pub struct Store {
     root: PathBuf,
@@ -45,6 +46,10 @@ impl Store {
         let root = root.into();
         fs::create_dir_all(&root).map_err(Error::io(&root))?;
         let root = fs::canonicalize(&root).map_err(Error::io(&root))?;
+        let readme = root.join("README.md");
+        if !readme.exists() {
+            fs::write(&readme, README).map_err(Error::io(&readme))?;
+        }
         Ok(Store { root, env })
     }
 
@@ -568,6 +573,18 @@ pub(crate) fn write_atomic(path: &Path, content: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn opening_writes_the_readme_only_when_it_is_missing() {
+        let dir = tempfile::tempdir().unwrap();
+        Store::open(dir.path(), Box::new(crate::SystemEnvironment)).unwrap();
+        let readme = dir.path().join("README.md");
+        assert_eq!(fs::read_to_string(&readme).unwrap(), README);
+        fs::write(&readme, "edited").unwrap();
+        let store = Store::open(dir.path(), Box::new(crate::SystemEnvironment)).unwrap();
+        assert_eq!(fs::read_to_string(&readme).unwrap(), "edited");
+        assert!(store.workspaces().unwrap().is_empty());
+    }
 
     #[test]
     fn parses_conflict_copy_names() {

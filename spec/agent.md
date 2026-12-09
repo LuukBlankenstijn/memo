@@ -230,7 +230,8 @@ Config changes through these endpoints apply immediately; device and folder chan
 | Syncthing `4xx` on a config call | Log the response, stop the cycle (the state file is already consistent with what was applied), retry at the next poll |
 | State file cannot be written | Stop the cycle before the Syncthing change that needed it |
 | Folder path differs | Log an error, stop the cycle |
-| No encryption password on a trusted device | `server` peers are not added (and removed if managed); everything else proceeds |
+| No `encryption_password_file` configured on a trusted device | `server` peers are not added (and removed if managed); everything else proceeds |
+| `encryption_password_file` configured but unreadable or empty | Logged as an error every cycle. New `server` peers are not added; managed ones are held: their device entries and folder shares stay exactly as they are until the password is readable again |
 | `encryption_password_file` set on a `server` agent, or `folder.versioning` on a trusted one | Configuration error: refuse to start |
 
 The agent never exits on a runtime failure; desktop and server log to stderr (journald / container log). Nothing is

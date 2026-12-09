@@ -68,7 +68,7 @@ jobs:
           export MEMO_KEYSTORE="$RUNNER_TEMP/release.jks"
           echo "$MEMO_KEYSTORE_BASE64" | base64 -d > "$MEMO_KEYSTORE"
           cd android
-          nix develop ..#android-build -c gradle --no-daemon --build-cache assembleRelease
+          nix develop ..#android-build --profile "$HOME/android-shell" -c gradle --no-daemon --build-cache assembleRelease
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

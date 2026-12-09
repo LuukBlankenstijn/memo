@@ -7,7 +7,7 @@ license = "MIT"
 dependencies = ["memo"]
 tags = ["bar", "panel", "productivity"]
 icon = "checklist"
-description = "Todos and notes in workspaces, synced peer to peer."
+description = "Todos and notes in workspaces."
 
 [[setting]]
 key = "memo_command"
@@ -37,7 +37,7 @@ description_key = "settings.sound_on_overdue.description"
 default = true
 
 [[service]]
-id = "sync"
+id = "watch"
 entry = "service.luau"
 
 [[panel]]

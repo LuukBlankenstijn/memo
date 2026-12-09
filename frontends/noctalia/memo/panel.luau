@@ -546,6 +546,10 @@ local function editRow(id)
             end,
         }),
         glyphButton("commit-" .. id, "check", "Save (Enter)", commitEdit, "primary"),
+        glyphButton("cancel-" .. id, "x", "Cancel", function()
+            editingId = nil
+            render()
+        end),
     })
 end
 
@@ -1093,10 +1097,10 @@ local function conflictView()
     end
     local cards = {}
     if conflict.current ~= nil then
-        table.insert(cards, versionCard("This device's version", conflict.current, "current"))
+        table.insert(cards, versionCard("Current version", conflict.current, "current"))
     end
     for _, copy in ipairs(conflict.copies) do
-        table.insert(cards, versionCard("Copy from " .. copy.device .. " · " .. copy.conflicted_at.label, copy, copy.file))
+        table.insert(cards, versionCard("Other version · " .. copy.conflicted_at.label, copy, copy.file))
     end
     return {
         backHeader("Resolve conflict"),
@@ -1187,7 +1191,7 @@ local function header()
             glyph = tokens.icon.sort[todoList.sort],
             text = SORT_LABEL[todoList.sort],
             variant = "ghost",
-            tooltip = "Sort order, synced to every device (S)",
+            tooltip = "Sort order (S)",
             onClick = "onSortToggle",
         }))
         table.insert(children, ui.button({

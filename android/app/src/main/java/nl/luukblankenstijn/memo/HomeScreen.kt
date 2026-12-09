@@ -1,5 +1,14 @@
 package nl.luukblankenstijn.memo
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,10 +54,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -57,6 +70,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import memo.core.DueStatus
 import memo.core.Kind
 import memo.core.NoteRow
@@ -123,17 +138,27 @@ fun HomeScreen(model: MemoViewModel) {
                 WorkspacePills(model, workspaces, current) { creating = true }
                 Toolbar(model)
             }
-            val fill = Modifier.fillMaxWidth().weight(1f, fill = false)
-            when {
-                workspaces == null -> Unit
-                current == null -> Panel(Modifier.fillMaxWidth()) {
-                    Empty("No workspaces yet.") {
-                        Button(onClick = { creating = true }) { Text("Create a workspace") }
+            if (workspaces == null) return@Column
+            AnimatedContent(
+                targetState = Triple(current?.name, model.tab, searching),
+                transitionSpec = {
+                    (fadeIn(tween(220)) + slideInVertically { it / 24 }).togetherWith(fadeOut(tween(120)))
+                },
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                label = "list",
+            ) { (name, tab, search) ->
+                val fill = Modifier.fillMaxWidth()
+                val shown = workspaces.firstOrNull { it.name == name }
+                when {
+                    shown == null -> Panel(fill) {
+                        Empty("No workspaces yet.") {
+                            Button(onClick = { creating = true }) { Text("Create a workspace") }
+                        }
                     }
+                    search -> SearchResults(model, fill)
+                    tab == Tab.TODOS -> TodoPanel(model, shown, fill)
+                    else -> NotePanel(model, shown.name, fill)
                 }
-                searching -> SearchResults(model, fill)
-                model.tab == Tab.TODOS -> TodoPanel(model, current, fill)
-                else -> NotePanel(model, current.name, fill)
             }
         }
     }
@@ -151,7 +176,14 @@ fun HomeScreen(model: MemoViewModel) {
                 Modifier.padding(horizontal = Tokens.Size.Space.xl.dp).padding(bottom = Tokens.Size.Space.xl.dp),
                 verticalArrangement = Arrangement.spacedBy(Tokens.Size.Space.md.dp),
             ) {
-                Text("Colours", style = MaterialTheme.typography.titleMedium)
+                Text("Appearance", style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Size.Space.sm.dp)) {
+                    Appearance.entries.forEach { appearance ->
+                        val selected = model.appearance == appearance
+                        Pill(selected, { model.selectAppearance(appearance) }) { PillText(appearance.label, selected) }
+                    }
+                }
+                Text("Colours", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = Tokens.Size.Space.sm.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Size.Space.sm.dp)) {
                     Palette.entries.forEach { palette ->
                         val selected = model.palette == palette
@@ -347,19 +379,25 @@ fun TodoPanel(model: MemoViewModel, workspace: WorkspaceSummary, modifier: Modif
         if (todos.open.isEmpty() && todos.done.isEmpty()) return@Panel Empty("Nothing to do.")
         val manual = todos.sort == Sort.MANUAL
         LazyColumn(contentPadding = PaddingValues(vertical = 6.dp)) {
-            if (todos.open.isEmpty()) item(key = "all-done") { Empty("All todos are done.") }
+            if (todos.open.isEmpty()) item(key = "all-done") { Box(Modifier.animateItem()) { Empty("All todos are done.") } }
             itemsIndexed(todos.open, key = { _, row -> row.id }) { index, row ->
-                if (index > 0) Divider()
-                TodoRowView(model, workspace.name, row, if (manual) index to todos.open.size else null)
+                Column(Modifier.animateItem()) {
+                    if (index > 0) Divider()
+                    TodoRowView(model, workspace.name, row, if (manual) index to todos.open.size else null)
+                }
             }
             if (todos.done.isNotEmpty()) {
                 item(key = "done-header") {
-                    DoneHeader(todos.done.size, model.showDone) { model.showDone = !model.showDone }
+                    Box(Modifier.animateItem()) {
+                        DoneHeader(todos.done.size, model.showDone) { model.showDone = !model.showDone }
+                    }
                 }
                 if (model.showDone) {
                     itemsIndexed(todos.done, key = { _, row -> row.id }) { index, row ->
-                        if (index > 0) Divider()
-                        TodoRowView(model, workspace.name, row, null)
+                        Column(Modifier.animateItem()) {
+                            if (index > 0) Divider()
+                            TodoRowView(model, workspace.name, row, null)
+                        }
                     }
                 }
             }
@@ -375,7 +413,10 @@ fun DoneHeader(count: Int, expanded: Boolean, onToggle: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(Tokens.Size.Space.sm.dp),
     ) {
         Text("Done · $count", style = MaterialTheme.typography.labelLarge, color = Tokens.Color.Text.secondary.color(), modifier = Modifier.weight(1f))
-        MemoIcon(if (expanded) Tokens.Icon.Ui.collapse else Tokens.Icon.Ui.expand, if (expanded) "Hide done" else "Show done", size = 18.dp)
+        val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "chevron")
+        Box(Modifier.graphicsLayer { rotationZ = rotation }) {
+            MemoIcon(Tokens.Icon.Ui.expand, if (expanded) "Hide done" else "Show done", size = 18.dp)
+        }
     }
 }
 
@@ -384,7 +425,19 @@ fun DoneHeader(count: Int, expanded: Boolean, onToggle: () -> Unit) {
 fun TodoRowView(model: MemoViewModel, workspace: String, row: TodoRow, manualPosition: Pair<Int, Int>?) {
     var menu by remember { mutableStateOf(false) }
     val priority = row.priority.role().color()
-    fun toggle() = model.send(if (row.done) Request.Reopen(workspace, row.id) else Request.Complete(workspace, row.id))
+    var shownDone by remember(row.id) { mutableStateOf(row.done) }
+    LaunchedEffect(row.done) { shownDone = row.done }
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    fun toggle() {
+        val done = !shownDone
+        shownDone = done
+        if (done) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        scope.launch {
+            delay(450)
+            model.send(if (done) Request.Complete(workspace, row.id) else Request.Reopen(workspace, row.id))
+        }
+    }
     Box {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 52.dp)
@@ -393,20 +446,19 @@ fun TodoRowView(model: MemoViewModel, workspace: String, row: TodoRow, manualPos
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = ::toggle) {
-                MemoIcon(
-                    if (row.done) Tokens.Icon.Item.done else Tokens.Icon.Kind.todo,
-                    if (row.done) "Mark as to do" else "Mark as done",
-                    if (row.done) Tokens.Color.Text.done.color() else priority,
+                AnimatedCheck(
+                    shownDone,
+                    if (shownDone) Tokens.Color.Text.done.color() else priority,
                     22.dp,
+                    if (shownDone) "Mark as to do" else "Mark as done",
                 )
             }
-            Text(
+            StrikeText(
                 row.text,
+                struck = shownDone,
+                color = if (shownDone) Tokens.Color.Text.done.color() else Tokens.Color.Text.primary.color(),
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                textDecoration = if (row.done) TextDecoration.LineThrough else null,
-                color = if (row.done) Tokens.Color.Text.done.color() else Tokens.Color.Text.primary.color(),
                 modifier = Modifier.weight(1f).padding(vertical = 10.dp),
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -517,7 +569,7 @@ fun NoteRowView(model: MemoViewModel, workspace: String, row: NoteRow) {
 fun SearchResults(model: MemoViewModel, modifier: Modifier) {
     var settled by remember { mutableStateOf("") }
     LaunchedEffect(model.query) {
-        kotlinx.coroutines.delay(150)
+        delay(150)
         settled = model.query.trim()
     }
     val results = rememberResponse<Response.Search>(
@@ -620,9 +672,11 @@ fun QuickAdd(model: MemoViewModel, workspace: String) {
             }
             Spacer(Modifier.size(Tokens.Size.Space.sm.dp))
             val ready = text.isNotBlank()
+            val sendBackground by animateColorAsState(if (ready) scheme.primary else scheme.surfaceContainerHighest, label = "send")
+            val sendScale by animateFloatAsState(if (ready) 1f else 0.85f, spring(dampingRatio = 0.5f), label = "send-scale")
             Box(
-                Modifier.size(40.dp).clip(CircleShape)
-                    .background(if (ready) scheme.primary else scheme.surfaceContainerHighest)
+                Modifier.size(40.dp).graphicsLayer { scaleX = sendScale; scaleY = sendScale }.clip(CircleShape)
+                    .background(sendBackground)
                     .clickable(enabled = ready, onClick = ::submit),
                 contentAlignment = Alignment.Center,
             ) {

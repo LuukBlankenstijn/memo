@@ -77,10 +77,18 @@ private fun tokyoNightLight(): ColorScheme {
     )
 }
 
+enum class Appearance(val label: String) { SYSTEM("System"), LIGHT("Light"), DARK("Dark") }
+
 @Composable
-fun MemoTheme(palette: Palette, content: @Composable () -> Unit) {
+fun Appearance.isDark(): Boolean = when (this) {
+    Appearance.SYSTEM -> isSystemInDarkTheme()
+    Appearance.LIGHT -> false
+    Appearance.DARK -> true
+}
+
+@Composable
+fun MemoTheme(palette: Palette, dark: Boolean, content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val dark = isSystemInDarkTheme()
     val scheme = when (palette) {
         Palette.WALLPAPER -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         Palette.TOKYO_NIGHT -> if (dark) tokyoNightDark() else tokyoNightLight()

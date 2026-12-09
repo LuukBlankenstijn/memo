@@ -1,5 +1,13 @@
 package nl.luukblankenstijn.memo
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,6 +41,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -41,6 +52,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -112,9 +125,10 @@ fun Pill(
     content: @Composable RowScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val background by animateColorAsState(if (selected) scheme.secondaryContainer else scheme.surfaceContainer, label = "pill")
     Row(
         modifier.height(36.dp).clip(RoundedCornerShape(18.dp))
-            .background(if (selected) scheme.secondaryContainer else scheme.surfaceContainer)
+            .background(background)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -126,9 +140,10 @@ fun Pill(
 @Composable
 fun PillText(text: String, selected: Boolean) {
     val scheme = MaterialTheme.colorScheme
+    val color by animateColorAsState(if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant, label = "pill-text")
     Text(
         text,
-        color = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+        color = color,
         style = MaterialTheme.typography.labelLarge,
         maxLines = 1,
     )
@@ -150,7 +165,65 @@ fun StatusPill(text: String, color: Color) {
 
 @Composable
 fun PriorityChip(color: Color, size: Dp = 10.dp) {
-    Box(Modifier.size(size).background(color, RoundedCornerShape(3.dp)))
+    val animated by animateColorAsState(color, label = "priority")
+    Box(Modifier.size(size).background(animated, RoundedCornerShape(3.dp)))
+}
+
+@Composable
+fun AnimatedCheck(checked: Boolean, tint: Color, size: Dp, description: String) {
+    val scale = remember { Animatable(1f) }
+    var first by remember { mutableStateOf(true) }
+    LaunchedEffect(checked) {
+        if (first) {
+            first = false
+        } else {
+            scale.animateTo(0.7f, tween(90))
+            scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
+        }
+    }
+    val color by animateColorAsState(tint, label = "check")
+    Crossfade(checked, label = "check") { done ->
+        Box(Modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value }) {
+            MemoIcon(if (done) Tokens.Icon.Item.done else Tokens.Icon.Kind.todo, description, color, size)
+        }
+    }
+}
+
+@Composable
+fun StrikeText(
+    text: String,
+    struck: Boolean,
+    color: Color,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    maxLines: Int = Int.MAX_VALUE,
+) {
+    val progress by animateFloatAsState(if (struck) 1f else 0f, tween(320, easing = FastOutSlowInEasing), label = "strike")
+    val animatedColor by animateColorAsState(color, tween(320), label = "strike-color")
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    Text(
+        text,
+        style = style,
+        color = animatedColor,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        onTextLayout = { layout = it },
+        modifier = modifier.drawWithContent {
+            drawContent()
+            val result = layout ?: return@drawWithContent
+            if (progress == 0f) return@drawWithContent
+            val lines = (0 until result.lineCount).map { result.getLineLeft(it) to result.getLineRight(it) }
+            val total = lines.sumOf { (left, right) -> (right - left).toDouble() }.toFloat()
+            var remaining = total * progress
+            lines.forEachIndexed { line, (left, right) ->
+                if (remaining <= 0f) return@forEachIndexed
+                val length = minOf(right - left, remaining)
+                val y = (result.getLineTop(line) + result.getLineBottom(line)) / 2
+                drawLine(animatedColor, Offset(left, y), Offset(left + length, y), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
+                remaining -= length
+            }
+        },
+    )
 }
 
 @Composable

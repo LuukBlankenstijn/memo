@@ -178,11 +178,11 @@ fun BlockView(block: Block, onCheck: (UInt, Boolean) -> Unit) {
                             Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).clickable { onCheck(check.index, !check.checked) },
                             contentAlignment = Alignment.Center,
                         ) {
-                            MemoIcon(
-                                if (check.checked) Tokens.Icon.Item.done else Tokens.Icon.Kind.todo,
-                                if (check.checked) "Untick" else "Tick",
+                            AnimatedCheck(
+                                check.checked,
                                 if (check.checked) Tokens.Color.Text.highlight.color() else MaterialTheme.colorScheme.onSurfaceVariant,
                                 20.dp,
+                                if (check.checked) "Untick" else "Tick",
                             )
                         }
                     } else {

@@ -53,6 +53,10 @@ class MemoViewModel(application: Application) : AndroidViewModel(application) {
         Palette.entries.firstOrNull { it.name == preferences.getString("palette", null) } ?: Palette.WALLPAPER,
     )
         private set
+    var appearance by mutableStateOf(
+        Appearance.entries.firstOrNull { it.name == preferences.getString("appearance", null) } ?: Appearance.SYSTEM,
+    )
+        private set
 
     private val watch: WatchHandle = memo.watch(object : WatchListener {
         override fun onChanges(changes: Changes) = changed()
@@ -69,6 +73,11 @@ class MemoViewModel(application: Application) : AndroidViewModel(application) {
     fun selectPalette(choice: Palette) {
         palette = choice
         preferences.edit { putString("palette", choice.name) }
+    }
+
+    fun selectAppearance(choice: Appearance) {
+        appearance = choice
+        preferences.edit { putString("appearance", choice.name) }
     }
 
     suspend fun query(request: Request): Response? = withContext(Dispatchers.IO) {

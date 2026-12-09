@@ -21,7 +21,7 @@ let
     // lib.optionalAttrs (cfg.registryCaFile != null) { ca_file = cfg.registryCaFile; };
     syncthing.url = "http://${config.services.syncthing.guiAddress}";
     folder = {
-      path = cfg.dataDir;
+      path = "${config.xdg.dataHome}/memo";
     }
     // lib.optionalAttrs (cfg.encryptionPasswordFile != null) {
       encryption_password_file = cfg.encryptionPasswordFile;
@@ -78,13 +78,6 @@ in
         File holding the folder password for the untrusted server peer, e.g. a sops secret. Unset: the folder is
         never shared with server peers.
       '';
-    };
-
-    dataDir = lib.mkOption {
-      type = lib.types.str;
-      default = "${config.xdg.dataHome}/memo";
-      defaultText = lib.literalExpression ''"''${config.xdg.dataHome}/memo"'';
-      description = "Data folder. The CLI and the Noctalia plugin use this path by default; keep the default.";
     };
 
     reminders = lib.mkOption {

@@ -5,6 +5,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -12,11 +16,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: DeterminateSystems/nix-installer-action@main
-      - uses: nix-community/cache-nix-action@v6
+      - uses: Mic92/niks3-action@v1
         with:
-          primary-key: nix-android-${{ hashFiles('flake.lock', 'nix/android.nix') }}
-          restore-prefixes-first-match: nix-android-
-          gc-max-store-size-linux: 8G
+          server-url: https://cache.luukblankenstijn.nl
       - uses: actions/cache@v4
         with:
           path: |
@@ -45,10 +47,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: DeterminateSystems/nix-installer-action@main
-      - uses: nix-community/cache-nix-action@v6
+      - uses: Mic92/niks3-action@v1
         with:
-          primary-key: nix-images-${{ hashFiles('flake.lock', 'Cargo.lock') }}
-          restore-prefixes-first-match: nix-images-
-          gc-max-store-size-linux: 4G
+          server-url: https://cache.luukblankenstijn.nl
       - name: Build
         run: nix build .#registry-image .#agent-image

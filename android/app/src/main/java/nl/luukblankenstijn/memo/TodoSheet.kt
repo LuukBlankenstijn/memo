@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -28,8 +29,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +49,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneOffset
 import memo.core.Kind
 import memo.core.Priority
@@ -79,6 +83,7 @@ fun TodoDetailContent(model: MemoViewModel, detail: TodoDetail) {
     LaunchedEffect(detail.details) { details = detail.details }
     val edited = text.trim() != row.text || details != detail.details
     var pickingDue by remember { mutableStateOf(false) }
+    var pickedDay by remember { mutableStateOf<String?>(null) }
     var deleting by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
     val space = Tokens.Size.Space
@@ -213,21 +218,41 @@ fun TodoDetailContent(model: MemoViewModel, detail: TodoDetail) {
     }
 
     if (pickingDue) {
-        val initial = row.due?.value?.take(10)?.let { LocalDate.parse(it).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() }
+        val initial = (row.due?.value?.take(10)?.let(LocalDate::parse) ?: LocalDate.now()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
         val state = rememberDatePickerState(initialSelectedDateMillis = initial)
         DatePickerDialog(
             onDismissRequest = { pickingDue = false },
             confirmButton = {
                 TextButton(onClick = {
                     pickingDue = false
-                    state.selectedDateMillis?.let { millis ->
-                        val day = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString()
-                        model.send(Request.SetDue(workspace, row.id, day))
+                    pickedDay = state.selectedDateMillis?.let { millis ->
+                        Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString()
                     }
-                }) { Text("Set") }
+                }) { Text("Next") }
             },
             dismissButton = { TextButton(onClick = { pickingDue = false }) { Text("Cancel") } },
         ) { DatePicker(state) }
+    }
+    pickedDay?.let { day ->
+        val current = row.due?.value?.takeIf { it.length > 10 }?.let { LocalTime.parse(it.substring(11, 16)) } ?: LocalTime.of(9, 0)
+        val state = rememberTimePickerState(initialHour = current.hour, initialMinute = current.minute, is24Hour = true)
+        AlertDialog(
+            onDismissRequest = { pickedDay = null },
+            title = { Text("Time") },
+            text = { TimePicker(state) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickedDay = null
+                    model.send(Request.SetDue(workspace, row.id, "%sT%02d:%02d".format(day, state.hour, state.minute)))
+                }) { Text("Set") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    pickedDay = null
+                    model.send(Request.SetDue(workspace, row.id, day))
+                }) { Text("All day") }
+            },
+        )
     }
     if (deleting) {
         ConfirmDialog("Delete todo?", row.text, "Delete", { deleting = false }) {

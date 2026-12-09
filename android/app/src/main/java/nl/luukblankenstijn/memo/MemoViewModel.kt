@@ -11,6 +11,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -88,8 +89,9 @@ class MemoViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun send(request: Request, then: (Response) -> Unit = {}) {
+    fun send(request: Request, after: Long = 0, then: (Response) -> Unit = {}) {
         viewModelScope.launch {
+            delay(after)
             val response = withContext(Dispatchers.IO) {
                 try {
                     memo.handle(request)

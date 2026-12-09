@@ -54,7 +54,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,7 +70,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import memo.core.DueStatus
 import memo.core.Kind
 import memo.core.NoteRow
@@ -427,16 +425,12 @@ fun TodoRowView(model: MemoViewModel, workspace: String, row: TodoRow, manualPos
     val priority = row.priority.role().color()
     var shownDone by remember(row.id) { mutableStateOf(row.done) }
     LaunchedEffect(row.done) { shownDone = row.done }
-    val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     fun toggle() {
         val done = !shownDone
         shownDone = done
         if (done) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-        scope.launch {
-            delay(450)
-            model.send(if (done) Request.Complete(workspace, row.id) else Request.Reopen(workspace, row.id))
-        }
+        model.send(if (done) Request.Complete(workspace, row.id) else Request.Reopen(workspace, row.id), after = 450)
     }
     Box {
         Row(

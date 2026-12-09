@@ -97,7 +97,7 @@ fun VersionCard(heading: String, version: Version, onKeep: () -> Unit) {
                 )
                 version.due?.let { StatusPill(it.label, it.status.role().color()) }
             }
-            if (version.body.isNotBlank()) {
+            if (version.body.isNotBlank() && version.body.trim() != version.title) {
                 Text(version.body, maxLines = 6, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = Tokens.Color.Text.secondary.color())
             }
             Row(verticalAlignment = Alignment.CenterVertically) {

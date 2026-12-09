@@ -291,7 +291,7 @@ impl Registry for FakeRegistry {
 fn cycle(instance: &Instance, config: &Config, registry: &FakeRegistry) -> Result<(), CycleError> {
     let state_file = StateFile::new(config.state_file.clone());
     let syncthing = instance.syncthing();
-    Reconciler::new(config, registry, &state_file).run(Some(&syncthing))
+    Reconciler::new(&config.membership, registry, &state_file).run(Some(&syncthing))
 }
 
 fn password_config(instance: &Instance) -> String {
@@ -538,7 +538,7 @@ fn registration_continues_while_syncthing_is_down() {
     let my_id = instance.syncthing().my_id().unwrap();
 
     let state_file = StateFile::new(config.state_file.clone());
-    let error = Reconciler::new(&config, &registry, &state_file)
+    let error = Reconciler::new(&config.membership, &registry, &state_file)
         .run(None)
         .unwrap_err();
     assert!(matches!(error, CycleError::SyncthingUnavailable(_)));

@@ -1640,6 +1640,7 @@ version = "0.1.0"
 name = "memo-ffi"
 version = "0.1.0"
 dependencies = [
+ "memo-agent",
  "memo-core",
  "serde",
  "serde_json",

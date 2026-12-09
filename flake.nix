@@ -56,6 +56,12 @@
           }
           // extra
         );
+      android =
+        pkgs:
+        import ./nix/android.nix {
+          inherit nixpkgs rust-overlay;
+          system = pkgs.stdenv.hostPlatform.system;
+        };
     in
     {
       homeManagerModules.default = import ./nix/home-manager.nix self.packages;
@@ -96,6 +102,9 @@
             };
           };
         }
+        // pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
+          syncthing-android = (android pkgs).syncthing;
+        }
       );
 
       checks = forAllSystems (
@@ -107,24 +116,26 @@
         }
       );
 
-      devShells = forAllSystems (pkgs: {
-        android = import ./nix/android.nix {
-          inherit nixpkgs rust-overlay;
-          system = pkgs.stdenv.hostPlatform.system;
-        };
-        default = pkgs.mkShell {
-          packages = with pkgs; [
-            cargo
-            rustc
-            clippy
-            rustfmt
-            rust-analyzer
-            pkg-config
-            sqlite
-            syncthing
-            dbus
-          ];
-        };
-      });
+      devShells = forAllSystems (
+        pkgs:
+        {
+          default = pkgs.mkShell {
+            packages = with pkgs; [
+              cargo
+              rustc
+              clippy
+              rustfmt
+              rust-analyzer
+              pkg-config
+              sqlite
+              syncthing
+              dbus
+            ];
+          };
+        }
+        // pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
+          android = (android pkgs).shell;
+        }
+      );
     };
 }

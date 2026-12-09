@@ -20,15 +20,20 @@ impl Platform {
 
 #[derive(Debug)]
 pub struct Config {
-    pub platform: Platform,
+    pub membership: Membership,
     pub poll_interval: Duration,
-    pub addresses: Vec<String>,
     pub state_file: PathBuf,
     pub registry: RegistryConfig,
     pub syncthing: SyncthingConfig,
+    pub reminders: bool,
+}
+
+#[derive(Debug)]
+pub struct Membership {
+    pub platform: Platform,
+    pub addresses: Vec<String>,
     pub folder: FolderConfig,
     pub syncthing_options: Option<SyncthingOptions>,
-    pub reminders: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -49,6 +54,7 @@ pub struct SyncthingConfig {
 pub enum ApiKeySource {
     File(PathBuf),
     ConfigXml(Vec<PathBuf>),
+    Given(String),
 }
 
 #[derive(Debug)]
@@ -272,9 +278,17 @@ impl Config {
         }
 
         Ok(Config {
-            platform,
+            membership: Membership {
+                platform,
+                addresses: raw.addresses.unwrap_or_else(|| vec!["dynamic".to_string()]),
+                folder: FolderConfig {
+                    path: folder_path,
+                    encryption_password_file: raw.folder.encryption_password_file,
+                    versioning,
+                },
+                syncthing_options: raw.syncthing_options,
+            },
             poll_interval,
-            addresses: raw.addresses.unwrap_or_else(|| vec!["dynamic".to_string()]),
             state_file,
             registry: RegistryConfig {
                 url: raw.registry.url.trim_end_matches('/').to_string(),
@@ -286,12 +300,6 @@ impl Config {
                 url: syncthing_url.trim_end_matches('/').to_string(),
                 api_key,
             },
-            folder: FolderConfig {
-                path: folder_path,
-                encryption_password_file: raw.folder.encryption_password_file,
-                versioning,
-            },
-            syncthing_options: raw.syncthing_options,
             reminders,
         })
     }
@@ -321,10 +329,10 @@ mod tests {
             PathBuf::from("/home/u/.local/state/memo/agent.json")
         );
         assert_eq!(
-            config.folder.path,
+            config.membership.folder.path,
             PathBuf::from("/home/u/.local/share/memo")
         );
-        assert_eq!(config.addresses, ["dynamic"]);
+        assert_eq!(config.membership.addresses, ["dynamic"]);
         assert_eq!(config.registry.url, "https://memo.example.org");
         assert!(config.reminders);
         assert!(matches!(
@@ -344,7 +352,10 @@ mod tests {
         )
         .unwrap();
         assert_eq!(config.poll_interval, Duration::from_secs(10));
-        assert_eq!(config.folder.versioning.unwrap()["type"], "staggered");
+        assert_eq!(
+            config.membership.folder.versioning.unwrap()["type"],
+            "staggered"
+        );
         assert!(!config.reminders);
     }
 

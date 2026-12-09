@@ -1,6 +1,9 @@
 pub mod config;
+#[cfg(feature = "desktop")]
+pub mod https;
 pub mod reconcile;
 pub mod registry;
+#[cfg(feature = "desktop")]
 pub mod reminders;
 pub mod state;
 pub mod syncthing;

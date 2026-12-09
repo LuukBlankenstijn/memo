@@ -3,6 +3,8 @@ use std::sync::{Arc, Mutex};
 
 use memo_core::{Changes, Error, ErrorCode, Request, Response, Store, SystemEnvironment, Watch};
 
+mod sync;
+
 uniffi::setup_scaffolding!();
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]

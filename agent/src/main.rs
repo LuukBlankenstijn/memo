@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use clap::Parser;
 use memo_agent::config::{Config, Paths};
+use memo_agent::https::HttpsRegistry;
 use memo_agent::reconcile::{CycleError, Reconciler};
-use memo_agent::registry::HttpsRegistry;
 use memo_agent::reminders;
 use memo_agent::state::StateFile;
 use memo_agent::syncthing::Syncthing;
@@ -35,7 +35,7 @@ fn main() -> ExitCode {
     };
     let state_file = StateFile::new(config.state_file.clone());
     let registry = HttpsRegistry::new(config.registry.clone());
-    let mut reconciler = Reconciler::new(&config, &registry, &state_file);
+    let mut reconciler = Reconciler::new(&config.membership, &registry, &state_file);
 
     if args.once {
         let syncthing = connect(&config);
@@ -50,7 +50,7 @@ fn main() -> ExitCode {
 
     if config.reminders {
         reminders::spawn(
-            config.folder.path.clone(),
+            config.membership.folder.path.clone(),
             StateFile::new(config.state_file.clone()),
             zbus::blocking::Connection::session,
         );

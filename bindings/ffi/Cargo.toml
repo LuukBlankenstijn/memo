@@ -16,6 +16,7 @@ required-features = ["bindgen"]
 bindgen = ["uniffi/cli"]
 
 [dependencies]
+memo-agent = { path = "../../agent", default-features = false }
 memo-core = { path = "../../core", features = ["uniffi"] }
 serde = "1.0.229"
 serde_json = "1.0.157"

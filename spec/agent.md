@@ -187,8 +187,8 @@ single owner:
 
 | `syncthing_options` key | Syncthing option (`/rest/config/options`) | Value |
 |---|---|---|
-| `discovery` | `globalAnnounceServers` = [`discovery`], `globalAnnounceEnabled` = `true` | own stdiscosrv URL, with `?id=<server device ID>` if its certificate is self-signed |
-| `relay` | `listenAddresses` = [`tcp://0.0.0.0:22000`, `quic://0.0.0.0:22000`, `relay`], `relaysEnabled` = `true` | own strelaysrv, `relay://relay.<domain>:22067/?id=<relay ID>`; leaving out `dynamic+https://relays.syncthing.net/endpoint` keeps public relays off |
+| `discovery` | `globalAnnounceServers` = [`discovery`], `globalAnnounceEnabled` = `true`; absent: `globalAnnounceEnabled` = `false` | own stdiscosrv URL, with `?id=<server device ID>` if its certificate is self-signed |
+| `relay` | `listenAddresses` = [`tcp://0.0.0.0:22000`, `quic://0.0.0.0:22000`, `relay`], `relaysEnabled` = `true`; absent: `relaysEnabled` = `false` | own strelaysrv, `relay://relay.<domain>:22067/?id=<relay ID>`; leaving out `dynamic+https://relays.syncthing.net/endpoint` keeps public relays off |
 | (always) | `urAccepted` = `-1`, `crashReportingEnabled` = `false`, `autoUpgradeIntervalH` = `0` | usage reporting, crash reporting and Syncthing's self-upgrade off |
 
 The agent `GET`s `/rest/config/options` and `PATCH`es only the keys that differ. If

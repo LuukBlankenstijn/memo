@@ -3,7 +3,7 @@ use std::fs;
 
 use serde_json::{Map, Value, json};
 
-use crate::config::{Config, Platform};
+use crate::config::{Membership, Platform};
 use crate::registry::{Peer, Registry, RegistryError};
 use crate::state::{ManagedDevice, State, StateFile};
 use crate::syncthing::{Syncthing, SyncthingError};
@@ -37,14 +37,14 @@ impl From<SyncthingError> for CycleError {
 }
 
 pub struct Reconciler<'a> {
-    pub config: &'a Config,
+    pub config: &'a Membership,
     pub registry: &'a dyn Registry,
     pub state_file: &'a StateFile,
     registry_healthy: Option<bool>,
 }
 
 struct Cycle<'a> {
-    config: &'a Config,
+    config: &'a Membership,
     state_file: &'a StateFile,
     lock: crate::state::Lock,
     state: State,
@@ -105,7 +105,7 @@ fn merge(base: &mut Value, overlay: &Value) {
 
 impl<'a> Reconciler<'a> {
     pub fn new(
-        config: &'a Config,
+        config: &'a Membership,
         registry: &'a dyn Registry,
         state_file: &'a StateFile,
     ) -> Reconciler<'a> {
@@ -268,7 +268,7 @@ struct Desired {
 }
 
 fn desired_peers(
-    config: &Config,
+    config: &Membership,
     my_id: &str,
     peers: Vec<Peer>,
     password: &Password,
@@ -303,11 +303,11 @@ fn desired_peers(
     desired
 }
 
-fn untrusted(config: &Config, peer: &Peer) -> bool {
+fn untrusted(config: &Membership, peer: &Peer) -> bool {
     config.platform.trusted() && peer.platform == Platform::Server
 }
 
-fn folder_fields(config: &Config) -> Map<String, Value> {
+fn folder_fields(config: &Membership) -> Map<String, Value> {
     let mut fields = Map::new();
     let trusted = config.platform.trusted();
     fields.insert(
@@ -383,7 +383,7 @@ fn ensure_ignore_line(syncthing: &Syncthing) -> Result<(), CycleError> {
     Ok(())
 }
 
-fn device_fields(config: &Config, peer: &Peer) -> Map<String, Value> {
+fn device_fields(config: &Membership, peer: &Peer) -> Map<String, Value> {
     let mut fields = Map::new();
     fields.insert("name".into(), json!(short_name(&peer.device_id)));
     fields.insert("addresses".into(), json!(peer.addresses));
@@ -566,16 +566,26 @@ fn apply_options(
     desired.insert("urAccepted".into(), json!(-1));
     desired.insert("crashReportingEnabled".into(), json!(false));
     desired.insert("autoUpgradeIntervalH".into(), json!(0));
-    if let Some(discovery) = &options.discovery {
-        desired.insert("globalAnnounceServers".into(), json!([discovery]));
-        desired.insert("globalAnnounceEnabled".into(), json!(true));
+    match &options.discovery {
+        Some(discovery) => {
+            desired.insert("globalAnnounceServers".into(), json!([discovery]));
+            desired.insert("globalAnnounceEnabled".into(), json!(true));
+        }
+        None => {
+            desired.insert("globalAnnounceEnabled".into(), json!(false));
+        }
     }
-    if let Some(relay) = &options.relay {
-        desired.insert(
-            "listenAddresses".into(),
-            json!(["tcp://0.0.0.0:22000", "quic://0.0.0.0:22000", relay]),
-        );
-        desired.insert("relaysEnabled".into(), json!(true));
+    match &options.relay {
+        Some(relay) => {
+            desired.insert(
+                "listenAddresses".into(),
+                json!(["tcp://0.0.0.0:22000", "quic://0.0.0.0:22000", relay]),
+            );
+            desired.insert("relaysEnabled".into(), json!(true));
+        }
+        None => {
+            desired.insert("relaysEnabled".into(), json!(false));
+        }
     }
     let current = syncthing.get("/rest/config/options")?;
     let changes = changed_fields(&current, &desired);

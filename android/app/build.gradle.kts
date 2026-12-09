@@ -12,7 +12,7 @@ val abis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
 
 val cargoNdk by tasks.registering(Exec::class) {
     workingDir = repo
-    inputs.files(fileTree(repo) { include("core/**", "bindings/**", "Cargo.toml", "Cargo.lock"); exclude("**/target/**") })
+    inputs.files(fileTree(repo) { include("core/**", "agent/**", "device-id/**", "bindings/**", "Cargo.toml", "Cargo.lock"); exclude("**/target/**") })
     outputs.dir(rustJniLibs)
     val targets = abis.flatMap { listOf("-t", it) }
     commandLine(
@@ -54,6 +54,11 @@ android {
         java.srcDir(rustBindings)
         java.srcDir(repo.resolve("tokens/gen"))
         jniLibs.srcDir(rustJniLibs)
+        jniLibs.srcDir(System.getenv("MEMO_SYNCTHING_LIBS") ?: error("Run the build inside nix develop .#android"))
+    }
+
+    packaging {
+        jniLibs.useLegacyPackaging = true
     }
 
     compileOptions {
@@ -79,5 +84,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
+    implementation("androidx.lifecycle:lifecycle-process:2.9.4")
+    implementation("androidx.work:work-runtime-ktx:2.10.5")
     implementation("net.java.dev.jna:jna:5.19.1@aar")
 }

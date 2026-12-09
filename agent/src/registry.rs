@@ -1,15 +1,8 @@
-use std::fs;
-use std::time::Duration;
-
 use memo_device_id::valid_device_id;
-use reqwest::StatusCode;
-use reqwest::blocking::{Client, Response};
-use reqwest::tls::{Certificate, Identity};
 use serde::{Deserialize, Serialize};
 
-use crate::config::{Platform, RegistryConfig};
+use crate::config::Platform;
 
-const TIMEOUT: Duration = Duration::from_secs(20);
 const ADDRESS_SCHEMES: [&str; 7] = ["tcp", "tcp4", "tcp6", "quic", "quic4", "quic6", "relay"];
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -62,8 +55,24 @@ pub fn valid_peer(peer: &Peer) -> bool {
         && peer.addresses.iter().all(|address| valid_address(address))
 }
 
-pub struct HttpsRegistry {
-    config: RegistryConfig,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Method {
+    Get,
+    Put,
+    Delete,
+}
+
+pub struct Reply {
+    pub status: u16,
+    pub body: String,
+}
+
+pub trait Transport {
+    fn send(&self, method: Method, path: &str, body: Option<String>) -> Result<Reply, String>;
+}
+
+pub struct HttpRegistry<T> {
+    transport: T,
 }
 
 #[derive(Serialize)]
@@ -77,91 +86,65 @@ struct DeviceList {
     devices: Vec<serde_json::Value>,
 }
 
-impl HttpsRegistry {
-    pub fn new(config: RegistryConfig) -> HttpsRegistry {
-        HttpsRegistry { config }
+impl<T: Transport> HttpRegistry<T> {
+    pub fn over(transport: T) -> HttpRegistry<T> {
+        HttpRegistry { transport }
     }
 
-    fn client(&self) -> Result<Client, RegistryError> {
-        let unavailable = |what: &str, error: &dyn std::fmt::Display| {
-            RegistryError::Unavailable(format!("{what}: {error}"))
-        };
-        let mut pem = fs::read(&self.config.cert_file).map_err(|error| {
-            unavailable(
-                &format!("cannot read {}", self.config.cert_file.display()),
-                &error,
-            )
-        })?;
-        pem.push(b'\n');
-        pem.extend(fs::read(&self.config.key_file).map_err(|error| {
-            unavailable(
-                &format!("cannot read {}", self.config.key_file.display()),
-                &error,
-            )
-        })?);
-        let identity = Identity::from_pem(&pem)
-            .map_err(|error| unavailable("invalid certificate or key", &error))?;
-        let mut builder = Client::builder()
-            .timeout(TIMEOUT)
-            .https_only(true)
-            .identity(identity);
-        if let Some(ca_file) = &self.config.ca_file {
-            let bundle = fs::read(ca_file).map_err(|error| {
-                unavailable(&format!("cannot read {}", ca_file.display()), &error)
-            })?;
-            let certificates = Certificate::from_pem_bundle(&bundle)
-                .map_err(|error| unavailable("invalid CA bundle", &error))?;
-            builder = builder.tls_certs_only(certificates);
-        }
-        builder
-            .build()
-            .map_err(|error| unavailable("cannot set up TLS", &error))
+    fn reply(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<String>,
+    ) -> Result<Reply, RegistryError> {
+        self.transport
+            .send(method, path, body)
+            .map_err(RegistryError::Unavailable)
     }
 
-    fn url(&self, path: &str) -> String {
-        format!("{}{path}", self.config.url)
+    fn call(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<String>,
+    ) -> Result<Reply, RegistryError> {
+        success(self.reply(method, path, body)?)
     }
 }
 
-fn send(request: reqwest::Result<Response>) -> Result<Response, RegistryError> {
-    let response = request.map_err(|error| RegistryError::Unavailable(error.to_string()))?;
-    let status = response.status();
-    if status.is_success() {
-        return Ok(response);
-    }
-    let body = response.text().unwrap_or_default();
-    let detail = format!("{status}: {body}");
-    if status.is_client_error() {
-        Err(RegistryError::Rejected(detail))
-    } else {
-        Err(RegistryError::Unavailable(detail))
+fn success(reply: Reply) -> Result<Reply, RegistryError> {
+    match reply.status {
+        200..=299 => Ok(reply),
+        400..=499 => Err(RegistryError::Rejected(format!(
+            "{}: {}",
+            reply.status, reply.body
+        ))),
+        _ => Err(RegistryError::Unavailable(format!(
+            "{}: {}",
+            reply.status, reply.body
+        ))),
     }
 }
 
-impl Registry for HttpsRegistry {
+impl<T: Transport> Registry for HttpRegistry<T> {
     fn register(
         &self,
         id: &str,
         platform: Platform,
         addresses: &[String],
     ) -> Result<(), RegistryError> {
-        let client = self.client()?;
-        send(
-            client
-                .put(self.url(&format!("/devices/{id}")))
-                .json(&Registration {
-                    platform,
-                    addresses,
-                })
-                .send(),
-        )
-        .map(drop)
+        let body = serde_json::to_string(&Registration {
+            platform,
+            addresses,
+        })
+        .map_err(|error| RegistryError::Unavailable(error.to_string()))?;
+        self.call(Method::Put, &format!("/devices/{id}"), Some(body))
+            .map(drop)
     }
 
     fn list(&self) -> Result<Vec<Peer>, RegistryError> {
-        let client = self.client()?;
-        let list: DeviceList = send(client.get(self.url("/devices")).send())?
-            .json()
+        let reply = self.call(Method::Get, "/devices", None)?;
+        let list: DeviceList = serde_json::from_str(&reply.body)
             .map_err(|error| RegistryError::Unavailable(format!("invalid device list: {error}")))?;
         Ok(list
             .devices
@@ -179,14 +162,10 @@ impl Registry for HttpsRegistry {
     }
 
     fn delete(&self, id: &str) -> Result<(), RegistryError> {
-        let client = self.client()?;
-        let response = client
-            .delete(self.url(&format!("/devices/{id}")))
-            .send()
-            .map_err(|error| RegistryError::Unavailable(error.to_string()))?;
-        if response.status() == StatusCode::NOT_FOUND {
+        let reply = self.reply(Method::Delete, &format!("/devices/{id}"), None)?;
+        if reply.status == 404 {
             return Ok(());
         }
-        send(Ok(response)).map(drop)
+        success(reply).map(drop)
     }
 }

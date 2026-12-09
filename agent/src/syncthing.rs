@@ -35,6 +35,7 @@ pub struct Syncthing {
 
 pub fn read_api_key(source: &ApiKeySource) -> Result<String, String> {
     match source {
+        ApiKeySource::Given(key) => Ok(key.clone()),
         ApiKeySource::File(path) => fs::read_to_string(path)
             .map(|key| key.trim().to_string())
             .map_err(|error| format!("cannot read {}: {error}", path.display())),
@@ -66,10 +67,11 @@ fn api_key_from_xml(xml: &str) -> Option<String> {
 
 impl Syncthing {
     pub fn new(config: &SyncthingConfig) -> Result<Syncthing, String> {
+        let builder = Client::builder().timeout(TIMEOUT);
+        #[cfg(feature = "desktop")]
+        let builder = builder.tls_certs_only([]);
         Ok(Syncthing {
-            client: Client::builder()
-                .timeout(TIMEOUT)
-                .tls_certs_only([])
+            client: builder
                 .build()
                 .map_err(|error| format!("cannot set up the Syncthing client: {error:?}"))?,
             url: config.url.clone(),

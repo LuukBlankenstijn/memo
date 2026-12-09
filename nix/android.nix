@@ -24,6 +24,7 @@ let
     abiVersions = [ "x86_64" ];
   };
   sdk = "${android.androidsdk}/libexec/android-sdk";
+  ndk = "${sdk}/ndk-bundle";
 
   rust = pkgs.rust-bin.stable.latest.default.override {
     targets = [
@@ -32,20 +33,81 @@ let
       "x86_64-linux-android"
     ];
   };
-in
-pkgs.mkShell {
-  packages = [
-    rust
-    pkgs.cargo-ndk
-    pkgs.gradle
-    pkgs.jdk17
-    pkgs.android-tools
-    android.androidsdk
-    pkgs.go
+
+  abis = [
+    {
+      abi = "arm64-v8a";
+      goarch = "arm64";
+      clang = "aarch64-linux-android31-clang";
+    }
+    {
+      abi = "armeabi-v7a";
+      goarch = "arm";
+      clang = "armv7a-linux-androideabi31-clang";
+    }
+    {
+      abi = "x86_64";
+      goarch = "amd64";
+      clang = "x86_64-linux-android31-clang";
+    }
   ];
-  ANDROID_HOME = sdk;
-  ANDROID_SDK_ROOT = sdk;
-  ANDROID_NDK_HOME = "${sdk}/ndk-bundle";
-  JAVA_HOME = pkgs.jdk17.home;
-  GRADLE_OPTS = "-Dorg.gradle.project.android.aapt2FromMavenOverride=${sdk}/build-tools/${buildTools}/aapt2";
+
+  syncthingFor =
+    {
+      abi,
+      goarch,
+      clang,
+    }:
+    pkgs.syncthing.overrideAttrs (old: {
+      pname = "syncthing-android-${abi}";
+      env = old.env // {
+        CGO_ENABLED = "1";
+        GOARM = "7";
+      };
+      postPatch = ''
+        substituteInPlace build.go --replace-fail 'b.WriteString("-w")' 'b.WriteString("-w -checklinkname=0")'
+      '';
+      buildPhase = ''
+        runHook preBuild
+        (
+          export GOOS=linux GOARCH=amd64 CC=${pkgs.stdenv.cc}/bin/cc
+          go build build.go
+          go generate github.com/syncthing/syncthing/lib/api/auto github.com/syncthing/syncthing/cmd/infra/strelaypoolsrv/auto
+        )
+        ./build -goos android -goarch ${goarch} -cc ${ndk}/toolchains/llvm/prebuilt/linux-x86_64/bin/${clang} \
+          -no-upgrade -version v${old.version} build syncthing
+        runHook postBuild
+      '';
+      installPhase = ''
+        install -Dm755 syncthing $out/${abi}/libsyncthing.so
+      '';
+      postInstall = "";
+      meta = old.meta // {
+        platforms = [ system ];
+      };
+    });
+
+  syncthing = pkgs.symlinkJoin {
+    name = "syncthing-android-${pkgs.syncthing.version}";
+    paths = map syncthingFor abis;
+  };
+in
+{
+  inherit syncthing;
+  shell = pkgs.mkShell {
+    packages = [
+      rust
+      pkgs.cargo-ndk
+      pkgs.gradle
+      pkgs.jdk17
+      pkgs.android-tools
+      android.androidsdk
+    ];
+    ANDROID_HOME = sdk;
+    ANDROID_SDK_ROOT = sdk;
+    ANDROID_NDK_HOME = ndk;
+    JAVA_HOME = pkgs.jdk17.home;
+    MEMO_SYNCTHING_LIBS = syncthing;
+    GRADLE_OPTS = "-Dorg.gradle.project.android.aapt2FromMavenOverride=${sdk}/build-tools/${buildTools}/aapt2";
+  };
 }

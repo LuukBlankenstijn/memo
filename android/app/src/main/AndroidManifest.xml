@@ -66,6 +66,9 @@
                 android:resource="@xml/todo_widget" />
         </receiver>
         <receiver
+            android:name=".WidgetPinnedReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".ReminderReceiver"
             android:exported="false" />
         <provider

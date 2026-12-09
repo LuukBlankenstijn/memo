@@ -1,6 +1,13 @@
 package nl.luukblankenstijn.memo
 
+import android.app.PendingIntent
+import android.app.StatusBarManager
 import android.appwidget.AppWidgetManager
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.graphics.drawable.Icon
+import android.os.Build
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -19,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.updateAppWidgetState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import memo.core.Request
 import memo.core.Response
@@ -56,6 +65,47 @@ class WidgetSetupActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+}
+
+object HomeScreen {
+    fun pinWidget(context: Context, workspace: String?): Boolean {
+        val manager = context.getSystemService(AppWidgetManager::class.java)
+        if (!manager.isRequestPinAppWidgetSupported) return false
+        val callback = PendingIntent.getBroadcast(
+            context,
+            0,
+            Intent(context, WidgetPinnedReceiver::class.java).putExtra(EXTRA_WORKSPACE, workspace),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+        )
+        return manager.requestPinAppWidget(ComponentName(context, TodoWidgetReceiver::class.java), null, callback)
+    }
+
+    fun addTile(context: Context) {
+        if (Build.VERSION.SDK_INT < 33) return
+        context.getSystemService(StatusBarManager::class.java).requestAddTileService(
+            ComponentName(context, CaptureTile::class.java),
+            "New todo",
+            Icon.createWithResource(context, R.drawable.ic_add),
+            context.mainExecutor,
+        ) {}
+    }
+
+    const val EXTRA_WORKSPACE = "workspace"
+}
+
+class WidgetPinnedReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        val workspace = intent.getStringExtra(HomeScreen.EXTRA_WORKSPACE)
+        if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID || workspace == null) return
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            val glanceId = GlanceAppWidgetManager(context).getGlanceIdBy(widgetId)
+            updateAppWidgetState(context, glanceId) { it[WIDGET_WORKSPACE] = workspace }
+            TodoWidget().update(context, glanceId)
+            pending.finish()
         }
     }
 }

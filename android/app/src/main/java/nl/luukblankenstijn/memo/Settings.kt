@@ -1,5 +1,6 @@
 package nl.luukblankenstijn.memo
 
+import android.os.Build
 import android.Manifest
 import android.app.AlarmManager
 import android.content.Intent
@@ -138,6 +139,30 @@ fun AgendaSettingsSection(model: MemoViewModel) {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun HomeScreenSettingsSection(model: MemoViewModel) {
+    val context = LocalContext.current
+    var refused by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(Tokens.Size.Space.sm.dp)) {
+        Text("Home screen", style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Size.Space.sm.dp)) {
+            Pill(false, { refused = !HomeScreen.pinWidget(context, model.workspace) }) {
+                PillText(model.workspace?.let { "Add $it widget" } ?: "Add widget", false)
+            }
+            if (Build.VERSION.SDK_INT >= 33) {
+                Pill(false, { HomeScreen.addTile(context) }) { PillText("Add quick settings tile", false) }
+            }
+        }
+        if (refused) {
+            Text(
+                "Your launcher does not let apps add widgets. Long-press the home screen and add the memo widget from Widgets.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Tokens.Color.Text.secondary.color(),
+            )
         }
     }
 }

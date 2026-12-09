@@ -115,9 +115,9 @@ pub fn workspaces(list: &WorkspaceList) -> String {
         if workspace.due_today > 0 {
             parts.push(format!("{} due today", workspace.due_today));
         }
-        parts.push(plural(workspace.notes, "note"));
+        parts.push(plural(workspace.notes as usize, "note"));
         if workspace.conflicts > 0 {
-            parts.push(plural(workspace.conflicts, "conflict"));
+            parts.push(plural(workspace.conflicts as usize, "conflict"));
         }
         out.push_str(&format!(
             "{:<width$}  {}\n",

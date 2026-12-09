@@ -4,6 +4,7 @@ use serde::Serialize;
 
 use crate::error::{Error, Result};
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Block {
@@ -29,18 +30,21 @@ pub enum Block {
     Rule,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 pub struct ListItem {
     pub check: Option<Check>,
     pub blocks: Vec<Block>,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, JsonSchema)]
 pub struct Check {
-    pub index: usize,
+    pub index: u32,
     pub checked: bool,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Inline {
@@ -53,10 +57,11 @@ pub enum Inline {
     Break,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, JsonSchema)]
 pub struct Checklist {
-    pub done: usize,
-    pub total: usize,
+    pub done: u32,
+    pub total: u32,
 }
 
 pub struct Markdown {
@@ -277,7 +282,7 @@ impl<'a> Builder<'a> {
                         checked,
                     });
                     self.checklist.total += 1;
-                    self.checklist.done += usize::from(checked);
+                    self.checklist.done += u32::from(checked);
                 }
             }
             Event::Start(Tag::Emphasis) => out.push(Inline::Emphasis {

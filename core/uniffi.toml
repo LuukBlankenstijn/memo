@@ -1,0 +1,5 @@
+[bindings.kotlin]
+package_name = "memo.core"
+
+[bindings.kotlin.rename]
+"Block.List" = "ListBlock"

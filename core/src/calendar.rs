@@ -5,6 +5,7 @@ use serde::Serialize;
 
 use crate::item::{Due, format_local};
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum DueStatus {
@@ -94,6 +95,7 @@ fn month_name(date: Date) -> &'static str {
     MONTHS[usize::try_from(date.month() - 1).expect("months are 1-12")]
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 pub struct SnoozeOption {
     pub label: String,

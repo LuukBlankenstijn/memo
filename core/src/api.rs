@@ -8,11 +8,12 @@ use crate::settings::{format_time, parse_time};
 use crate::store::Store;
 use crate::views::{self, Context, Sort};
 
-const DEFAULT_SEARCH_LIMIT: usize = 50;
+const DEFAULT_SEARCH_LIMIT: u32 = 50;
 const DUE_PATTERN: &str = r"^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2})?)?$";
 const LOCAL_PATTERN: &str = r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?$";
 const TIME_PATTERN: &str = r"^\d{2}:\d{2}$";
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Request {
@@ -87,7 +88,7 @@ pub enum Request {
     MoveTodo {
         workspace: String,
         id: String,
-        position: usize,
+        position: u32,
     },
     Notes {
         workspace: String,
@@ -108,7 +109,7 @@ pub enum Request {
     SetCheck {
         workspace: String,
         id: String,
-        index: usize,
+        index: u32,
         checked: bool,
     },
     Delete {
@@ -136,7 +137,7 @@ pub enum Request {
         #[serde(default)]
         workspace: Option<String>,
         #[serde(default)]
-        limit: Option<usize>,
+        limit: Option<u32>,
     },
     Reminders,
     Settings,
@@ -146,6 +147,7 @@ pub enum Request {
     },
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 #[serde(untagged)]
 pub enum Response {
@@ -322,7 +324,7 @@ impl Store {
                 id,
                 position,
             } => {
-                self.move_todo(&workspace, &id, position)?;
+                self.move_todo(&workspace, &id, position as usize)?;
                 todo_list(&workspace)
             }
             Request::Notes { workspace } => {
@@ -347,7 +349,10 @@ impl Store {
                 id,
                 index,
                 checked,
-            } => note(&workspace, self.set_check(&workspace, &id, index, checked)?),
+            } => note(
+                &workspace,
+                self.set_check(&workspace, &id, index as usize, checked)?,
+            ),
             Request::Delete {
                 workspace,
                 kind,
@@ -399,7 +404,7 @@ impl Store {
                 Ok(Response::Search(search::search(
                     &query,
                     candidates,
-                    limit.unwrap_or(DEFAULT_SEARCH_LIMIT),
+                    limit.unwrap_or(DEFAULT_SEARCH_LIMIT) as usize,
                 )))
             }
             Request::Reminders => {

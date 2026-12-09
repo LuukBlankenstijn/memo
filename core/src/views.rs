@@ -10,6 +10,7 @@ use crate::item::{Item, Kind, Priority, format_local, format_timestamp};
 use crate::markdown::{self, Block, Checklist};
 use crate::store::{ConflictCopy, Loaded};
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Sort {
@@ -19,6 +20,7 @@ pub enum Sort {
     Manual,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Action {
@@ -80,12 +82,14 @@ fn recently_updated_first(a: &Item, b: &Item) -> Ordering {
     b.updated.cmp(&a.updated).then_with(|| a.id.cmp(&b.id))
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 pub struct Moment {
     pub value: String,
     pub label: String,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 pub struct DueView {
     pub value: String,
@@ -93,22 +97,25 @@ pub struct DueView {
     pub status: Option<DueStatus>,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct WorkspaceList {
     pub workspaces: Vec<WorkspaceSummary>,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct WorkspaceSummary {
     pub name: String,
     pub sort: Sort,
-    pub open: usize,
-    pub overdue: usize,
-    pub due_today: usize,
-    pub notes: usize,
-    pub conflicts: usize,
+    pub open: u32,
+    pub overdue: u32,
+    pub due_today: u32,
+    pub notes: u32,
+    pub conflicts: u32,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct TodoList {
     pub workspace: String,
@@ -118,15 +125,17 @@ pub struct TodoList {
     pub counts: TodoCounts,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Default, Serialize, JsonSchema)]
 pub struct TodoCounts {
-    pub open: usize,
-    pub done: usize,
-    pub overdue: usize,
-    pub due_today: usize,
-    pub badge: Option<usize>,
+    pub open: u32,
+    pub done: u32,
+    pub overdue: u32,
+    pub due_today: u32,
+    pub badge: Option<u32>,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct TodoRow {
     pub id: String,
@@ -142,6 +151,7 @@ pub struct TodoRow {
     pub actions: Vec<Action>,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct TodoDetail {
     pub workspace: String,
@@ -154,12 +164,14 @@ pub struct TodoDetail {
     pub snooze_options: Vec<SnoozeOption>,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct NoteList {
     pub workspace: String,
     pub notes: Vec<NoteRow>,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct NoteRow {
     pub id: String,
@@ -173,6 +185,7 @@ pub struct NoteRow {
     pub actions: Vec<Action>,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct NoteDetail {
     pub workspace: String,
@@ -184,12 +197,14 @@ pub struct NoteDetail {
     pub created: Option<Moment>,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct ConflictList {
     pub workspace: String,
     pub conflicts: Vec<ConflictView>,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct ConflictView {
     pub kind: Kind,
@@ -198,6 +213,7 @@ pub struct ConflictView {
     pub copies: Vec<CopyView>,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct CopyView {
     pub file: String,
@@ -207,6 +223,7 @@ pub struct CopyView {
     pub version: Version,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct Version {
     pub title: String,
@@ -217,16 +234,19 @@ pub struct Version {
     pub updated: Option<Moment>,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct Settings {
     pub reminder_time: String,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct Deleted {
     pub ok: bool,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct Reminders {
     pub active: Vec<Reminder>,
@@ -234,6 +254,7 @@ pub struct Reminders {
     pub next: Option<String>,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct Reminder {
     pub key: String,
@@ -443,9 +464,13 @@ pub fn workspace_summary(
         open: counts.open,
         overdue: counts.overdue,
         due_today: counts.due_today,
-        notes: notes.items.len(),
-        conflicts: count_conflicted(todos) + count_conflicted(notes),
+        notes: count(notes.items.len()),
+        conflicts: count(count_conflicted(todos) + count_conflicted(notes)),
     }
+}
+
+pub fn count(n: usize) -> u32 {
+    u32::try_from(n).unwrap_or(u32::MAX)
 }
 
 fn count_conflicted(loaded: &Loaded) -> usize {

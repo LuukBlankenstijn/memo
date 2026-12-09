@@ -69,27 +69,27 @@
         },
         "open": {
           "type": "integer",
-          "format": "uint",
+          "format": "uint32",
           "minimum": 0
         },
         "overdue": {
           "type": "integer",
-          "format": "uint",
+          "format": "uint32",
           "minimum": 0
         },
         "due_today": {
           "type": "integer",
-          "format": "uint",
+          "format": "uint32",
           "minimum": 0
         },
         "notes": {
           "type": "integer",
-          "format": "uint",
+          "format": "uint32",
           "minimum": 0
         },
         "conflicts": {
           "type": "integer",
-          "format": "uint",
+          "format": "uint32",
           "minimum": 0
         }
       },
@@ -289,22 +289,22 @@
       "properties": {
         "open": {
           "type": "integer",
-          "format": "uint",
+          "format": "uint32",
           "minimum": 0
         },
         "done": {
           "type": "integer",
-          "format": "uint",
+          "format": "uint32",
           "minimum": 0
         },
         "overdue": {
           "type": "integer",
-          "format": "uint",
+          "format": "uint32",
           "minimum": 0
         },
         "due_today": {
           "type": "integer",
-          "format": "uint",
+          "format": "uint32",
           "minimum": 0
         },
         "badge": {
@@ -312,7 +312,7 @@
             "integer",
             "null"
           ],
-          "format": "uint",
+          "format": "uint32",
           "minimum": 0
         }
       },
@@ -727,7 +727,7 @@
       "properties": {
         "index": {
           "type": "integer",
-          "format": "uint",
+          "format": "uint32",
           "minimum": 0
         },
         "checked": {
@@ -835,12 +835,12 @@
       "properties": {
         "done": {
           "type": "integer",
-          "format": "uint",
+          "format": "uint32",
           "minimum": 0
         },
         "total": {
           "type": "integer",
-          "format": "uint",
+          "format": "uint32",
           "minimum": 0
         }
       },

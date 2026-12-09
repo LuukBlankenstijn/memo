@@ -59,6 +59,40 @@ assert hm.services.syncthing.settings.options.globalAnnounceServers == [ "https:
 assert lib.elem "relay://relay.test:22067" hm.services.syncthing.settings.options.listenAddresses;
 assert lib.elem packages.memo hm.home.packages;
 {
+  ffi-kotlin =
+    let
+      jna = pkgs.fetchurl {
+        url = "https://repo1.maven.org/maven2/net/java/dev/jna/jna/5.19.1/jna-5.19.1.jar";
+        hash = "sha256-T7FB3Y72sFhf/O6kvElgL7xjEvqXfixIh5TqPmqv7K4=";
+      };
+    in
+    pkgs.runCommand "memo-ffi-kotlin"
+      {
+        nativeBuildInputs = [
+          pkgs.kotlin
+          pkgs.jdk21_headless
+          pkgs.cargo
+        ];
+      }
+      ''
+        cp -r ${../.} source && chmod -R u+w source
+        (cd source && HOME=$TMPDIR ${lib.getExe packages.memo-ffi} generate \
+          ${packages.memo-ffi}/lib/libmemo_ffi.so --metadata-no-deps --language kotlin --no-format \
+          --out-dir ../kotlin)
+        kotlinc -nowarn -cp ${jna} $(find kotlin -name '*.kt') source/bindings/ffi/tests/kotlin/MemoTest.kt \
+          -include-runtime -d test.jar
+        HOME=$TMPDIR java -Djna.library.path=${packages.memo-ffi}/lib -Djava.io.tmpdir=$TMPDIR \
+          -cp test.jar:${jna} MemoTestKt
+        touch $out
+      '';
+
+  ffi-c = pkgs.runCommandCC "memo-ffi-c" { } ''
+    cc -std=c11 -Wall -Wextra -Werror -D_DEFAULT_SOURCE -I${packages.memo-ffi}/include \
+      ${../bindings/ffi/tests/c/memo_test.c} -L${packages.memo-ffi}/lib -lmemo_ffi -o memo-test
+    LD_LIBRARY_PATH=${packages.memo-ffi}/lib TMPDIR=$TMPDIR ./memo-test
+    touch $out
+  '';
+
   home-manager-module =
     pkgs.runCommand "memo-home-manager-module" { nativeBuildInputs = [ pkgs.remarshal ]; }
       ''

@@ -23,31 +23,34 @@
         );
 
       crate =
-        pkgs: pname: bin:
-        pkgs.rustPlatform.buildRustPackage {
-          inherit pname;
-          version = "0.1.0";
-          src = ./.;
-          cargoLock.lockFile = ./Cargo.lock;
-          cargoBuildFlags = [
-            "-p"
-            pname
-          ];
-          cargoTestFlags = [
-            "-p"
-            pname
-          ];
-          nativeBuildInputs = [ pkgs.pkg-config ];
-          buildInputs = [
-            pkgs.sqlite
-            pkgs.aws-lc
-          ];
-          nativeCheckInputs = [
-            pkgs.syncthing
-            pkgs.dbus
-          ];
-          meta.mainProgram = bin;
-        };
+        pkgs: pname: bin: extra:
+        pkgs.rustPlatform.buildRustPackage (
+          {
+            inherit pname;
+            version = "0.1.0";
+            src = ./.;
+            cargoLock.lockFile = ./Cargo.lock;
+            cargoBuildFlags = [
+              "-p"
+              pname
+            ];
+            cargoTestFlags = [
+              "-p"
+              pname
+            ];
+            nativeBuildInputs = [ pkgs.pkg-config ];
+            buildInputs = [
+              pkgs.sqlite
+              pkgs.aws-lc
+            ];
+            nativeCheckInputs = [
+              pkgs.syncthing
+              pkgs.dbus
+            ];
+            meta.mainProgram = bin;
+          }
+          // extra
+        );
     in
     {
       homeManagerModules.default = import ./nix/home-manager.nix self.packages;
@@ -55,12 +58,19 @@
       packages = forAllSystems (
         pkgs:
         let
-          registry = crate pkgs "memo-registry" "memo-registry";
+          registry = crate pkgs "memo-registry" "memo-registry" { };
         in
         {
-          memo = crate pkgs "memo-cli" "memo";
+          memo = crate pkgs "memo-cli" "memo" { };
           memo-registry = registry;
-          memo-agent = crate pkgs "memo-agent" "memo-agent";
+          memo-agent = crate pkgs "memo-agent" "memo-agent" { };
+          memo-ffi = crate pkgs "memo-ffi" "uniffi-bindgen" {
+            buildFeatures = [ "bindgen" ];
+            postInstall = ''
+              mkdir -p $out/include
+              cp ${self}/bindings/ffi/include/memo.h $out/include/
+            '';
+          };
           noctalia-plugin = pkgs.runCommand "memo-noctalia-plugin" { } ''
             mkdir -p $out
             cp -rL ${self}/frontends/noctalia/memo $out/memo

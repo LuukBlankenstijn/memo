@@ -1,0 +1,5 @@
+[bindings.kotlin]
+package_name = "memo.ffi"
+
+[bindings.kotlin.rename]
+"MemoError.Failed.message" = "reason"

@@ -11,12 +11,14 @@ use crate::markdown;
 const SNIPPET_LENGTH: usize = 120;
 const SNIPPET_LEAD: usize = 40;
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 pub struct Segment {
     pub text: String,
     pub highlight: bool,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Field {
@@ -24,12 +26,14 @@ pub enum Field {
     Body,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct SearchResults {
     pub query: String,
     pub results: Vec<Hit>,
 }
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct Hit {
     pub kind: Kind,

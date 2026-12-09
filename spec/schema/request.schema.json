@@ -341,7 +341,7 @@
         },
         "position": {
           "type": "integer",
-          "format": "uint",
+          "format": "uint32",
           "minimum": 0
         }
       },
@@ -452,7 +452,7 @@
         },
         "index": {
           "type": "integer",
-          "format": "uint",
+          "format": "uint32",
           "minimum": 0
         },
         "checked": {
@@ -590,7 +590,7 @@
             "integer",
             "null"
           ],
-          "format": "uint",
+          "format": "uint32",
           "minimum": 0,
           "default": null
         }

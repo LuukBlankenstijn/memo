@@ -12,6 +12,7 @@ use crate::store::{Store, list_workspaces};
 
 const DEBOUNCE: Duration = Duration::from_millis(200);
 
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Changes {
     pub workspaces: bool,

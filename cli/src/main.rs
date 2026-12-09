@@ -273,7 +273,7 @@ fn inline_text(inlines: &[Inline]) -> String {
         .collect()
 }
 
-fn checklist_items(blocks: &[Block], items: &mut Vec<(usize, String)>) {
+fn checklist_items(blocks: &[Block], items: &mut Vec<(u32, String)>) {
     for block in blocks {
         match block {
             Block::List { items: list, .. } => {
@@ -294,7 +294,7 @@ fn checklist_items(blocks: &[Block], items: &mut Vec<(usize, String)>) {
     }
 }
 
-fn find_check(note: &NoteDetail, reference: &str) -> Result<usize> {
+fn find_check(note: &NoteDetail, reference: &str) -> Result<u32> {
     let mut items = Vec::new();
     checklist_items(&note.blocks, &mut items);
     items.sort_by_key(|(index, _)| *index);
@@ -513,11 +513,10 @@ fn run(store: &Store, command: Command) -> Result<(Response, String)> {
             position,
         } => {
             let id = find_todo(store, &workspace, &todo, Todos::Open)?;
-            let position = usize::try_from(position - 1).expect("positions fit in usize");
             todos(store.handle(Request::MoveTodo {
                 workspace,
                 id,
-                position,
+                position: position - 1,
             })?)
         }
         Command::Sort { workspace, sort } => todos(store.handle(Request::SetSort {

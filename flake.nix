@@ -1,10 +1,20 @@
 {
   description = "memo: notes and todos in workspaces, synced peer to peer";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    home-manager = {
+      url = "github:nix-community/home-manager";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
 
   outputs =
-    { nixpkgs, ... }:
+    {
+      self,
+      nixpkgs,
+      home-manager,
+    }:
     let
       forAllSystems =
         f:
@@ -13,7 +23,7 @@
         );
 
       crate =
-        pkgs: pname:
+        pkgs: pname: bin:
         pkgs.rustPlatform.buildRustPackage {
           inherit pname;
           version = "0.1.0";
@@ -36,18 +46,25 @@
             pkgs.syncthing
             pkgs.dbus
           ];
+          meta.mainProgram = bin;
         };
     in
     {
+      homeManagerModules.default = import ./nix/home-manager.nix self.packages;
+
       packages = forAllSystems (
         pkgs:
         let
-          registry = crate pkgs "memo-registry";
+          registry = crate pkgs "memo-registry" "memo-registry";
         in
         {
-          memo = crate pkgs "memo-cli";
+          memo = crate pkgs "memo-cli" "memo";
           memo-registry = registry;
-          memo-agent = crate pkgs "memo-agent";
+          memo-agent = crate pkgs "memo-agent" "memo-agent";
+          noctalia-plugin = pkgs.runCommand "memo-noctalia-plugin" { } ''
+            mkdir -p $out
+            cp -rL ${self}/frontends/noctalia/memo $out/memo
+          '';
           registry-image = pkgs.dockerTools.buildLayeredImage {
             name = "memo-registry";
             tag = "latest";
@@ -63,6 +80,15 @@
               User = "65534:65534";
             };
           };
+        }
+      );
+
+      checks = forAllSystems (
+        pkgs:
+        import ./nix/checks.nix {
+          inherit pkgs home-manager;
+          module = self.homeManagerModules.default;
+          packages = self.packages.${pkgs.stdenv.hostPlatform.system};
         }
       );
 

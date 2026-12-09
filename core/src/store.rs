@@ -248,7 +248,7 @@ impl Store {
         text: &str,
         details: &str,
         due: Option<Due>,
-        priority: Option<Priority>,
+        priority: Priority,
     ) -> Result<Item> {
         check_todo_text(text)?;
         let last_rank = self
@@ -298,12 +298,7 @@ impl Store {
         })
     }
 
-    pub fn set_priority(
-        &self,
-        workspace: &str,
-        id: &str,
-        priority: Option<Priority>,
-    ) -> Result<Item> {
+    pub fn set_priority(&self, workspace: &str, id: &str, priority: Priority) -> Result<Item> {
         self.update(workspace, Kind::Todo, id, |item| {
             item.set_priority(priority);
             Ok(())

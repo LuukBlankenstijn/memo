@@ -42,11 +42,12 @@ impl Kind {
 }
 
 #[derive(
-    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
 )]
 #[serde(rename_all = "snake_case")]
 pub enum Priority {
     Low,
+    #[default]
     Medium,
     High,
 }
@@ -262,10 +263,10 @@ impl Item {
         self.front.set("due", due.map(|d| d.to_string()));
     }
 
-    pub fn set_priority(&mut self, priority: Option<Priority>) {
-        self.priority = priority;
+    pub fn set_priority(&mut self, priority: Priority) {
+        self.priority = Some(priority);
         self.front
-            .set("priority", priority.map(|p| p.as_str().to_string()));
+            .set("priority", Some(priority.as_str().to_string()));
     }
 
     pub fn set_order(&mut self, order: String) {

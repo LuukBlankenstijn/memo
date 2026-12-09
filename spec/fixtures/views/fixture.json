@@ -97,29 +97,10 @@
             ]
           },
           {
-            "id": "01JF00000000000000000000T3",
-            "text": "Buy milk",
-            "done": false,
-            "priority": "low",
-            "due": null,
-            "snoozed_until": null,
-            "has_details": false,
-            "conflict": true,
-            "actions": [
-              "complete",
-              "edit",
-              "delete",
-              "set_due",
-              "set_priority",
-              "move_workspace",
-              "resolve_conflict"
-            ]
-          },
-          {
             "id": "01JF00000000000000000000T7",
             "text": "Fix bike",
             "done": false,
-            "priority": null,
+            "priority": "medium",
             "due": {
               "value": "2026-12-08",
               "label": "Tomorrow",
@@ -145,7 +126,7 @@
             "id": "01JF00000000000000000000T8",
             "text": "Dentist",
             "done": false,
-            "priority": null,
+            "priority": "medium",
             "due": {
               "value": "2026-12-10T09:30",
               "label": "Thursday 09:30",
@@ -168,7 +149,7 @@
             "id": "01JF00000000000000000000T4",
             "text": "Renew passport",
             "done": false,
-            "priority": null,
+            "priority": "medium",
             "due": {
               "value": "2026-12-20",
               "label": "20 Dec",
@@ -191,7 +172,7 @@
             "id": "groceries",
             "text": "Eggs",
             "done": false,
-            "priority": null,
+            "priority": "medium",
             "due": null,
             "snoozed_until": null,
             "has_details": true,
@@ -204,6 +185,25 @@
               "set_priority",
               "move_workspace"
             ]
+          },
+          {
+            "id": "01JF00000000000000000000T3",
+            "text": "Buy milk",
+            "done": false,
+            "priority": "low",
+            "due": null,
+            "snoozed_until": null,
+            "has_details": false,
+            "conflict": true,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "move_workspace",
+              "resolve_conflict"
+            ]
           }
         ],
         "done": [
@@ -211,7 +211,7 @@
             "id": "01JF00000000000000000000T5",
             "text": "Book flights",
             "done": true,
-            "priority": null,
+            "priority": "medium",
             "due": {
               "value": "2026-12-03",
               "label": "3 Dec",
@@ -231,7 +231,7 @@
             "id": "01JF00000000000000000000T6",
             "text": "Old task",
             "done": true,
-            "priority": null,
+            "priority": "medium",
             "due": null,
             "snoozed_until": null,
             "has_details": false,
@@ -316,7 +316,7 @@
             "id": "01JF00000000000000000000T7",
             "text": "Fix bike",
             "done": false,
-            "priority": null,
+            "priority": "medium",
             "due": {
               "value": "2026-12-08",
               "label": "Tomorrow",
@@ -342,7 +342,7 @@
             "id": "01JF00000000000000000000T8",
             "text": "Dentist",
             "done": false,
-            "priority": null,
+            "priority": "medium",
             "due": {
               "value": "2026-12-10T09:30",
               "label": "Thursday 09:30",
@@ -365,7 +365,7 @@
             "id": "01JF00000000000000000000T4",
             "text": "Renew passport",
             "done": false,
-            "priority": null,
+            "priority": "medium",
             "due": {
               "value": "2026-12-20",
               "label": "20 Dec",
@@ -381,6 +381,24 @@
               "set_due",
               "set_priority",
               "snooze",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "groceries",
+            "text": "Eggs",
+            "done": false,
+            "priority": "medium",
+            "due": null,
+            "snoozed_until": null,
+            "has_details": true,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
               "move_workspace"
             ]
           },
@@ -402,24 +420,6 @@
               "move_workspace",
               "resolve_conflict"
             ]
-          },
-          {
-            "id": "groceries",
-            "text": "Eggs",
-            "done": false,
-            "priority": null,
-            "due": null,
-            "snoozed_until": null,
-            "has_details": true,
-            "conflict": false,
-            "actions": [
-              "complete",
-              "edit",
-              "delete",
-              "set_due",
-              "set_priority",
-              "move_workspace"
-            ]
           }
         ],
         "done": [
@@ -427,7 +427,7 @@
             "id": "01JF00000000000000000000T5",
             "text": "Book flights",
             "done": true,
-            "priority": null,
+            "priority": "medium",
             "due": {
               "value": "2026-12-03",
               "label": "3 Dec",
@@ -447,7 +447,7 @@
             "id": "01JF00000000000000000000T6",
             "text": "Old task",
             "done": true,
-            "priority": null,
+            "priority": "medium",
             "due": null,
             "snoozed_until": null,
             "has_details": false,
@@ -530,7 +530,7 @@
             "id": "01JF00000000000000000000T4",
             "text": "Renew passport",
             "done": false,
-            "priority": null,
+            "priority": "medium",
             "due": {
               "value": "2026-12-20",
               "label": "20 Dec",
@@ -581,7 +581,7 @@
             "id": "01JF00000000000000000000T7",
             "text": "Fix bike",
             "done": false,
-            "priority": null,
+            "priority": "medium",
             "due": {
               "value": "2026-12-08",
               "label": "Tomorrow",
@@ -608,7 +608,7 @@
             "id": "01JF00000000000000000000T8",
             "text": "Dentist",
             "done": false,
-            "priority": null,
+            "priority": "medium",
             "due": {
               "value": "2026-12-10T09:30",
               "label": "Thursday 09:30",
@@ -632,7 +632,7 @@
             "id": "groceries",
             "text": "Eggs",
             "done": false,
-            "priority": null,
+            "priority": "medium",
             "due": null,
             "snoozed_until": null,
             "has_details": true,
@@ -653,7 +653,7 @@
             "id": "01JF00000000000000000000T5",
             "text": "Book flights",
             "done": true,
-            "priority": null,
+            "priority": "medium",
             "due": {
               "value": "2026-12-03",
               "label": "3 Dec",
@@ -673,7 +673,7 @@
             "id": "01JF00000000000000000000T6",
             "text": "Old task",
             "done": true,
-            "priority": null,
+            "priority": "medium",
             "due": null,
             "snoozed_until": null,
             "has_details": false,
@@ -791,7 +791,7 @@
         "id": "groceries",
         "text": "Eggs",
         "done": false,
-        "priority": null,
+        "priority": "medium",
         "due": null,
         "snoozed_until": null,
         "has_details": true,

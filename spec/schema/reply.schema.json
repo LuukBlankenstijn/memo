@@ -157,14 +157,7 @@
           "type": "boolean"
         },
         "priority": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Priority"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "#/$defs/Priority"
         },
         "due": {
           "anyOf": [
@@ -347,14 +340,7 @@
           "type": "boolean"
         },
         "priority": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Priority"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "#/$defs/Priority"
         },
         "due": {
           "anyOf": [

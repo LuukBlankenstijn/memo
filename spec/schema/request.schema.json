@@ -159,15 +159,8 @@
           "default": null
         },
         "priority": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Priority"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
+          "$ref": "#/$defs/Priority",
+          "default": "medium"
         }
       },
       "additionalProperties": false,
@@ -296,21 +289,15 @@
           "type": "string"
         },
         "priority": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Priority"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "#/$defs/Priority"
         }
       },
       "additionalProperties": false,
       "required": [
         "op",
         "workspace",
-        "id"
+        "id",
+        "priority"
       ]
     },
     {

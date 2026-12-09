@@ -15,7 +15,9 @@ fn reports_item_and_workspace_changes() {
         .watch(move |changes| sender.send(changes.unwrap()).unwrap())
         .unwrap();
 
-    store.add_todo("work", "Watched", "", None, None).unwrap();
+    store
+        .add_todo("work", "Watched", "", None, Default::default())
+        .unwrap();
     assert_eq!(
         receiver.recv_timeout(WAIT).unwrap(),
         Changes {

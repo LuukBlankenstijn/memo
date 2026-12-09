@@ -104,7 +104,7 @@
             "id": "01JF00000000000000000000T1",
             "text": "First",
             "done": false,
-            "priority": null,
+            "priority": "medium",
             "due": null,
             "snoozed_until": null,
             "has_details": false,
@@ -123,7 +123,7 @@
             "id": "01JF00000000000000000000T2",
             "text": "Second",
             "done": false,
-            "priority": null,
+            "priority": "medium",
             "due": {
               "value": "2026-12-07",
               "label": "Today",
@@ -171,7 +171,7 @@
             "id": "01JF00000000000000000000T3",
             "text": "Third, unranked",
             "done": false,
-            "priority": null,
+            "priority": "medium",
             "due": null,
             "snoozed_until": null,
             "has_details": false,
@@ -190,7 +190,7 @@
             "id": "01JF00000000000000000000T4",
             "text": "Fourth, unranked",
             "done": false,
-            "priority": null,
+            "priority": "medium",
             "due": null,
             "snoozed_until": null,
             "has_details": false,
@@ -235,7 +235,7 @@
             "id": "01JF00000000000000000000T4",
             "text": "Fourth, unranked",
             "done": false,
-            "priority": null,
+            "priority": "medium",
             "due": null,
             "snoozed_until": null,
             "has_details": false,
@@ -254,7 +254,7 @@
             "id": "01JF00000000000000000000T1",
             "text": "First",
             "done": false,
-            "priority": null,
+            "priority": "medium",
             "due": null,
             "snoozed_until": null,
             "has_details": false,
@@ -273,7 +273,7 @@
             "id": "01JF00000000000000000000T2",
             "text": "Second",
             "done": false,
-            "priority": null,
+            "priority": "medium",
             "due": {
               "value": "2026-12-07",
               "label": "Today",
@@ -321,7 +321,7 @@
             "id": "01JF00000000000000000000T3",
             "text": "Third, unranked",
             "done": false,
-            "priority": null,
+            "priority": "medium",
             "due": null,
             "snoozed_until": null,
             "has_details": false,
@@ -364,7 +364,7 @@
         "id": "01JF00000000000000000000T1",
         "text": "First",
         "done": true,
-        "priority": null,
+        "priority": "medium",
         "due": null,
         "snoozed_until": null,
         "has_details": false,
@@ -416,7 +416,7 @@
         "id": "01JF00000000000000000000T2",
         "text": "Second",
         "done": false,
-        "priority": null,
+        "priority": "medium",
         "due": {
           "value": "2026-12-07",
           "label": "Today",
@@ -482,7 +482,7 @@
         "id": "01JF00000000000000000000T2",
         "text": "Second",
         "done": false,
-        "priority": null,
+        "priority": "medium",
         "due": {
           "value": "2026-12-08T09:15",
           "label": "Tomorrow 09:15",
@@ -545,7 +545,7 @@
         "id": "01JF00000000000000000000T2",
         "text": "Second, edited",
         "done": false,
-        "priority": null,
+        "priority": "medium",
         "due": {
           "value": "2026-12-08T09:15",
           "label": "Tomorrow 09:15",
@@ -604,78 +604,12 @@
         "priority": null
       },
       "response": {
-        "workspace": "work",
-        "id": "01JF00000000000000000000T9",
-        "text": "Ninth",
-        "done": false,
-        "priority": null,
-        "due": {
-          "value": "2026-12-09",
-          "label": "Wednesday",
-          "status": "upcoming"
-        },
-        "snoozed_until": null,
-        "has_details": true,
-        "conflict": false,
-        "actions": [
-          "complete",
-          "edit",
-          "delete",
-          "set_due",
-          "set_priority",
-          "snooze",
-          "move_workspace"
-        ],
-        "details": "Some *details*",
-        "details_blocks": [
-          {
-            "type": "paragraph",
-            "content": [
-              {
-                "type": "text",
-                "text": "Some "
-              },
-              {
-                "type": "emphasis",
-                "content": [
-                  {
-                    "type": "text",
-                    "text": "details"
-                  }
-                ]
-              }
-            ]
-          }
-        ],
-        "created": {
-          "value": "2026-12-07T09:00:00Z",
-          "label": "10:00"
-        },
-        "updated": {
-          "value": "2026-12-07T09:05:00Z",
-          "label": "10:05"
-        },
-        "snooze_options": [
-          {
-            "label": "In 1 hour",
-            "until": "2026-12-07T11:05"
-          },
-          {
-            "label": "This evening",
-            "until": "2026-12-07T18:00"
-          },
-          {
-            "label": "Tomorrow",
-            "until": "2026-12-08T09:00"
-          },
-          {
-            "label": "Next week",
-            "until": "2026-12-14T09:00"
-          }
-        ]
+        "error": {
+          "code": "invalid_argument"
+        }
       },
       "files": {
-        "work/todo/01JF00000000000000000000T9.md": "---\nid: 01JF00000000000000000000T9\ndone: false\ndue: 2026-12-09\norder: s\ncreated: 2026-12-07T09:00:00Z\nupdated: 2026-12-07T09:05:00Z\n---\nNinth\n\nSome *details*\n"
+        "work/todo/01JF00000000000000000000T9.md": "---\nid: 01JF00000000000000000000T9\ndone: false\ndue: 2026-12-09\npriority: high\norder: s\ncreated: 2026-12-07T09:00:00Z\nupdated: 2026-12-07T09:00:00Z\n---\nNinth\n\nSome *details*\n"
       }
     },
     {
@@ -689,7 +623,7 @@
         "id": "01JF00000000000000000000T1",
         "text": "First",
         "done": false,
-        "priority": null,
+        "priority": "medium",
         "due": null,
         "snoozed_until": null,
         "has_details": false,
@@ -959,7 +893,7 @@
         "id": "01JF00000000000000000000T3",
         "text": "Third, unranked",
         "done": false,
-        "priority": null,
+        "priority": "medium",
         "due": null,
         "snoozed_until": null,
         "has_details": false,

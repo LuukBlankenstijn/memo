@@ -76,12 +76,12 @@ enum Command {
         #[arg(help = "YYYY-MM-DD, YYYY-MM-DDTHH:MM or none")]
         due: String,
     },
-    #[command(about = "Set or clear the priority of a todo")]
+    #[command(about = "Set the priority of a todo")]
     Priority {
         workspace: String,
         todo: String,
         #[arg(value_enum)]
-        priority: PriorityChoice,
+        priority: PriorityArg,
     },
     #[command(about = "Snooze the reminder of a todo")]
     Snooze {
@@ -188,25 +188,6 @@ impl From<PriorityArg> for Priority {
             PriorityArg::Low => Priority::Low,
             PriorityArg::Medium => Priority::Medium,
             PriorityArg::High => Priority::High,
-        }
-    }
-}
-
-#[derive(Clone, Copy, ValueEnum)]
-enum PriorityChoice {
-    Low,
-    Medium,
-    High,
-    None,
-}
-
-impl From<PriorityChoice> for Option<Priority> {
-    fn from(choice: PriorityChoice) -> Option<Priority> {
-        match choice {
-            PriorityChoice::Low => Some(Priority::Low),
-            PriorityChoice::Medium => Some(Priority::Medium),
-            PriorityChoice::High => Some(Priority::High),
-            PriorityChoice::None => None,
         }
     }
 }
@@ -462,7 +443,7 @@ fn run(store: &Store, command: Command) -> Result<(Response, String)> {
                 text: text.join(" "),
                 details: details.unwrap_or_default(),
                 due,
-                priority: priority.map(Priority::from),
+                priority: priority.map(Priority::from).unwrap_or_default(),
             };
             todo_done(store.handle(request)?, "added ")
         }

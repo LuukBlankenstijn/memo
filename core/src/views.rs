@@ -51,7 +51,7 @@ impl<'a> Context<'a> {
 }
 
 pub fn compare(sort: Sort, a: &Item, b: &Item, reminder_time: Time) -> Ordering {
-    let priority = |item: &Item| Reverse(item.priority);
+    let priority = |item: &Item| Reverse(item.priority.unwrap_or_default());
     let due = |item: &Item| {
         (
             item.due.is_none(),
@@ -132,7 +132,7 @@ pub struct TodoRow {
     pub id: String,
     pub text: String,
     pub done: bool,
-    pub priority: Option<Priority>,
+    pub priority: Priority,
     pub due: Option<DueView>,
     pub snoozed_until: Option<Moment>,
     pub has_details: bool,
@@ -306,7 +306,7 @@ pub fn todo_row(item: &Item, conflict: bool, manual: bool, context: &Context) ->
         id: item.id.clone(),
         text: item.text().to_string(),
         done: item.done,
-        priority: item.priority,
+        priority: item.priority.unwrap_or_default(),
         due: due_view(item, context),
         snoozed_until: is_snoozed(item, context)
             .then(|| item.snoozed_until.map(|until| moment(until, context)))
@@ -469,7 +469,7 @@ fn version(item: &Item, context: &Context) -> Version {
         body: item.body.clone(),
         done: todo.then_some(item.done),
         due: due_view(item, context),
-        priority: item.priority,
+        priority: todo.then(|| item.priority.unwrap_or_default()),
         updated: timestamp_moment(item.updated, context),
     }
 }

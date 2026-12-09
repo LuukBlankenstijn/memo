@@ -108,7 +108,7 @@ takes and returns the JSON protocol. UniFFI and the C ABI expose the same types 
 
 - `due`: `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`; `null` clears it.
 - `until` (snooze): `YYYY-MM-DDTHH:MM`.
-- `priority`: `low`, `medium`, `high` or `null`.
+- `priority`: `low`, `medium` or `high`. Every todo has one; `add_todo` defaults to `medium`.
 - `kind`: `todo` or `note`.
 - `sort`: `priority`, `due` or `manual`.
 - `time` (reminder time): `HH:MM`.
@@ -127,7 +127,7 @@ requests never carry them except to change them.
 | `todos` | `workspace` | TodoList, in the workspace's sort mode |
 | `set_sort` | `workspace`, `sort` | TodoList |
 | `todo` | `workspace`, `id` | TodoDetail |
-| `add_todo` | `workspace`, `text`, `details` (default `""`), `due`, `priority` | TodoDetail |
+| `add_todo` | `workspace`, `text`, `details` (default `""`), `due`, `priority` (default `medium`) | TodoDetail |
 | `edit_todo` | `workspace`, `id`, `text`, `details` (each optional, absent keeps the current value) | TodoDetail |
 | `complete` / `reopen` | `workspace`, `id` | TodoDetail |
 | `set_due` | `workspace`, `id`, `due` | TodoDetail |
@@ -201,7 +201,7 @@ Field order in the examples is the order the core emits; consumers MUST NOT depe
 ```
 
 - `sort` is the workspace's sort mode; `open` is sorted by it:
-  - `priority`: high → low → none, then due moment (no due last);
+  - `priority`: high → low, then due moment (no due last);
   - `due`: due moment (no due last), then priority;
   - `manual`: rank (unranked last);
   - all three then by `created` (missing last), then id.
@@ -317,7 +317,7 @@ indented; code as is; rules as `———`.
 }
 ```
 
-Version: `title` (todo text or note title), `body`, `done` (`null` for notes), `due` (DueView), `priority`,
+Version: `title` (todo text or note title), `body`, `done` (`null` for notes), `due` (DueView), `priority` (`null` for notes),
 `updated`. `current` is `null` for an orphaned copy.
 
 ### SearchResults

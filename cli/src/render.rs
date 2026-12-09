@@ -47,9 +47,7 @@ fn plural(count: usize, word: &str) -> String {
 
 pub fn todo_line(row: &TodoRow) -> String {
     let mut parts = Vec::new();
-    if let Some(priority) = row.priority {
-        parts.push(priority_name(priority).to_string());
-    }
+    parts.push(priority_name(row.priority).to_string());
     if let Some(due) = &row.due {
         parts.push(match due.status {
             Some(DueStatus::Overdue) => format!("{} (overdue)", due.label),

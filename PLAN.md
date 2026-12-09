@@ -90,7 +90,7 @@ flake.nix        packages, home-manager module, Noctalia plugin
   the first line of the body.
 - `due`: either a date (`2026-12-09`, all day, reminder at a configurable default time) or a local date-time
   (`2026-12-09T14:00`). Local time, no time zone: a due time stays at the wall-clock time when travelling.
-- `priority`: fixed set `low`, `medium`, `high`.
+- `priority`: fixed set `low`, `medium`, `high`; every todo has one, `medium` by default.
 - Todo order: sorting by priority and due date, or manual order via `order` (drag). `order` is a fractional rank
   string (fractional indexing): a drag sets a rank between the two neighbours and rewrites only the moved item's
   file. Integer positions would rewrite every file in between, each a possible conflict. A concurrent reorder on two

@@ -20,8 +20,8 @@ local MENU_HEADER_CHARS = 42
 local REFRESH_TICKS = 60
 local CELL_W, CELL_H = 44, 36
 
-local PRIORITY_LABEL = { high = "High", medium = "Medium", low = "Low", none = "None" }
-local NEXT_PRIORITY = { none = "high", high = "medium", medium = "low", low = "high" }
+local PRIORITY_LABEL = { high = "High", medium = "Medium", low = "Low" }
+local NEXT_PRIORITY = { high = "medium", medium = "low", low = "high" }
 local BULK_GLYPH = { high = "chevrons-up", medium = "equal", low = "chevrons-down" }
 local NEXT_SORT = { priority = "due", due = "manual", manual = "priority" }
 local SORT_LABEL = { priority = "Priority", due = "Due date", manual = "Manual" }
@@ -342,7 +342,7 @@ local function commitEdit()
     editingId = nil
     if id == "new" then
         if text ~= "" then
-            act({ op = "add_todo", workspace = current, text = text, priority = "medium" })
+            act({ op = "add_todo", workspace = current, text = text })
             return
         end
     elseif id ~= nil and text ~= "" then
@@ -446,7 +446,7 @@ local function openRowMenu(row)
         table.insert(entries, { kind = "separator" })
         table.insert(entries, { kind = "header", label = "Priority" })
         for _, priority in ipairs({ "high", "medium", "low" }) do
-            local selected = (row.priority or "none") == priority
+            local selected = row.priority == priority
             table.insert(entries, { id = "prio-" .. priority, label = (selected and "● " or "") .. PRIORITY_LABEL[priority] })
         end
     end
@@ -501,16 +501,15 @@ local function openWorkspaceMenu(workspace)
 end
 
 local function priorityChip(row)
-    local role = row.priority ~= nil and tokens.color.priority[row.priority] or nil
     return ui.box({
-        key = "chip-" .. row.id .. "-" .. (row.priority or "none"),
+        key = "chip-" .. row.id .. "-" .. row.priority,
         width = CHIP_W,
         height = CHIP_W,
         radius = tokens.size.radius.sm,
-        fill = role or "outline_variant",
-        tooltip = "Priority: " .. PRIORITY_LABEL[row.priority or "none"],
+        fill = tokens.color.priority[row.priority],
+        tooltip = "Priority: " .. PRIORITY_LABEL[row.priority],
         onClick = hasAction(row, "set_priority") and function()
-            setPriority(row, NEXT_PRIORITY[row.priority or "none"])
+            setPriority(row, NEXT_PRIORITY[row.priority])
         end or nil,
     })
 end

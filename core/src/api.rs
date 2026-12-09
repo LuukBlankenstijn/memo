@@ -49,7 +49,7 @@ pub enum Request {
         #[schemars(regex(pattern = DUE_PATTERN))]
         due: Option<String>,
         #[serde(default)]
-        priority: Option<Priority>,
+        priority: Priority,
     },
     EditTodo {
         workspace: String,
@@ -76,7 +76,7 @@ pub enum Request {
     SetPriority {
         workspace: String,
         id: String,
-        priority: Option<Priority>,
+        priority: Priority,
     },
     Snooze {
         workspace: String,

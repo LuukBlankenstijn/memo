@@ -1,11 +1,21 @@
 # memo data folder
 
 This folder holds memo's notes and todos. Every device running memo (phone, laptops, the server peer) syncs it with
-Syncthing, so whatever you change here shows up everywhere within seconds to minutes. memo created this file and
-never reads it; you can delete it, and memo writes it again only when it is missing.
+Syncthing, so whatever you change here shows up everywhere within seconds to minutes. memo wrote this file and
+never reads it; it recreates it when the file is missing, and leaves your edits alone.
 
-**Agents: if the `memo` command is available, use it** (`memo --help`, `memo add <workspace> "text"`,
-`memo json '<request>'`). It writes files exactly as described below. Edit files by hand only when it is not.
+**Agents: use the `memo` command whenever it is available.** It gets ids, ordering and timestamps right:
+
+```
+memo workspace add <workspace>     # if it does not exist yet
+memo add <workspace> "Buy a present" --due 2026-12-24 --priority high --details "Something nice"
+memo todos <workspace>            # list; ids can be shortened to their last 4+ characters
+memo done <workspace> <id>
+printf "# Title\n\nBody\n" | memo note add <workspace>   # note body from stdin
+memo json '{"op":"workspaces"}'   # every operation, see `memo --help`
+```
+
+The rest of this file is the format, for when `memo` is not installed.
 
 ## Layout
 

@@ -48,7 +48,7 @@ impl Store {
         let root = fs::canonicalize(&root).map_err(Error::io(&root))?;
         let readme = root.join("README.md");
         if !readme.exists() {
-            fs::write(&readme, README).map_err(Error::io(&readme))?;
+            fs::write(&readme, README).ok();
         }
         Ok(Store { root, env })
     }

@@ -529,6 +529,23 @@ local function fixedLabel(key, text, width, color)
     })
 end
 
+local function textArea(props)
+    local height = props.height
+    props.height = nil
+    props.multiline = true
+    props.frameVisible = false
+    props.flexGrow = 1
+    return ui.column({
+        key = props.key .. "-frame",
+        height = height,
+        padding = tokens.size.space.md,
+        radius = tokens.size.radius.md,
+        fill = "surface_container",
+        border = "outline_variant",
+        borderWidth = 1,
+    }, { ui.input(props) })
+end
+
 local function editRow(id)
     return ui.row({ key = "row-" .. id .. "-edit", gap = ROW_GAP, align = "center" }, {
         ui.input({
@@ -987,11 +1004,10 @@ local function todoView()
                 screen.text = value
             end,
         }),
-        ui.input({
+        textArea({
             key = "todo-details-" .. screen.id,
             value = screen.details,
             placeholder = "Details (Markdown)",
-            multiline = true,
             height = 220,
             onChange = function(value)
                 screen.details = value
@@ -1009,11 +1025,10 @@ local function noteView()
     if screen.editing then
         return {
             backHeader(screen.id == nil and "New note" or "Edit note"),
-            ui.input({
+            textArea({
                 key = "note-body-" .. (screen.id or "new"),
                 value = screen.draft,
                 placeholder = "# Title\n\nWrite in Markdown; - [ ] adds a checklist item",
-                multiline = true,
                 focus = true,
                 height = 380,
                 onChange = function(value)

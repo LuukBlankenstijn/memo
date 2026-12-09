@@ -1,5 +1,6 @@
 package nl.luukblankenstijn.memo
 
+import android.content.Context
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -122,3 +123,11 @@ fun ColorRole.color(scheme: ColorScheme): Color = when (this) {
 
 @Composable
 fun ColorRole.color(): Color = color(MaterialTheme.colorScheme)
+
+fun Context.savedPalette(): Palette =
+    Palette.entries.firstOrNull { it.name == getSharedPreferences("memo", Context.MODE_PRIVATE).getString("palette", null) }
+        ?: Palette.WALLPAPER
+
+fun Context.savedAppearance(): Appearance =
+    Appearance.entries.firstOrNull { it.name == getSharedPreferences("memo", Context.MODE_PRIVATE).getString("appearance", null) }
+        ?: Appearance.SYSTEM

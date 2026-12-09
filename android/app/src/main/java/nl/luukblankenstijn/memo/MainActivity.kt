@@ -1,6 +1,9 @@
 package nl.luukblankenstijn.memo
 
+import android.content.Context
+import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -26,6 +29,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) open(intent)
         setContent {
             val dark = model.appearance.isDark()
             LaunchedEffect(dark) {
@@ -37,6 +41,31 @@ class MainActivity : ComponentActivity() {
                 MemoApp(model)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        open(intent)
+    }
+
+    private fun open(intent: Intent) {
+        val workspace = intent.getStringExtra(EXTRA_WORKSPACE) ?: return
+        model.selectWorkspace(workspace)
+        model.tab = Tab.TODOS
+        model.query = ""
+        while (model.stack.size > 1) model.back()
+        model.todo = intent.getStringExtra(EXTRA_TODO)?.let { OpenTodo(workspace, it) }
+    }
+
+    companion object {
+        private const val EXTRA_WORKSPACE = "workspace"
+        private const val EXTRA_TODO = "todo"
+
+        fun intent(context: Context, workspace: String?, todo: String?) = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .setData(Uri.parse("memo://${workspace.orEmpty()}/${todo.orEmpty()}"))
+            .putExtra(EXTRA_WORKSPACE, workspace)
+            .putExtra(EXTRA_TODO, todo)
     }
 }
 

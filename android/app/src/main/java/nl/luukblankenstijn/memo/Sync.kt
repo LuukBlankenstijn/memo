@@ -1,6 +1,5 @@
 package nl.luukblankenstijn.memo
 
-import android.app.Application
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -15,7 +14,6 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -43,20 +41,6 @@ import memo.ffi.SyncException
 import memo.ffi.SyncSettings
 
 enum class Background(val label: String) { WHILE_OPEN("Every 15 minutes"), ALWAYS("Always") }
-
-class MemoApplication : Application() {
-    lateinit var sync: SyncController
-        private set
-
-    override fun onCreate() {
-        super.onCreate()
-        sync = SyncController(this)
-        ProcessLifecycleOwner.get().lifecycle.addObserver(sync)
-        sync.schedule()
-    }
-}
-
-val Context.sync: SyncController get() = (applicationContext as MemoApplication).sync
 
 class SyncController(private val context: Context) : DefaultLifecycleObserver {
     private val preferences = context.getSharedPreferences("sync", Context.MODE_PRIVATE)

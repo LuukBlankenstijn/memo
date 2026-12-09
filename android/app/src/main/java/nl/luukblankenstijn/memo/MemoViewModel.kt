@@ -9,7 +9,6 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,7 +36,7 @@ enum class Tab { TODOS, NOTES }
 data class OpenTodo(val workspace: String, val id: String)
 
 class MemoViewModel(application: Application) : AndroidViewModel(application) {
-    private val memo: Memo = Memo.open(File(application.filesDir, "memo").also { it.mkdirs() }.path)
+    private val memo: Memo = application.memo
     private val preferences = application.getSharedPreferences("memo", Context.MODE_PRIVATE)
     private val changes = MutableStateFlow(0)
     val version: StateFlow<Int> = changes.asStateFlow()
@@ -115,6 +114,5 @@ class MemoViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         watch.stop()
-        memo.close()
     }
 }

@@ -284,9 +284,9 @@ core decides what is due; the agent only displays. Request and response shapes a
 ## Decisions
 
 - **The agent creates and owns the `memo` folder on every platform**, the same way it owns devices. The home-manager
-  module therefore does not declare the folder in `services.syncthing.settings.folders` (activation would post the
-  folder with its declared device list and drop the agent's shares); it only passes `folder.path` to the agent.
-  This refines `PLAN.md` ("configures `services.syncthing` (folder, …)").
+  module therefore does not declare the folder in `services.syncthing.settings.folders` (`syncthing-init` posts each
+  declared folder whole, at every login and on config changes, which drops the agent's shares); it only passes
+  `folder.path` to the agent.
 - **Global options**: home-manager module on desktop, agent (`syncthing_options`) on Android and the server peer.
 - Ownership is per entry, for devices (`managedDevices`) and folder shares (`managedShares`) alike: the agent only
   changes or removes what it added itself. An unmanaged device that is a registry member is shared the folder (that

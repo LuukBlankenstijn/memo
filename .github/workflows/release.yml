@@ -36,6 +36,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: DeterminateSystems/nix-installer-action@main
+      - uses: nix-community/cache-nix-action@v6
+        with:
+          primary-key: nix-android-sdk-${{ hashFiles('flake.lock', 'flake.nix', 'nix/android.nix') }}
+          gc-max-store-size-linux: 10G
       - uses: Mic92/niks3-action@v1
         with:
           server-url: https://cache.luukblankenstijn.nl

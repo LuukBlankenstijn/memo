@@ -19,9 +19,8 @@ enum class ColorRole {
     OnErrorContainer,
     Surface,
     OnSurface,
-    SurfaceVariant,
+    SurfaceContainer,
     OnSurfaceVariant,
-    Outline,
     OutlineVariant,
 }
 
@@ -42,7 +41,7 @@ object Tokens {
         object Text {
             val primary = ColorRole.OnSurface
             val secondary = ColorRole.OnSurfaceVariant
-            val done = ColorRole.Outline
+            val done = ColorRole.OutlineVariant
             val highlight = ColorRole.Primary
             val issue = ColorRole.Error
             val conflict = ColorRole.Error

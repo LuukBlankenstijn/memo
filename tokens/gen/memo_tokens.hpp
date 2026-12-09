@@ -23,9 +23,8 @@ enum class ColorRole {
     on_error_container,
     surface,
     on_surface,
-    surface_variant,
+    surface_container,
     on_surface_variant,
-    outline,
     outline_variant,
 };
 
@@ -46,7 +45,7 @@ inline constexpr ColorRole low = ColorRole::on_surface_variant;
 namespace color::text {
 inline constexpr ColorRole primary = ColorRole::on_surface;
 inline constexpr ColorRole secondary = ColorRole::on_surface_variant;
-inline constexpr ColorRole done = ColorRole::outline;
+inline constexpr ColorRole done = ColorRole::outline_variant;
 inline constexpr ColorRole highlight = ColorRole::primary;
 inline constexpr ColorRole issue = ColorRole::error;
 inline constexpr ColorRole conflict = ColorRole::error;

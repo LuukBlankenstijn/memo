@@ -15,7 +15,7 @@ return {
     text = {
       primary = "on_surface",
       secondary = "on_surface_variant",
-      done = "outline",
+      done = "outline_variant",
       highlight = "primary",
       issue = "error",
       conflict = "error",

@@ -3,7 +3,7 @@ use std::fmt::Write;
 use indexmap::IndexMap;
 use serde::Deserialize;
 
-pub const ROLES: [&str; 22] = [
+pub const ROLES: [&str; 21] = [
     "primary",
     "on_primary",
     "primary_container",
@@ -22,9 +22,8 @@ pub const ROLES: [&str; 22] = [
     "on_error_container",
     "surface",
     "on_surface",
-    "surface_variant",
+    "surface_container",
     "on_surface_variant",
-    "outline",
     "outline_variant",
 ];
 

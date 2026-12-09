@@ -228,9 +228,8 @@ components:
       type: string
       enum: [linux, android, server]
       description: |
-        `linux` and `android` are trusted devices: they hold the plaintext folder and the folder encryption
-        password. `server` devices are untrusted Syncthing peers: trusted devices share the folder with them
-        encrypted, and they keep it as `receiveencrypted`.
+        `linux` and `android` are personal devices. `server` is the always-on peer on the cluster: it keeps the
+        folder with file versioning and polls the registry more often.
     SyncthingAddress:
       type: string
       description: |

@@ -47,6 +47,7 @@ android {
         targetSdk = 36
         versionCode = maxOf(1, major * 10000 + minor * 100 + patch)
         versionName = version
+        buildConfigField("String", "DEFAULT_DOMAIN", "\"${System.getenv("MEMO_DOMAIN") ?: "luukblankenstijn.nl"}\"")
     }
 
     signingConfigs {

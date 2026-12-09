@@ -20,12 +20,7 @@ let
     }
     // lib.optionalAttrs (cfg.registryCaFile != null) { ca_file = cfg.registryCaFile; };
     syncthing.url = "http://${config.services.syncthing.guiAddress}";
-    folder = {
-      path = "${config.xdg.dataHome}/memo";
-    }
-    // lib.optionalAttrs (cfg.encryptionPasswordFile != null) {
-      encryption_password_file = cfg.encryptionPasswordFile;
-    };
+    folder.path = "${config.xdg.dataHome}/memo";
     reminders.enable = cfg.reminders;
   };
 in
@@ -50,7 +45,7 @@ in
 
     relay = lib.mkOption {
       type = lib.types.strMatching "relay://.+";
-      example = "relay://relay.example.org:22067/?id=…";
+      example = "relay://st-relay.example.org:22067";
       description = "Own Syncthing relay (strelaysrv). Public relays stay off.";
     };
 
@@ -69,15 +64,6 @@ in
       type = lib.types.nullOr lib.types.str;
       default = null;
       description = "CA bundle that signed the registry's server certificate. Unset: system roots.";
-    };
-
-    encryptionPasswordFile = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      description = ''
-        File holding the folder password for the untrusted server peer, e.g. a sops secret. Unset: the folder is
-        never shared with server peers.
-      '';
     };
 
     reminders = lib.mkOption {

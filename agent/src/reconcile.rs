@@ -1,9 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
 
 use serde_json::{Map, Value, json};
 
-use crate::config::{Membership, Platform};
+use crate::config::Membership;
 use crate::registry::{Peer, Registry, RegistryError};
 use crate::state::{ManagedDevice, State, StateFile};
 use crate::syncthing::{Syncthing, SyncthingError};
@@ -203,21 +202,13 @@ impl<'a> Reconciler<'a> {
         }
         let syncthing = syncthing.expect("syncthing answered above");
 
-        let password = self.password();
-        let desired =
-            peers.map(|peers| desired_peers(self.config, &id, peers, &password, &cycle.state));
+        let desired = peers.map(|peers| desired_peers(&id, peers));
 
         ensure_folder(&cycle, syncthing, &id)?;
-        if self.config.platform.trusted() {
-            ensure_ignore_line(syncthing)?;
-        }
+        ensure_ignore_line(syncthing)?;
         if let Some(desired) = &desired {
-            let key = match &password {
-                Password::Present(key) => Some(key.as_str()),
-                _ => None,
-            };
-            apply_devices(&mut cycle, syncthing, &desired.peers)?;
-            apply_shares(&mut cycle, syncthing, &id, desired, key)?;
+            apply_devices(&mut cycle, syncthing, desired)?;
+            apply_shares(&mut cycle, syncthing, &id, desired)?;
             remove_devices(&mut cycle, syncthing, desired)?;
         }
         if let Some(options) = &self.config.syncthing_options {
@@ -229,99 +220,21 @@ impl<'a> Reconciler<'a> {
         }
         Ok(())
     }
-
-    fn password(&self) -> Password {
-        let Some(file) = self.config.folder.encryption_password_file.as_ref() else {
-            return Password::NotConfigured;
-        };
-        match fs::read_to_string(file) {
-            Ok(password) if !password.trim_end_matches(['\n', '\r']).is_empty() => {
-                Password::Present(password.trim_end_matches(['\n', '\r']).to_string())
-            }
-            Ok(_) => {
-                eprintln!(
-                    "error: the folder password file {} is empty",
-                    file.display()
-                );
-                Password::Unavailable
-            }
-            Err(error) => {
-                eprintln!(
-                    "error: cannot read the folder password from {}: {error}",
-                    file.display()
-                );
-                Password::Unavailable
-            }
-        }
-    }
 }
 
-enum Password {
-    NotConfigured,
-    Unavailable,
-    Present(String),
-}
-
-struct Desired {
-    peers: BTreeMap<String, Peer>,
-    held: BTreeSet<String>,
-}
-
-fn desired_peers(
-    config: &Membership,
-    my_id: &str,
-    peers: Vec<Peer>,
-    password: &Password,
-    state: &State,
-) -> Desired {
-    let mut desired = Desired {
-        peers: BTreeMap::new(),
-        held: BTreeSet::new(),
-    };
-    let mut skipped_server = false;
-    for peer in peers.into_iter().filter(|peer| peer.device_id != my_id) {
-        let needs_password = config.platform.trusted() && peer.platform == Platform::Server;
-        match password {
-            Password::Present(_) => {}
-            _ if !needs_password => {}
-            Password::Unavailable if state.managed_devices.contains_key(&peer.device_id) => {
-                desired.held.insert(peer.device_id);
-                continue;
-            }
-            _ => {
-                skipped_server = true;
-                continue;
-            }
-        }
-        desired.peers.insert(peer.device_id.clone(), peer);
-    }
-    if skipped_server {
-        eprintln!(
-            "error: no folder password is available, so server peers are not shared the folder"
-        );
-    }
-    desired
-}
-
-fn untrusted(config: &Membership, peer: &Peer) -> bool {
-    config.platform.trusted() && peer.platform == Platform::Server
+fn desired_peers(my_id: &str, peers: Vec<Peer>) -> BTreeMap<String, Peer> {
+    peers
+        .into_iter()
+        .filter(|peer| peer.device_id != my_id)
+        .map(|peer| (peer.device_id.clone(), peer))
+        .collect()
 }
 
 fn folder_fields(config: &Membership) -> Map<String, Value> {
     let mut fields = Map::new();
-    let trusted = config.platform.trusted();
-    fields.insert(
-        "type".into(),
-        json!(if trusted {
-            "sendreceive"
-        } else {
-            "receiveencrypted"
-        }),
-    );
+    fields.insert("type".into(), json!("sendreceive"));
     fields.insert("fsWatcherEnabled".into(), json!(true));
-    if trusted {
-        fields.insert("maxConflicts".into(), json!(-1));
-    }
+    fields.insert("maxConflicts".into(), json!(-1));
     fields.insert(
         "versioning".into(),
         config
@@ -350,8 +263,7 @@ fn ensure_folder(cycle: &Cycle, syncthing: &Syncthing, my_id: &str) -> Result<()
                     "path": path,
                 }),
             );
-            folder["devices"] =
-                json!([{"deviceID": my_id, "introducedBy": "", "encryptionPassword": ""}]);
+            folder["devices"] = json!([{"deviceID": my_id, "introducedBy": ""}]);
             syncthing.post("/rest/config/folders", &folder)?;
             eprintln!("created the memo folder at {path}");
         }
@@ -383,11 +295,10 @@ fn ensure_ignore_line(syncthing: &Syncthing) -> Result<(), CycleError> {
     Ok(())
 }
 
-fn device_fields(config: &Membership, peer: &Peer) -> Map<String, Value> {
+fn device_fields(peer: &Peer) -> Map<String, Value> {
     let mut fields = Map::new();
     fields.insert("name".into(), json!(short_name(&peer.device_id)));
     fields.insert("addresses".into(), json!(peer.addresses));
-    fields.insert("untrusted".into(), json!(untrusted(config, peer)));
     fields
 }
 
@@ -409,7 +320,7 @@ fn apply_devices(
 ) -> Result<(), CycleError> {
     let existing = syncthing_devices(syncthing)?;
     for (id, peer) in desired {
-        let fields = device_fields(cycle.config, peer);
+        let fields = device_fields(peer);
         match existing.get(id) {
             None => {
                 cycle.state.managed_devices.insert(
@@ -458,34 +369,19 @@ fn apply_shares(
     cycle: &mut Cycle,
     syncthing: &Syncthing,
     my_id: &str,
-    desired: &Desired,
-    password: Option<&str>,
+    desired: &BTreeMap<String, Peer>,
 ) -> Result<(), CycleError> {
     let present: BTreeSet<String> = syncthing_devices(syncthing)?.into_keys().collect();
     let folder = syncthing.get(FOLDER_PATH)?;
     let current: Vec<Value> = folder["devices"].as_array().cloned().unwrap_or_default();
-    let password_for = |peer: &Peer| -> &str {
-        if untrusted(cycle.config, peer) {
-            password.unwrap_or_default()
-        } else {
-            ""
-        }
-    };
 
     let mut devices = Vec::new();
     let mut shared = BTreeSet::new();
     let mut dropped = Vec::new();
     for entry in &current {
         let id = entry["deviceID"].as_str().unwrap_or_default().to_string();
-        if id != my_id && cycle.state.managed_shares.contains(&id) && !desired.held.contains(&id) {
-            match desired.peers.get(&id) {
-                Some(peer) => {
-                    let mut entry = entry.clone();
-                    entry["encryptionPassword"] = json!(password_for(peer));
-                    devices.push(entry);
-                }
-                None => dropped.push(id.clone()),
-            }
+        if id != my_id && cycle.state.managed_shares.contains(&id) && !desired.contains_key(&id) {
+            dropped.push(id.clone());
         } else {
             devices.push(entry.clone());
         }
@@ -493,12 +389,11 @@ fn apply_shares(
     }
 
     let mut added = Vec::new();
-    for (id, peer) in &desired.peers {
+    for id in desired.keys() {
         if present.contains(id) && !shared.contains(id) {
             devices.push(json!({
                 "deviceID": id,
                 "introducedBy": "",
-                "encryptionPassword": password_for(peer),
             }));
             added.push(id.clone());
         }
@@ -540,13 +435,13 @@ fn apply_shares(
 fn remove_devices(
     cycle: &mut Cycle,
     syncthing: &Syncthing,
-    desired: &Desired,
+    desired: &BTreeMap<String, Peer>,
 ) -> Result<(), CycleError> {
     let leaving: Vec<String> = cycle
         .state
         .managed_devices
         .keys()
-        .filter(|id| !desired.peers.contains_key(*id) && !desired.held.contains(*id))
+        .filter(|id| !desired.contains_key(*id))
         .cloned()
         .collect();
     for id in leaving {

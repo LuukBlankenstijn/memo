@@ -28,7 +28,7 @@ same fields as a UniFFI record; the per-request certificate is supplied by a cal
 
 | Key | Type | Meaning | Default / per platform |
 |---|---|---|---|
-| `platform` | `linux` \| `android` \| `server` | Sent to the registry; selects trusted or untrusted behaviour | required |
+| `platform` | `linux` \| `android` \| `server` | Sent to the registry; selects platform defaults (poll interval, versioning, reminders) | required |
 | `poll_interval` | duration | Time between reconcile cycles | `5m` linux, `10s` server; Android: unused unless always-on (`5m`) |
 | `addresses` | list of Syncthing addresses | Sent to the registry as this device's `addresses` | `["dynamic"]`; server peer: its public `tcp://…:22000` (LoadBalancer) |
 | `state_file` | path | State file, see below | see Fixed values |
@@ -39,12 +39,11 @@ same fields as a UniFFI record; the per-request certificate is supplied by a cal
 | `syncthing.api_key_file` | path | File containing the REST API key (sent as `X-API-Key`) | desktop: unset, the key is read from Syncthing's `config.xml` (`<gui><apikey>`) at `syncthing.config_xml`; Android: the key the app passed to Syncthing (`STGUIAPIKEY`); server: Secret mounted as file |
 | `syncthing.config_xml` | path | Syncthing config, used only to read the API key | `$XDG_STATE_HOME/syncthing/config.xml`, then `$XDG_CONFIG_HOME/syncthing/config.xml` |
 | `folder.path` | path | Data folder | linux `$XDG_DATA_HOME/memo`; Android app-private storage; server: volume path |
-| `folder.encryption_password_file` | path | Folder password for untrusted (`server`) peers | linux: sops secret; Android: stored by the app after the user entered it once; **server: must be unset** (config error otherwise) |
-| `folder.versioning` | Syncthing versioning object | Folder versioning | server only: `{type = "staggered", params = {maxAge = "31536000"}}`; trusted platforms: none, must be unset |
+| `folder.versioning` | Syncthing versioning object | Folder versioning | server only: `{type = "staggered", params = {maxAge = "31536000"}}`; `linux` and `android`: none, must be unset |
 | `syncthing_options` | table, optional | Global Syncthing options the agent enforces (see Options) | linux: unset (home-manager sets them); Android and server: set |
 | `reminders.enable` | bool | Deliver reminders (see Reminders) | `true` on linux, must be `false` elsewhere |
 
-The password, API key, key file and state file must be readable by the agent's user only (`0600`, or `0640` with
+The API key, key file and state file must be readable by the agent's user only (`0600`, or `0640` with
 the device-cert group for the key).
 
 ## State file
@@ -89,7 +88,7 @@ devices recorded only in the lost file are from then on unmanaged and never touc
 One cycle at a time per device: a cycle holds an exclusive lock (`flock` on `<state_file>.lock`; on Android
 additionally a process-wide mutex) so app open, WorkManager and the always-on service never overlap.
 
-Definitions: **trusted** = own platform is `linux` or `android`. **Peers** = registry devices other than self.
+Definitions: **Peers** = registry devices other than self.
 
 1. **Own ID.** `GET /rest/system/status` → `myID`. If it differs from the state's `deviceId`, store the new one and,
    once the registry is reachable, `DELETE /devices/{old}` on the registry (ignore `404`). If Syncthing is
@@ -99,8 +98,8 @@ Definitions: **trusted** = own platform is `linux` or `android`. **Peers** = reg
    freshly read from disk. On Android this runs first on every app open, before anything else touches Syncthing.
 3. **Fetch.** `GET /devices`. The result counts as **valid** only if the request succeeded and the list contains
    `myID`. Entries whose ID or addresses fail the registry's patterns are dropped and logged.
-4. **Desired peers** `P`. If the list is valid: all peers, except that a trusted device without a configured
-   encryption password leaves out `server` peers (logged as an error every cycle; plaintext never goes to a server).
+4. **Desired peers** `P`. If the list is valid: all peers except this device. Every peer, the server peer included,
+   is a trusted device that gets the folder in plain `sendreceive` mode.
    If the list is not valid: steps 7–9 add and remove nothing; Syncthing keeps its current devices and sharing.
 5. **Folder.** `GET /rest/config/folders/memo`.
    - Missing (`404`): take `GET /rest/config/defaults/folder`, set the fields from the folder table below with
@@ -108,7 +107,7 @@ Definitions: **trusted** = own platform is `linux` or `android`. **Peers** = reg
    - Present with a different `path`: log an error and stop the cycle; the agent never moves a folder.
    - Present with other fields from the folder table differing (`type`, `maxConflicts`, `versioning`, `paused`):
      `PATCH /rest/config/folders/memo` with those fields.
-6. **Ignore line** (trusted only; receive-encrypted folders have no ignore patterns).
+6. **Ignore line.**
    `GET /rest/db/ignores?folder=memo`; if `ignore` lacks the exact line `(?d).memo-*.tmp`, append it and
    `POST /rest/db/ignores?folder=memo` with `{"ignore": [<all existing lines, unchanged and in order>, "(?d).memo-*.tmp"]}`.
    Comments, `#include` lines and the user's own patterns stay as they are. A new folder is shared with no peer
@@ -116,15 +115,14 @@ Definitions: **trusted** = own platform is `linux` or `android`. **Peers** = reg
 7. **Add and update devices.** `GET /rest/config/devices`. For each peer `p` in `P`:
    - Not in Syncthing: first record `p` in `managedDevices` and save the state file, then
      `POST /rest/config/devices` with `GET /rest/config/defaults/device` plus the device fields below.
-   - In Syncthing and managed: if `name`, `addresses` or `untrusted` differ from the device fields below,
+   - In Syncthing and managed: if `name` or `addresses` differ from the device fields below,
      `PATCH /rest/config/devices/{p}` with those fields; update `platform` in the state.
    - In Syncthing but not managed (added by hand or by anything else): leave the device entry untouched. It is still
      shared the folder in step 8, because the registry says it is a member.
 8. **Share.** Compare the folder's current `devices` with self + every `p` in `P` that exists in Syncthing:
-   - `p` without a folder entry: add `{deviceID: p, introducedBy: "", encryptionPassword: <per untrusted rules>}`
-     and record `p` in `managedShares` (state saved before the `PATCH`).
-   - Entry in `managedShares`: set `encryptionPassword` per the untrusted rules; if its ID is no longer in `P`,
-     drop the entry and remove it from `managedShares`.
+   - `p` without a folder entry: add `{deviceID: p, introducedBy: ""}` and record `p` in `managedShares` (state
+     saved before the `PATCH`).
+   - Entry in `managedShares` whose ID is no longer in `P`: drop the entry and remove it from `managedShares`.
    - Any other entry (self, or shares added by hand or by Nix): kept exactly as it is.
 
    If anything changed, `PATCH /rest/config/folders/memo` with the full resulting `devices` array.
@@ -140,15 +138,15 @@ idle cycle is three reads against Syncthing and two requests to the registry.
 
 ### Folder fields
 
-| Field | Trusted (`linux`, `android`) | Server |
-|---|---|---|
-| `id`, `label` | `memo` | `memo` |
-| `path` | `folder.path` | `folder.path` |
-| `type` | `sendreceive` | `receiveencrypted` |
-| `fsWatcherEnabled` | `true` | `true` |
-| `maxConflicts` | `-1` (keep every conflict copy; the core surfaces them) | default |
-| `versioning` | none (`{"type": ""}`) | `folder.versioning` |
-| `paused` | `false` | `false` |
+| Field | Value |
+|---|---|
+| `id`, `label` | `memo` |
+| `path` | `folder.path` |
+| `type` | `sendreceive` |
+| `fsWatcherEnabled` | `true` |
+| `maxConflicts` | `-1` (keep every conflict copy; the core surfaces them) |
+| `versioning` | `folder.versioning`; none (`{"type": ""}`) when unset |
+| `paused` | `false` |
 
 ### Device fields
 
@@ -157,25 +155,8 @@ idle cycle is three reads against Syncthing and two requests to the registry.
 | `deviceID` | peer ID |
 | `name` | first 7 characters of the ID |
 | `addresses` | the registry's `addresses` for the peer |
-| `untrusted` | trusted agent: `true` for `server` peers, `false` otherwise; server agent: `false` for every peer |
 | `introducer` | `false` |
 | `autoAcceptFolders` | `false` |
-
-### Untrusted handling
-
-| Own platform | Peer platform | Device `untrusted` | Folder entry `encryptionPassword` |
-|---|---|---|---|
-| `linux` / `android` | `linux` / `android` | `false` | `""` |
-| `linux` / `android` | `server` | `true` | the folder password; peer skipped if no password is configured |
-| `server` | any | `false` | `""` (the server never has the password; its folder is `receiveencrypted`, and server peers sync with each other in normal mode) |
-
-- All trusted devices must use the same password, so data one device put on the server is readable by all others.
-- The password is read from its source at the start of every cycle; after a rotation the next cycle updates the
-  `encryptionPassword` of every `server` share in `managedShares` (step 8).
-- The password never leaves the device: it is not sent to the registry, not logged, and not written to the state
-  file.
-- `untrusted: true` on server devices makes Syncthing refuse to send them plaintext even if a share were
-  misconfigured.
 
 ### Options
 
@@ -188,7 +169,7 @@ single owner:
 | `syncthing_options` key | Syncthing option (`/rest/config/options`) | Value |
 |---|---|---|
 | `discovery` | `globalAnnounceServers` = [`discovery`], `globalAnnounceEnabled` = `true`; absent: `globalAnnounceEnabled` = `false` | own stdiscosrv URL, with `?id=<server device ID>` if its certificate is self-signed |
-| `relay` | `listenAddresses` = [`tcp://0.0.0.0:22000`, `quic://0.0.0.0:22000`, `relay`], `relaysEnabled` = `true`; absent: `relaysEnabled` = `false` | own strelaysrv, `relay://relay.<domain>:22067/?id=<relay ID>`; leaving out `dynamic+https://relays.syncthing.net/endpoint` keeps public relays off |
+| `relay` | `listenAddresses` = [`tcp://0.0.0.0:22000`, `quic://0.0.0.0:22000`, `relay`], `relaysEnabled` = `true`; absent: `relaysEnabled` = `false` | own strelaysrv, `relay://st-relay.<domain>:22067` (no `?id=` needed: relayed connections are still end-to-end TLS between devices that verify each other's device ID); leaving out `dynamic+https://relays.syncthing.net/endpoint` keeps public relays off |
 | (always) | `urAccepted` = `-1`, `crashReportingEnabled` = `false`, `autoUpgradeIntervalH` = `0` | usage reporting, crash reporting and Syncthing's self-upgrade off |
 
 The agent `GET`s `/rest/config/options` and `PATCH`es only the keys that differ. If
@@ -206,13 +187,13 @@ All requests carry `X-API-Key`. Nothing else in the REST API is used; in particu
 | `/rest/config/devices` | GET | Current devices (managed and unmanaged) |
 | `/rest/config/defaults/device` | GET | Template for new devices |
 | `/rest/config/devices` | POST | Add a device |
-| `/rest/config/devices/{id}` | PATCH | Update a managed device's `name`, `addresses`, `untrusted` |
+| `/rest/config/devices/{id}` | PATCH | Update a managed device's `name`, `addresses` |
 | `/rest/config/devices/{id}` | DELETE | Remove a managed device |
 | `/rest/config/folders/memo` | GET | Read the folder (`404` if missing) |
 | `/rest/config/defaults/folder` | GET | Template for creating the folder |
 | `/rest/config/folders` | POST | Create the folder |
 | `/rest/config/folders/memo` | PATCH | Update `devices`, `type`, `maxConflicts`, `versioning`, `paused` |
-| `/rest/db/ignores?folder=memo` | GET, POST | Ensure the ignore line (trusted only) |
+| `/rest/db/ignores?folder=memo` | GET, POST | Ensure the ignore line |
 | `/rest/config/options` | GET, PATCH | Options, only with `syncthing_options` |
 | `/rest/config/restart-required` | GET | After an options change |
 | `/rest/system/restart` | POST | Only if an options change requires it |
@@ -230,9 +211,7 @@ Config changes through these endpoints apply immediately; device and folder chan
 | Syncthing `4xx` on a config call | Log the response, stop the cycle (the state file is already consistent with what was applied), retry at the next poll |
 | State file cannot be written | Stop the cycle before the Syncthing change that needed it |
 | Folder path differs | Log an error, stop the cycle |
-| No `encryption_password_file` configured on a trusted device | `server` peers are not added (and removed if managed); everything else proceeds |
-| `encryption_password_file` configured but unreadable or empty | Logged as an error every cycle. New `server` peers are not added; managed ones are held: their device entries and folder shares stay exactly as they are until the password is readable again |
-| `encryption_password_file` set on a `server` agent, or `folder.versioning` on a trusted one | Configuration error: refuse to start |
+| `folder.versioning` set on a `linux` or `android` agent | Configuration error: refuse to start |
 
 The agent never exits on a runtime failure; desktop and server log to stderr (journald / container log). Nothing is
 shown to the user: frontends never show peers, devices or sync configuration.
@@ -277,7 +256,7 @@ core decides what is due; the agent only displays. Request and response shapes a
   Losing the state file can only make the agent touch less, never more.
 - `introducer` and `autoAcceptFolders` stay `false` and pending requests are never accepted, so no peer can pull
   other devices or folders into the mesh.
-- Secrets (password, API key, private key) are never logged, never sent to the registry and never stored in the state
+- Secrets (API key, private key) are never logged, never sent to the registry and never stored in the state
   file.
 - The Syncthing REST API is bound to localhost (desktop, Android) or the pod's loopback (server); the agent accepts
   only an `http://` URL on a loopback address (`127.0.0.1`, `::1`, `localhost`) and refuses anything else at start.
@@ -292,12 +271,12 @@ core decides what is due; the agent only displays. Request and response shapes a
 - Ownership is per entry, for devices (`managedDevices`) and folder shares (`managedShares`) alike: the agent only
   changes or removes what it added itself. An unmanaged device that is a registry member is shared the folder (that
   share is managed), but its device entry is never edited. A pre-existing share is left alone even when the registry
-  lists that device, so a password rotation does not reach it.
-- Server peers share with every registry device, other server peers included (Syncthing syncs encrypted data between
-  untrusted devices in normal mode).
+  lists that device.
+- The server peer is a trusted, always-on peer: it holds the folder in plain `sendreceive` mode like every other
+  device. Data on the cluster is not encrypted at rest by Syncthing.
+- Server peers share with every registry device, other server peers included.
 - File versioning only on the server peer: staggered, one year by default.
-- Trusted folders keep every conflict copy (`maxConflicts: -1`), because the core surfaces and resolves them.
-- The ignore line is only managed on trusted devices; receive-encrypted folders never see plaintext names.
+- Every folder keeps every conflict copy (`maxConflicts: -1`), because the core surfaces and resolves them.
 - The state file records a device as managed before it is added, so a crash between the two never leaves an
   unmanaged leftover (a stale managed entry for a device that was never added is harmless: its `DELETE` gets `404`).
 - A corrupt state file is set aside and replaced by empty state rather than blocking the agent.

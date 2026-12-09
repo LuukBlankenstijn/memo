@@ -294,20 +294,10 @@ fn cycle(instance: &Instance, config: &Config, registry: &FakeRegistry) -> Resul
     Reconciler::new(&config.membership, registry, &state_file).run(Some(&syncthing))
 }
 
-fn password_config(instance: &Instance) -> String {
-    let file = instance.dir.path().join("password");
-    fs::write(&file, "hunter2\n").unwrap();
-    format!(
-        "[folder]\npath = \"{}\"\nencryption_password_file = \"{}\"\n",
-        instance.data().display(),
-        file.display()
-    )
-}
-
 #[test]
-fn a_trusted_agent_creates_the_folder_and_shares_it() {
+fn an_agent_creates_the_folder_and_shares_it() {
     let instance = start();
-    let config = instance.config(Platform::Linux, &password_config(&instance));
+    let config = instance.config(Platform::Linux, "");
     let registry = FakeRegistry::with(&[
         (LINUX_PEER, Platform::Linux),
         (SERVER_PEER, Platform::Server),
@@ -327,23 +317,12 @@ fn a_trusted_agent_creates_the_folder_and_shares_it() {
     assert_eq!(ignores["ignore"], json!([IGNORE_LINE]));
 
     let linux = instance.device(LINUX_PEER).unwrap();
-    assert_eq!(
-        (linux["name"].as_str(), linux["untrusted"].as_bool()),
-        (Some("62GY7IB"), Some(false))
-    );
+    assert_eq!(linux["name"], "62GY7IB");
     assert_eq!(linux["introducer"], false);
     assert_eq!(linux["autoAcceptFolders"], false);
-    let server = instance.device(SERVER_PEER).unwrap();
-    assert_eq!(server["untrusted"], true);
-
-    assert_eq!(
-        instance.share(LINUX_PEER).unwrap()["encryptionPassword"],
-        ""
-    );
-    assert_eq!(
-        instance.share(SERVER_PEER).unwrap()["encryptionPassword"],
-        "hunter2"
-    );
+    assert!(instance.device(SERVER_PEER).is_some());
+    assert!(instance.share(LINUX_PEER).is_some());
+    assert!(instance.share(SERVER_PEER).is_some());
 
     let state = instance.state();
     let my_id = instance.syncthing().my_id().unwrap();
@@ -357,11 +336,6 @@ fn a_trusted_agent_creates_the_folder_and_shares_it() {
         [LINUX_PEER, SERVER_PEER]
     );
     assert!(state.last_registry_sync.is_some());
-    assert!(
-        !fs::read_to_string(&config.state_file)
-            .unwrap()
-            .contains("hunter2")
-    );
 
     cycle(&instance, &config, &registry).unwrap();
     assert_eq!(instance.state().managed_devices, state.managed_devices);
@@ -380,7 +354,7 @@ fn hand_added_devices_and_shares_are_never_changed() {
     folder["devices"]
         .as_array_mut()
         .unwrap()
-        .push(json!({"deviceID": HAND_ADDED, "introducedBy": "", "encryptionPassword": ""}));
+        .push(json!({"deviceID": HAND_ADDED, "introducedBy": ""}));
     instance
         .syncthing()
         .patch(
@@ -426,45 +400,6 @@ fn hand_added_devices_and_shares_are_never_changed() {
 }
 
 #[test]
-fn without_a_password_server_peers_are_left_out_or_removed() {
-    let instance = start();
-    let with_password = instance.config(Platform::Linux, &password_config(&instance));
-    let registry = FakeRegistry::with(&[
-        (LINUX_PEER, Platform::Linux),
-        (SERVER_PEER, Platform::Server),
-    ]);
-    cycle(&instance, &with_password, &registry).unwrap();
-    assert!(instance.share(SERVER_PEER).is_some());
-
-    fs::remove_file(instance.dir.path().join("password")).unwrap();
-    cycle(&instance, &with_password, &registry).unwrap();
-    let held = instance
-        .share(SERVER_PEER)
-        .expect("an unreadable password holds the server peer");
-    assert_eq!(
-        held["encryptionPassword"], "hunter2",
-        "its share is left untouched"
-    );
-    assert!(instance.device(SERVER_PEER).is_some());
-
-    let without_password = instance.config(Platform::Linux, "");
-    cycle(&instance, &without_password, &registry).unwrap();
-    assert!(instance.share(SERVER_PEER).is_none());
-    assert!(instance.device(SERVER_PEER).is_none());
-    assert!(instance.share(LINUX_PEER).is_some());
-
-    let fresh = start();
-    let unreadable = fresh.config(Platform::Linux, &password_config(&fresh));
-    fs::remove_file(fresh.dir.path().join("password")).unwrap();
-    cycle(&fresh, &unreadable, &registry).unwrap();
-    assert!(
-        fresh.device(SERVER_PEER).is_none(),
-        "an unreadable password never adds a server peer"
-    );
-    assert!(fresh.share(LINUX_PEER).is_some());
-}
-
-#[test]
 fn a_list_without_ourselves_changes_nothing() {
     let instance = start();
     let config = instance.config(Platform::Linux, "");
@@ -479,7 +414,7 @@ fn a_list_without_ourselves_changes_nothing() {
 }
 
 #[test]
-fn a_server_agent_keeps_an_encrypted_versioned_folder() {
+fn a_server_agent_keeps_a_versioned_folder() {
     let instance = start();
     let extra = format!(
         "[syncthing_options]\n[folder]\npath = \"{}\"\n",
@@ -493,12 +428,11 @@ fn a_server_agent_keeps_an_encrypted_versioned_folder() {
     cycle(&instance, &config, &registry).unwrap();
 
     let folder = instance.folder();
-    assert_eq!(folder["type"], "receiveencrypted");
+    assert_eq!(folder["type"], "sendreceive");
     assert_eq!(folder["versioning"]["type"], "staggered");
     assert_eq!(folder["versioning"]["params"]["maxAge"], "31536000");
     for peer in [LINUX_PEER, SERVER_PEER] {
-        assert_eq!(instance.device(peer).unwrap()["untrusted"], false);
-        assert_eq!(instance.share(peer).unwrap()["encryptionPassword"], "");
+        assert!(instance.share(peer).is_some());
     }
     let options = instance.syncthing().get("/rest/config/options").unwrap();
     assert_eq!(options["urAccepted"], -1);

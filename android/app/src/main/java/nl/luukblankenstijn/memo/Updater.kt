@@ -1,5 +1,8 @@
 package nl.luukblankenstijn.memo
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -10,6 +13,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import androidx.core.content.FileProvider
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -78,6 +83,7 @@ object Updater {
     }
 
     private fun install(context: Context, apk: ByteArray) {
+        apkFile(context).writeBytes(apk)
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(context.packageName)
@@ -117,6 +123,31 @@ object Updater {
     fun report(message: String) {
         status = message
     }
+
+    private fun apkFile(context: Context) = File(context.cacheDir, "updates/memo.apk").also { it.parentFile?.mkdirs() }
+
+    fun offerManualInstall(context: Context) {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.updates", apkFile(context))
+        val open = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Updates", NotificationManager.IMPORTANCE_DEFAULT))
+        manager.notify(
+            CHANNEL,
+            0,
+            Notification.Builder(context, CHANNEL)
+                .setSmallIcon(R.drawable.ic_launcher_monochrome)
+                .setContentTitle("memo update ready")
+                .setContentText("Tap to install")
+                .setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE))
+                .build(),
+        )
+        status = "Update downloaded: tap the notification to install"
+    }
+
+    private const val CHANNEL = "updates"
 }
 
 class UpdateReceiver : BroadcastReceiver() {
@@ -128,6 +159,7 @@ class UpdateReceiver : BroadcastReceiver() {
                 context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             PackageInstaller.STATUS_SUCCESS -> Updater.report("Updated")
+            PackageInstaller.STATUS_FAILURE_ABORTED -> Updater.offerManualInstall(context)
             else -> Updater.report("Update failed: ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
         }
     }

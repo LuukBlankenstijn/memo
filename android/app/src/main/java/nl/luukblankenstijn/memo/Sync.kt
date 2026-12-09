@@ -50,15 +50,14 @@ class SyncController(private val context: Context) : DefaultLifecycleObserver {
     private var foreground: Job? = null
     private var visible = false
 
-    var registry by mutableStateOf(preferences.getString("registry", "").orEmpty())
+    private val defaults = Servers.of(BuildConfig.DEFAULT_DOMAIN)
+    var registry by mutableStateOf(preferences.getString("registry", defaults.registry).orEmpty())
         private set
     var certificate by mutableStateOf(preferences.getString("certificate", null))
         private set
-    var discovery by mutableStateOf(preferences.getString("discovery", "").orEmpty())
+    var discovery by mutableStateOf(preferences.getString("discovery", defaults.discovery).orEmpty())
         private set
-    var relay by mutableStateOf(preferences.getString("relay", "").orEmpty())
-        private set
-    var hasPassword by mutableStateOf(passwordFile.exists())
+    var relay by mutableStateOf(preferences.getString("relay", defaults.relay).orEmpty())
         private set
     var background by mutableStateOf(
         Background.entries.firstOrNull { it.name == preferences.getString("background", null) } ?: Background.WHILE_OPEN,
@@ -66,8 +65,6 @@ class SyncController(private val context: Context) : DefaultLifecycleObserver {
         private set
     var status by mutableStateOf<String?>(null)
         private set
-
-    private val passwordFile: File get() = File(context.filesDir, "sync/password")
 
     val configured: Boolean get() = registry.isNotBlank() && certificate != null
 
@@ -86,13 +83,6 @@ class SyncController(private val context: Context) : DefaultLifecycleObserver {
     fun selectCertificate(alias: String) {
         certificate = alias
         preferences.edit { putString("certificate", alias) }
-        restart()
-    }
-
-    fun setPassword(password: String) {
-        passwordFile.parentFile?.mkdirs()
-        passwordFile.writeText(password)
-        hasPassword = true
         restart()
     }
 
@@ -168,7 +158,6 @@ class SyncController(private val context: Context) : DefaultLifecycleObserver {
                 stateFile = File(context.filesDir, "sync/agent.json").also { it.parentFile?.mkdirs() }.path,
                 syncthingUrl = syncthing.url,
                 apiKey = syncthing.apiKey,
-                passwordFile = passwordFile.takeIf { it.exists() }?.path,
                 discovery = discovery.ifBlank { null },
                 relay = relay.ifBlank { null },
             ),
@@ -242,5 +231,15 @@ class SyncService : Service() {
 
     companion object {
         const val CHANNEL = "sync"
+    }
+}
+
+data class Servers(val registry: String, val discovery: String, val relay: String) {
+    companion object {
+        fun of(domain: String): Servers {
+            val host = domain.trim().removePrefix("https://").trimEnd('/')
+            if (host.isEmpty()) return Servers("", "", "")
+            return Servers("https://memo.$host", "https://disco.$host/", "relay://st-relay.$host:22067")
+        }
     }
 }

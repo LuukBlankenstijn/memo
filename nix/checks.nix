@@ -30,7 +30,6 @@ let
       keyFile = "${pki}/device.key";
     };
     registryCaFile = "${pki}/ca.pem";
-    encryptionPasswordFile = "/run/secrets/memo-password";
   };
 
   home = home-manager.lib.homeManagerConfiguration {
@@ -104,7 +103,6 @@ assert lib.elem packages.memo hm.home.packages;
         check '"cert_file":"${pki}/device.pem"'
         check '"ca_file":"${pki}/ca.pem"'
         check '"path":"/home/alice/.local/share/memo"'
-        check '"encryption_password_file":"/run/secrets/memo-password"'
         check '"url":"http://127.0.0.1:8384"'
         ${lib.getExe packages.memo-agent} --help > /dev/null
         test -f ${packages.noctalia-plugin}/memo/plugin.toml
@@ -151,7 +149,6 @@ assert lib.elem packages.memo hm.home.packages;
         imports = [ module ];
         home.stateVersion = "25.11";
         programs.memo = memoSettings // {
-          encryptionPasswordFile = null;
           reminders = false;
         };
       };

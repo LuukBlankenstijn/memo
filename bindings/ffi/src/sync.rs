@@ -52,7 +52,6 @@ pub struct SyncSettings {
     pub state_file: String,
     pub syncthing_url: String,
     pub api_key: String,
-    pub password_file: Option<String>,
     pub discovery: Option<String>,
     pub relay: Option<String>,
 }
@@ -98,7 +97,6 @@ impl SyncAgent {
                 addresses: vec!["dynamic".to_string()],
                 folder: FolderConfig {
                     path: PathBuf::from(settings.folder),
-                    encryption_password_file: settings.password_file.map(PathBuf::from),
                     versioning: None,
                 },
                 syncthing_options: Some(options),

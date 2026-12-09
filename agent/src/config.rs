@@ -12,12 +12,6 @@ pub enum Platform {
     Server,
 }
 
-impl Platform {
-    pub fn trusted(self) -> bool {
-        self != Platform::Server
-    }
-}
-
 #[derive(Debug)]
 pub struct Config {
     pub membership: Membership,
@@ -60,7 +54,6 @@ pub enum ApiKeySource {
 #[derive(Debug)]
 pub struct FolderConfig {
     pub path: PathBuf,
-    pub encryption_password_file: Option<PathBuf>,
     pub versioning: Option<Value>,
 }
 
@@ -109,7 +102,6 @@ struct RawSyncthing {
 #[serde(deny_unknown_fields)]
 struct RawFolder {
     path: Option<PathBuf>,
-    encryption_password_file: Option<PathBuf>,
     versioning: Option<toml::Value>,
 }
 
@@ -230,12 +222,7 @@ impl Config {
             None => return Err("folder.path is required on this platform".to_string()),
         };
 
-        if platform == Platform::Server && raw.folder.encryption_password_file.is_some() {
-            return Err(
-                "folder.encryption_password_file must not be set on a server agent".to_string(),
-            );
-        }
-        if platform.trusted() && raw.folder.versioning.is_some() {
+        if platform != Platform::Server && raw.folder.versioning.is_some() {
             return Err("folder.versioning is only allowed on a server agent".to_string());
         }
         let versioning = match raw.folder.versioning {
@@ -283,7 +270,6 @@ impl Config {
                 addresses: raw.addresses.unwrap_or_else(|| vec!["dynamic".to_string()]),
                 folder: FolderConfig {
                     path: folder_path,
-                    encryption_password_file: raw.folder.encryption_password_file,
                     versioning,
                 },
                 syncthing_options: raw.syncthing_options,
@@ -362,10 +348,6 @@ mod tests {
     #[test]
     fn misconfigurations_refuse_to_start() {
         for (text, needle) in [
-            (
-                "platform = \"server\"\n[folder]\npath = \"/d\"\nencryption_password_file = \"/p\"\n",
-                "encryption_password_file",
-            ),
             (
                 "platform = \"linux\"\n[folder]\nversioning = { type = \"simple\" }\n",
                 "versioning",

@@ -114,10 +114,10 @@ registry.
 - **strelaysrv**: relay for networks where no direct connection is possible. Private relay, not in the public
   pool. Plain TCP (22067): LoadBalancer or NodePort Service, not an HTTP Ingress.
 - **Syncthing server peer** (with its own agent): always online so the phone syncs while the laptops are off.
-  Registered as **untrusted**: it stores only encrypted data and never has the folder password.
-  File versioning is enabled on this peer only (keeps the laptops and phone small). It is a disaster safety net,
-  not an undo feature: the old versions are encrypted in the peer's `.stversions`, so restoring means copying them
-  off the server and running `syncthing decrypt --password … --folder-id …`. Nothing in the frontends shows them.
+  It is a **trusted**, always-on peer that holds the folder like any other device; data on the cluster is not
+  encrypted at rest by Syncthing. File versioning is enabled on this peer only (keeps the laptops and phone small).
+  It is a disaster safety net, not an undo feature: restoring means copying old versions out of the peer's
+  `.stversions`. Nothing in the frontends shows them.
 - **registry**: device list. See below.
 
 Public discovery, public relays and usage reporting are disabled on every device.
@@ -160,8 +160,6 @@ Public discovery, public relays and usage reporting are disabled on every device
   from that set. A Syncthing device added any other way is never touched, whatever its name.
 - Polls the registry every few minutes and once at startup, refreshing its own registration each time. If the
   registry is down, sync between known devices continues; only membership changes wait.
-- The folder encryption password for the untrusted server peer is local to each trusted device (sops on Nix,
-  entered once in the Android app) and never sent to the registry.
 - Invisible to the user: frontends never show peers, devices or sync configuration. Device membership is purely
   between agents and the registry.
 
@@ -195,8 +193,7 @@ sequenceDiagram
 - Every certificate the device role of the CA issues can read your notes. Removing a device for good means
   revoking its certificate in OpenBao (the ingress must check revocation) or letting it expire; while the
   certificate is valid the device simply re-registers. After that, the 1-hour expiry drops it.
-- A removed device keeps the data it already synced. To lock it out of the encrypted server copy as well, rotate
-  the folder password.
+- A removed device keeps the data it already synced.
 - Removal only takes effect once every agent has fetched the device list again.
 
 ## Android
@@ -245,7 +242,6 @@ Releases are signed; the updater verifies the signature before installing anythi
     discovery = "https://disco.<domain>";
     relay = "relay://relay.<domain>:22067";
     clientCert = { certFile = …; keyFile = …; };
-    encryptionPasswordFile = …;
   };
   ```
 
@@ -257,7 +253,7 @@ Releases are signed; the updater verifies the signature before installing anythi
   domain.
 - In nix-config:
   - New option `cfg.userConfig.memo.enable` (same pattern as `omp` and `git`) that sets `programs.memo`; the server
-    addresses are set once there for both laptops; encryption password in sops.
+    addresses are set once there for both laptops.
   - `modules/device-cert.nix` adds only users with Zen's `desktop.browser.deviceCert.enable` to the certificate
     group (`browserUsers`). Change that condition to "browser cert **or** memo enabled", so the agent can read
     the `0640 root:<group>` key without depending on Zen.
@@ -289,8 +285,8 @@ tracks in its "Needs" column.
 
 | Step | Where | What |
 |---|---|---|
-| 1 | cluster (Flux) | Registry behind mTLS ingress + NetworkPolicy, stdiscosrv, strelaysrv (TCP 22067), Syncthing server peer (untrusted, versioning on) with agent |
-| 2 | nix-config | `cfg.userConfig.memo`, server addresses, sops password, device-cert group condition, Noctalia widget + hotkey next to `nightwatch75/todo` |
+| 1 | cluster (Flux) | Registry behind mTLS ingress + NetworkPolicy, stdiscosrv, strelaysrv (TCP 22067), Syncthing server peer (trusted, versioning on) with agent |
+| 2 | nix-config | `cfg.userConfig.memo`, server addresses, device-cert group condition, Noctalia widget + hotkey next to `nightwatch75/todo` |
 | 3 | phone | First install: `adb install <apk>`, then `adb install -r -i nl.luukblankenstijn.memo <apk>`, then allow "install unknown apps" for memo (silent self-updates afterwards) |
 
 ### Later

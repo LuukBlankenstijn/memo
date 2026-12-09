@@ -169,8 +169,8 @@ the devices: Syncthing stores a folder's shares inside the folder object, and ho
 each declared folder whole at every login, which would drop the agent's shares. On Nix the home-manager module
 therefore does not declare the folder (it only passes its path to the agent) and sets
 `services.syncthing.overrideDevices = false` and `overrideFolders = false` (home-manager defaults both to `true`
-and would delete the agent's devices and folder on every activation). Side effect: activation no longer prunes
-manually added Syncthing devices or folders either; the module documents this.
+and `syncthing-init` would then delete the agent's devices and folder at every login). Side effect: it no longer
+prunes manually added Syncthing devices or folders either; the module documents this.
 
 ### Adding a device
 
@@ -247,9 +247,9 @@ Releases are signed; the updater verifies the signature before installing anythi
   ```
 
   It configures `services.syncthing` (own discovery/relay, public services off, override flags off) without
-  declaring the memo folder, passes the folder path to the agent, runs
-  the agent as a user service, and installs the CLI. It exposes the Noctalia plugin as a package but does not touch
-  the Noctalia configuration. No device IDs anywhere in Nix.
+  declaring the memo folder, passes the folder path to the agent, runs the agent as a user service, and installs the
+  CLI. It exposes the Noctalia plugin as a package but does not touch the Noctalia configuration. No device IDs
+  anywhere in Nix.
 - Registry, discovery and relay are required options without defaults, so the module stays independent of any
   domain.
 - In nix-config:

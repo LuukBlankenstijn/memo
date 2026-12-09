@@ -118,5 +118,6 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.5")
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("androidx.glance:glance-material3:1.1.1")
+    implementation("sh.calvin.reorderable:reorderable:3.1.0")
     implementation("net.java.dev.jna:jna:5.19.1@aar")
 }

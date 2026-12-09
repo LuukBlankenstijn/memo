@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -73,6 +74,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import memo.core.DueStatus
 import memo.core.Kind
 import memo.core.NoteRow
@@ -385,12 +388,38 @@ fun TodoPanel(model: MemoViewModel, workspace: WorkspaceSummary, modifier: Modif
     Panel(modifier) {
         if (todos.open.isEmpty() && todos.done.isEmpty()) return@Panel Empty("Nothing to do.")
         val manual = todos.sort == Sort.MANUAL
-        LazyColumn(contentPadding = PaddingValues(vertical = 6.dp)) {
-            if (todos.open.isEmpty()) item(key = "all-done") { Box(Modifier.animateItem()) { Empty("All todos are done.") } }
-            itemsIndexed(todos.open, key = { _, row -> row.id }) { index, row ->
-                Column(Modifier.animateItem()) {
-                    if (index > 0) Divider()
-                    TodoRowView(model, workspace.name, row, if (manual) index to todos.open.size else null)
+        var open by remember(todos.open) { mutableStateOf(todos.open) }
+        val listState = rememberLazyListState()
+        val haptics = LocalHapticFeedback.current
+        val reorder = rememberReorderableLazyListState(listState) { from, to ->
+            val fromIndex = open.indexOfFirst { it.id == from.key }
+            val toIndex = open.indexOfFirst { it.id == to.key }
+            if (fromIndex >= 0 && toIndex >= 0) {
+                open = open.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
+                haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+            }
+        }
+        LazyColumn(state = listState, contentPadding = PaddingValues(vertical = 6.dp)) {
+            if (open.isEmpty()) item(key = "all-done") { Box(Modifier.animateItem()) { Empty("All todos are done.") } }
+            itemsIndexed(open, key = { _, row -> row.id }) { index, row ->
+                ReorderableItem(reorder, key = row.id, enabled = manual) { dragging ->
+                    Column(if (dragging) Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh) else Modifier) {
+                        if (index > 0 && !dragging) Divider()
+                        val handle = if (manual) {
+                            Modifier.draggableHandle(
+                                onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) },
+                                onDragStopped = {
+                                    val position = open.indexOfFirst { it.id == row.id }
+                                    if (position >= 0 && todos.open.getOrNull(position)?.id != row.id) {
+                                        model.send(Request.MoveTodo(workspace.name, row.id, position.toUInt()))
+                                    }
+                                },
+                            )
+                        } else {
+                            null
+                        }
+                        TodoRowView(model, workspace.name, row, handle)
+                    }
                 }
             }
             if (todos.done.isNotEmpty()) {
@@ -429,7 +458,7 @@ fun DoneHeader(count: Int, expanded: Boolean, onToggle: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun TodoRowView(model: MemoViewModel, workspace: String, row: TodoRow, manualPosition: Pair<Int, Int>?) {
+fun TodoRowView(model: MemoViewModel, workspace: String, row: TodoRow, dragHandle: Modifier?) {
     var menu by remember { mutableStateOf(false) }
     val priority = row.priority.role().color()
     var shownDone by remember(row.id) { mutableStateOf(row.done) }
@@ -445,9 +474,14 @@ fun TodoRowView(model: MemoViewModel, workspace: String, row: TodoRow, manualPos
         Row(
             Modifier.fillMaxWidth().heightIn(min = 52.dp)
                 .combinedClickable(onClick = { model.todo = OpenTodo(workspace, row.id) }, onLongClick = { menu = true })
-                .padding(start = 4.dp, end = 14.dp),
+                .padding(start = if (dragHandle != null) 0.dp else 4.dp, end = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            dragHandle?.let { handle ->
+                Box(handle.size(36.dp, 48.dp), contentAlignment = Alignment.Center) {
+                    MemoIcon(Tokens.Icon.Ui.grip, "Drag to reorder", Tokens.Color.Text.secondary.color(), 18.dp)
+                }
+            }
             IconButton(onClick = ::toggle) {
                 AnimatedCheck(
                     shownDone,
@@ -484,28 +518,6 @@ fun TodoRowView(model: MemoViewModel, workspace: String, row: TodoRow, manualPos
                     toggle()
                 },
             )
-            manualPosition?.let { (index, size) ->
-                if (index > 0) {
-                    DropdownMenuItem(
-                        text = { Text("Move up") },
-                        leadingIcon = { MemoIcon(Tokens.Icon.Action.move, null) },
-                        onClick = {
-                            menu = false
-                            model.send(Request.MoveTodo(workspace, row.id, (index - 1).toUInt()))
-                        },
-                    )
-                }
-                if (index < size - 1) {
-                    DropdownMenuItem(
-                        text = { Text("Move down") },
-                        leadingIcon = { MemoIcon(Tokens.Icon.Action.move, null) },
-                        onClick = {
-                            menu = false
-                            model.send(Request.MoveTodo(workspace, row.id, (index + 1).toUInt()))
-                        },
-                    )
-                }
-            }
             Priority.entries.filter { it != row.priority }.forEach { priority ->
                 DropdownMenuItem(
                     text = { Text("${priority.label()} priority") },

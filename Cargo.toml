@@ -3,4 +3,4 @@ resolver = "3"
 members = ["core", "cli", "tokens", "registry", "agent", "device-id", "bindings/ffi", "bindings/bindgen"]
 
 [workspace.package]
-version = "0.1.11"
+version = "0.1.12"

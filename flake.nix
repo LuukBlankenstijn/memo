@@ -105,14 +105,20 @@
           agent-image = pkgs.dockerTools.buildLayeredImage {
             name = "memo-agent";
             tag = "latest";
-            contents = [ agent ];
+            contents = [
+              agent
+              pkgs.cacert
+            ];
             config = {
               Entrypoint = [ "${agent}/bin/memo-agent" ];
               Cmd = [
                 "--config"
                 "/config/agent.toml"
               ];
-              Env = [ "XDG_STATE_HOME=/state" ];
+              Env = [
+                "XDG_STATE_HOME=/state"
+                "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
+              ];
               Volumes."/state" = { };
               User = "65534:65534";
             };

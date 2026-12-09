@@ -1,0 +1,41 @@
+{
+  "settings": {
+    "memo_command": {
+      "label": "memo command",
+      "description": "The memo CLI to run."
+    },
+    "data_folder": {
+      "label": "Data folder",
+      "description": "The memo data folder. Empty uses the CLI default (~/.local/share/memo)."
+    },
+    "sound_on_complete": {
+      "label": "Sound on complete",
+      "description": "Play a short sound when a todo is marked done."
+    },
+    "sound_on_overdue": {
+      "label": "Sound on overdue",
+      "description": "Play a short sound when a todo becomes overdue."
+    },
+    "glyph": {
+      "label": "Bar glyph",
+      "description": "The glyph shown on the bar."
+    },
+    "show_label": {
+      "label": "Show label",
+      "description": "Show text beside the glyph."
+    },
+    "label": {
+      "label": "Label",
+      "description": "Text shown beside the glyph."
+    },
+    "count_mode": {
+      "label": "Bar count",
+      "description": "Which count the bar label shows.",
+      "options": {
+        "open": "Open todos",
+        "due": "Overdue and due today",
+        "both": "Due/open"
+      }
+    }
+  }
+}

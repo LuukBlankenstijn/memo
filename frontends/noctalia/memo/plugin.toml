@@ -1,0 +1,92 @@
+id = "luuk/memo"
+name = "memo"
+version = "0.1.0"
+plugin_api = 42
+author = "luuk"
+license = "MIT"
+dependencies = ["memo"]
+tags = ["bar", "panel", "productivity"]
+icon = "checklist"
+description = "Todos and notes in workspaces, synced peer to peer."
+
+[[setting]]
+key = "memo_command"
+type = "string"
+label_key = "settings.memo_command.label"
+description_key = "settings.memo_command.description"
+default = "memo"
+
+[[setting]]
+key = "data_folder"
+type = "folder"
+label_key = "settings.data_folder.label"
+description_key = "settings.data_folder.description"
+
+[[setting]]
+key = "sound_on_complete"
+type = "bool"
+label_key = "settings.sound_on_complete.label"
+description_key = "settings.sound_on_complete.description"
+default = true
+
+[[setting]]
+key = "sound_on_overdue"
+type = "bool"
+label_key = "settings.sound_on_overdue.label"
+description_key = "settings.sound_on_overdue.description"
+default = true
+
+[[service]]
+id = "sync"
+entry = "service.luau"
+
+[[panel]]
+id = "panel"
+entry = "panel.luau"
+width = 700
+height = "content"
+max_height = 640
+placement = "floating"
+position = "auto"
+open_near_click = true
+capture_keys = ["n", "s", "slash"]
+
+[[widget]]
+id = "memo"
+entry = "bar.luau"
+
+  [widget.actions]
+  left = "panel-toggle luuk/memo:panel"
+
+  [[widget.setting]]
+  key = "glyph"
+  type = "glyph"
+  label_key = "settings.glyph.label"
+  description_key = "settings.glyph.description"
+  default = "checklist"
+
+  [[widget.setting]]
+  key = "show_label"
+  type = "bool"
+  label_key = "settings.show_label.label"
+  description_key = "settings.show_label.description"
+  default = true
+
+  [[widget.setting]]
+  key = "label"
+  type = "string"
+  label_key = "settings.label.label"
+  description_key = "settings.label.description"
+  default = "memo"
+
+  [[widget.setting]]
+  key = "count_mode"
+  type = "select"
+  label_key = "settings.count_mode.label"
+  description_key = "settings.count_mode.description"
+  default = "open"
+  options = [
+    { value = "open", label_key = "settings.count_mode.options.open" },
+    { value = "due", label_key = "settings.count_mode.options.due" },
+    { value = "both", label_key = "settings.count_mode.options.both" },
+  ]

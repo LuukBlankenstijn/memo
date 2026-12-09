@@ -62,7 +62,8 @@ jobs:
           MEMO_KEYSTORE_BASE64: ${{ secrets.MEMO_KEYSTORE_BASE64 }}
           MEMO_KEYSTORE_PASSWORD: ${{ secrets.MEMO_KEYSTORE_PASSWORD }}
         run: |
-          export MEMO_VERSION="${GITHUB_REF_NAME#v}"
+          version=$(nix eval --raw --impure --expr '(builtins.fromTOML (builtins.readFile ./Cargo.toml)).workspace.package.version')
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "Cargo.toml says $version, tag is $GITHUB_REF_NAME"; exit 1; }
           export MEMO_KEYSTORE="$RUNNER_TEMP/release.jks"
           echo "$MEMO_KEYSTORE_BASE64" | base64 -d > "$MEMO_KEYSTORE"
           cd android

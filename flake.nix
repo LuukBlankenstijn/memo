@@ -27,12 +27,14 @@
           system: f nixpkgs.legacyPackages.${system}
         );
 
+      version = (nixpkgs.lib.importTOML ./Cargo.toml).workspace.package.version;
+
       crate =
         pkgs: pname: bin: extra:
         pkgs.rustPlatform.buildRustPackage (
           {
             inherit pname;
-            version = "0.1.0";
+            inherit version;
             src = nixpkgs.lib.fileset.toSource {
               root = ./.;
               fileset = nixpkgs.lib.fileset.unions [
@@ -111,9 +113,11 @@
                 ];
               };
             in
-            pkgs.runCommand "memo-noctalia-plugin" { } ''
+            pkgs.runCommand "memo-noctalia-plugin-${version}" { } ''
               mkdir -p $out
               cp -rL ${src}/frontends/noctalia/memo $out/memo
+              chmod -R u+w $out/memo
+              sed -i 's/^version = .*/version = "${version}"/' $out/memo/plugin.toml
             '';
           registry-image = pkgs.dockerTools.buildLayeredImage {
             name = "memo-registry";

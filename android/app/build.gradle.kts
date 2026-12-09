@@ -38,7 +38,7 @@ android {
     compileSdk = 36
     buildToolsVersion = "36.0.0"
 
-    val version = System.getenv("MEMO_VERSION") ?: "0.0.0"
+    val version = Regex("""\[workspace\.package]\s*version = "([^"]+)"""").find(rootDir.resolve("../Cargo.toml").readText())!!.groupValues[1]
     val (major, minor, patch) = version.split(".").map { it.toInt() }
 
     defaultConfig {

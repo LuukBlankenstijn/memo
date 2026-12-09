@@ -1,6 +1,6 @@
 id = "luuk/memo"
 name = "memo"
-version = "0.1.0"
+version = "0.0.0"
 plugin_api = 43
 author = "luuk"
 license = "MIT"

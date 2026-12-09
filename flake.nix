@@ -7,6 +7,10 @@
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    rust-overlay = {
+      url = "github:oxalica/rust-overlay";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -14,6 +18,7 @@
       self,
       nixpkgs,
       home-manager,
+      rust-overlay,
     }:
     let
       forAllSystems =
@@ -103,6 +108,10 @@
       );
 
       devShells = forAllSystems (pkgs: {
+        android = import ./nix/android.nix {
+          inherit nixpkgs rust-overlay;
+          system = pkgs.stdenv.hostPlatform.system;
+        };
         default = pkgs.mkShell {
           packages = with pkgs; [
             cargo

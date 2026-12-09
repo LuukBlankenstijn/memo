@@ -33,7 +33,20 @@
           {
             inherit pname;
             version = "0.1.0";
-            src = ./.;
+            src = nixpkgs.lib.fileset.toSource {
+              root = ./.;
+              fileset = nixpkgs.lib.fileset.unions [
+                ./Cargo.toml
+                ./Cargo.lock
+                ./core
+                ./cli
+                ./tokens
+                ./registry
+                ./agent
+                ./device-id
+                ./bindings
+              ];
+            };
             cargoLock.lockFile = ./Cargo.lock;
             cargoBuildFlags = [
               "-p"

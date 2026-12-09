@@ -523,8 +523,8 @@ local function glyphButton(key, glyph, tooltip, onClick, variant)
     return ui.button({ key = key, glyph = glyph, variant = variant or "ghost", tooltip = tooltip, onClick = onClick })
 end
 
-local function fixedLabel(key, text, width, color)
-    return ui.row({ key = key, width = width, minWidth = width }, {
+local function fixedLabel(key, text, width, color, justify)
+    return ui.row({ key = key, width = width, minWidth = width, justify = justify or "start" }, {
         ui.label({ text = text, fontSize = 11, maxLines = 1, maxWidth = width, color = color }),
     })
 end
@@ -759,7 +759,7 @@ local function noteRow(row)
         table.insert(trailing, fixedLabel("check-" .. id, row.checklist.done .. "/" .. row.checklist.total, 40, tokens.color.text.secondary))
         fixed += 40 + ROW_GAP
     end
-    table.insert(trailing, fixedLabel("updated-" .. id, row.updated.label, DUE_LABEL_W, tokens.color.text.secondary))
+    table.insert(trailing, fixedLabel("updated-" .. id, row.updated.label, DUE_LABEL_W, tokens.color.text.secondary, "end"))
     fixed += DUE_LABEL_W + ROW_GAP
     local buttons = 1
     if row.conflict then

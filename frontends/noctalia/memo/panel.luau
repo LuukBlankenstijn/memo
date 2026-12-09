@@ -9,7 +9,6 @@ local PANEL_WIDTH = 700
 local PANEL_PADDING = 14
 local SCROLLBAR_GUTTER = 14
 local ROW_GAP = tokens.size.space.sm
-local CHIP_W = 16
 local GRIP_W = 24
 local GLYPH_BTN_W = 32
 local DUE_LABEL_W = 96
@@ -21,8 +20,6 @@ local REFRESH_TICKS = 60
 local CELL_W, CELL_H = 44, 36
 
 local PRIORITY_LABEL = { high = "High", medium = "Medium", low = "Low" }
-local NEXT_PRIORITY = { high = "medium", medium = "low", low = "high" }
-local BULK_GLYPH = { high = "chevrons-up", medium = "equal", low = "chevrons-down" }
 local NEXT_SORT = { priority = "due", due = "manual", manual = "priority" }
 local SORT_LABEL = { priority = "Priority", due = "Due date", manual = "Manual" }
 
@@ -178,6 +175,19 @@ local function loadScreen()
                 return
             end
             screen.note = reply
+            render()
+        end)
+    elseif screen.kind == "todo" then
+        cli.request({ op = "todo", workspace = screen.workspace, id = screen.id }, function(reply)
+            if screen == nil or screen.kind ~= "todo" then
+                return
+            end
+            if reply.error ~= nil then
+                screen = nil
+                fail(reply)
+                return
+            end
+            screen.detail = reply
             render()
         end)
     elseif screen.kind == "conflicts" then
@@ -361,7 +371,7 @@ end
 
 local function openPicker(row)
     local draft = row.due ~= nil and calendar.parse(row.due.value) or calendar.inMinutes(15)
-    screen = { kind = "picker", workspace = current, id = row.id, row = row, draft = draft, snooze = {}, error = nil }
+    screen = { kind = "picker", workspace = current, id = row.id, row = row, draft = draft, snooze = {}, error = nil, back = screen }
     render()
     cli.request({ op = "todo", workspace = current, id = row.id }, function(reply)
         if screen ~= nil and screen.kind == "picker" and screen.id == row.id and reply.error == nil then
@@ -381,7 +391,7 @@ local function openTodo(workspace, id)
             kind = "todo",
             workspace = workspace,
             id = id,
-            editing = true,
+            rev = 0,
             detail = reply,
             text = reply.text,
             details = reply.details,
@@ -403,7 +413,7 @@ local function openConflicts(kind, id)
 end
 
 local function closeScreen()
-    screen = nil
+    screen = screen ~= nil and screen.back or nil
     render()
 end
 
@@ -500,20 +510,6 @@ local function openWorkspaceMenu(workspace)
     })
 end
 
-local function priorityChip(row)
-    return ui.box({
-        key = "chip-" .. row.id .. "-" .. row.priority,
-        width = CHIP_W,
-        height = CHIP_W,
-        radius = tokens.size.radius.sm,
-        fill = tokens.color.priority[row.priority],
-        tooltip = "Priority: " .. PRIORITY_LABEL[row.priority],
-        onClick = hasAction(row, "set_priority") and function()
-            setPriority(row, NEXT_PRIORITY[row.priority])
-        end or nil,
-    })
-end
-
 local function glyphButton(key, glyph, tooltip, onClick, variant)
     return ui.button({ key = key, glyph = glyph, variant = variant or "ghost", tooltip = tooltip, onClick = onClick })
 end
@@ -565,15 +561,33 @@ local function editRow(id)
     })
 end
 
+local function duePill(row)
+    local color = row.due.status ~= nil and tokens.color.status[row.due.status] or tokens.color.text.done
+    local text = row.snoozed_until ~= nil and row.snoozed_until.label or row.due.label
+    return ui.row({
+        key = "due-" .. row.id .. "-" .. (row.due.status or "none"),
+        paddingH = tokens.size.space.sm,
+        paddingV = 3,
+        radius = tokens.size.radius.md,
+        fill = color .. "/0.15",
+    }, {
+        ui.label({ text = text, fontSize = tokens.size.font.caption, fontWeight = "semibold", maxLines = 1, color = color }),
+    })
+end
+
+local function indicator(key, glyph, color, tooltip)
+    return ui.row({ key = key, tooltip = tooltip }, {
+        ui.glyph({ name = glyph, size = tokens.size.icon.sm, color = color or tokens.color.text.secondary }),
+    })
+end
+
 local function todoRow(row, manual)
     local id = row.id
     if editingId == id then
         return editRow(id)
     end
     local open = not row.done
-    local overdue = row.due ~= nil and row.due.status == "overdue"
     local children = {}
-    local fixed = CHIP_W + ROW_GAP
     if manual and open then
         table.insert(children, ui.dragSource({
             key = "grip-" .. id,
@@ -587,108 +601,58 @@ local function todoRow(row, manual)
             justify = "center",
             tooltip = "Drag to reorder",
         }, {
-            ui.glyph({ name = "menu-2", size = 14, color = tokens.color.text.secondary }),
+            ui.glyph({ name = tokens.icon.ui.grip, size = 14, color = tokens.color.text.secondary }),
         }))
-        fixed += GRIP_W + ROW_GAP
-    elseif manual then
-        table.insert(children, ui.box({ key = "grip-gap-" .. id, width = GRIP_W, height = GRIP_W }))
-        fixed += GRIP_W + ROW_GAP
     end
-    table.insert(children, priorityChip(row))
-    table.insert(children, glyphButton(
-        "done-" .. id,
-        row.done and tokens.icon.item.done or tokens.icon.kind.todo,
-        row.done and "Mark as to do" or "Mark as done",
-        function()
+    table.insert(children, ui.row({
+        key = "done-" .. id .. (row.done and "-on" or ""),
+        width = GLYPH_BTN_W,
+        height = GLYPH_BTN_W,
+        align = "center",
+        justify = "center",
+        radius = tokens.size.radius.md,
+        tooltip = row.done and "Mark as to do" or "Mark as done",
+        onClick = function()
             setDone(row, open)
-        end
-    ))
-    local buttons = 1
-    if hasAction(row, "set_due") then
-        table.insert(children, ui.button({
-            key = "due-" .. id .. "-" .. (overdue and "overdue" or (row.due ~= nil and "set" or "none")),
-            glyph = overdue and "alarm" or (row.due ~= nil and tokens.icon.item.due or tokens.icon.action.set_due),
-            variant = overdue and "destructive" or "ghost",
-            tooltip = overdue and "Overdue: pick a new date or snooze" or (row.due ~= nil and "Change due date" or "Set due date"),
-            onClick = function()
-                openPicker(row)
-            end,
-        }))
-    else
-        table.insert(children, ui.box({ key = "due-gap-" .. id, width = GLYPH_BTN_W, height = 1 }))
-    end
-    buttons += 1
-
-    local trailing = {}
-    if row.due ~= nil then
-        local text = row.due.label
-        if row.snoozed_until ~= nil then
-            text = row.snoozed_until.label
-        end
-        table.insert(trailing, fixedLabel(
-            "duetext-" .. id,
-            text,
-            DUE_LABEL_W,
-            row.due.status ~= nil and tokens.color.status[row.due.status] or tokens.color.text.done
-        ))
-        fixed += DUE_LABEL_W + ROW_GAP
-    end
-    if row.has_details then
-        table.insert(trailing, glyphButton("details-" .. id, tokens.icon.item.details, "Details", function()
-            openTodo(current, id)
-        end))
-        buttons += 1
-    end
-    if row.conflict then
-        table.insert(trailing, glyphButton("conflict-" .. id, tokens.icon.item.conflict, "Conflicting versions: resolve", function()
-            openConflicts("todo", id)
-        end, "destructive"))
-        buttons += 1
-    end
-    if row.issues ~= nil and #row.issues > 0 then
-        table.insert(trailing, ui.button({
-            key = "issues-" .. id,
-            glyph = tokens.icon.item.issue,
-            variant = "ghost",
-            tooltip = table.concat(row.issues, "\n"),
-        }))
-        buttons += 1
-    end
-    if hasAction(row, "edit") then
-        table.insert(trailing, glyphButton("edit-" .. id, tokens.icon.action.edit, "Edit", function()
-            enterEdit(row)
-        end))
-        buttons += 1
-    end
-    table.insert(trailing, glyphButton("delete-" .. id, tokens.icon.action.delete, "Delete", function()
-        deleteItem("todo", id)
-    end))
-    buttons += 1
-
+        end,
+    }, {
+        ui.glyph({
+            name = row.done and tokens.icon.item.done or tokens.icon.kind.todo,
+            size = tokens.size.icon.md,
+            color = row.done and tokens.color.text.done or tokens.color.priority[row.priority],
+        }),
+    }))
     table.insert(children, ui.button({
         key = "view-" .. id,
         text = row.done and strike(row.text) or row.text,
         variant = "ghost",
         contentAlign = "start",
         tooltip = row.text,
-        width = CONTENT_W - fixed - buttons * (GLYPH_BTN_W + ROW_GAP),
+        flexGrow = 1,
         onClick = function()
-            if hasAction(row, "edit") then
-                enterEdit(row)
-            end
+            openTodo(current, id)
         end,
         onRightClick = function()
             openRowMenu(row)
         end,
     }))
-    for _, node in ipairs(trailing) do
-        table.insert(children, node)
+    if row.conflict then
+        table.insert(children, indicator("conflict-" .. id, tokens.icon.item.conflict, tokens.color.text.conflict, "Conflicting versions"))
     end
-
+    if row.issues ~= nil and #row.issues > 0 then
+        table.insert(children, indicator("issues-" .. id, tokens.icon.item.issue, tokens.color.text.issue, table.concat(row.issues, "\n")))
+    end
+    if row.has_details then
+        table.insert(children, indicator("details-" .. id, tokens.icon.item.details, nil, "Has details"))
+    end
+    if row.due ~= nil then
+        table.insert(children, duePill(row))
+    end
     return ui.row({
-        key = "row-" .. id .. (row.done and "-done" or "") .. (overdue and "-od" or "") .. (manual and "-m" or ""),
+        key = "row-" .. id .. (row.done and "-done" or "") .. (manual and "-m" or ""),
         gap = ROW_GAP,
         align = "center",
+        paddingH = tokens.size.space.xs,
     }, children)
 end
 
@@ -713,34 +677,79 @@ local function emptyBody(text, action)
     return ui.column({ key = "empty", height = 120, flexGrow = 1, gap = 12, align = "center", justify = "center" }, children)
 end
 
+local function card(key, rows)
+    local children = {}
+    for index, row in ipairs(rows) do
+        if index > 1 and row.divider ~= false then
+            table.insert(children, ui.separator({ key = key .. "-sep-" .. index, color = "outline_variant/0.5" }))
+        end
+        table.insert(children, row.node)
+    end
+    return ui.column({
+        key = key,
+        gap = 2,
+        padding = tokens.size.space.xs,
+        radius = tokens.size.radius.lg,
+        fill = "surface_container",
+    }, children)
+end
+
+local function doneHeader(count)
+    return ui.row({ key = "done-header", gap = ROW_GAP, align = "center", paddingH = tokens.size.space.sm }, {
+        ui.row({
+            key = "done-toggle-" .. tostring(hideDone),
+            gap = tokens.size.space.xs,
+            align = "center",
+            flexGrow = 1,
+            paddingV = tokens.size.space.xs,
+            onClick = "onHideDoneToggle",
+        }, {
+            ui.label({ text = "Done (" .. count .. ")", fontSize = tokens.size.font.caption, fontWeight = "semibold", color = tokens.color.text.secondary }),
+            ui.glyph({ name = hideDone and tokens.icon.ui.expand or tokens.icon.ui.collapse, size = tokens.size.icon.sm, color = tokens.color.text.secondary }),
+        }),
+        glyphButton("clear-done", tokens.icon.action.delete, "Delete every done todo", "onClearDone"),
+    })
+end
+
 local function todoBody()
     if todoList == nil then
         return emptyBody("Loading…")
     end
     local manual = todoList.sort == "manual"
-    local rows = {}
+    local open = {}
     if editingId == "new" then
-        table.insert(rows, editRow("new"))
+        table.insert(open, { node = editRow("new") })
     end
     for index, row in ipairs(todoList.open) do
         if manual then
-            table.insert(rows, insertionZone(index))
+            table.insert(open, { node = insertionZone(index), divider = false })
         end
-        table.insert(rows, todoRow(row, manual))
+        table.insert(open, { node = todoRow(row, manual), divider = not manual or index > 1 })
     end
     if manual and #todoList.open > 0 then
-        table.insert(rows, insertionZone(#todoList.open + 1))
+        table.insert(open, { node = insertionZone(#todoList.open + 1), divider = false })
     end
-    if not hideDone then
-        for _, row in ipairs(todoList.done) do
-            table.insert(rows, todoRow(row, manual))
+    local sections = {}
+    if #open > 0 then
+        table.insert(sections, card("open-card", open))
+    end
+    if #todoList.done > 0 then
+        table.insert(sections, doneHeader(#todoList.done))
+        if not hideDone then
+            local done = {}
+            for _, row in ipairs(todoList.done) do
+                table.insert(done, { node = todoRow(row, false) })
+            end
+            table.insert(sections, card("done-card", done))
         end
     end
-    if #rows == 0 then
-        local total = #todoList.open + #todoList.done
-        return emptyBody(total == 0 and "Nothing to do. Add a todo with + or N." or "All todos are done.")
+    if #sections == 0 then
+        return emptyBody("Nothing to do. Add a todo with + or N.")
     end
-    return ui.scroll({ key = "todos", flexGrow = 1, gap = 6 }, rows)
+    if #open == 0 then
+        table.insert(sections, 1, emptyBody("All todos are done."))
+    end
+    return ui.scroll({ key = "todos", flexGrow = 1, gap = tokens.size.space.sm }, sections)
 end
 
 local function noteRow(row)
@@ -985,35 +994,153 @@ local function pickerView()
     return parts
 end
 
+local function pill(key, selected, onClick, children)
+    return ui.row({
+        key = key .. (selected and "-on" or ""),
+        gap = tokens.size.space.xs,
+        align = "center",
+        paddingH = tokens.size.space.md,
+        paddingV = 6,
+        radius = 999,
+        fill = selected and "secondary_container" or "surface_container",
+        onClick = onClick,
+    }, children)
+end
+
+local function section(key, title, children)
+    return ui.column({ key = key, gap = tokens.size.space.sm }, {
+        ui.label({ text = title, fontSize = tokens.size.font.caption, fontWeight = "semibold", color = tokens.color.text.secondary }),
+        ui.row({ key = key .. "-items", gap = tokens.size.space.sm, align = "center" }, children),
+    })
+end
+
 local function todoView()
     local detail = screen.detail
-    return {
+    local workspace, id = screen.workspace, screen.id
+    local parts = {
         backHeader("Todo", {
-            ui.label({ text = "Created " .. detail.created.label .. " · updated " .. detail.updated.label, fontSize = 11, color = tokens.color.text.secondary }),
+            glyphButton("todo-delete", tokens.icon.action.delete, "Delete", function()
+                screen = nil
+                act({ op = "delete", workspace = workspace, kind = "todo", id = id })
+            end, "destructive"),
         }),
         ui.input({
-            key = "todo-text-" .. screen.id,
+            key = "todo-text-" .. id .. "-" .. screen.rev,
             value = screen.text,
             placeholder = "What needs doing?",
+            fontSize = tokens.size.font.heading,
             onChange = function(value)
                 screen.text = value
+                render()
             end,
         }),
         textArea({
-            key = "todo-details-" .. screen.id,
+            key = "todo-details-" .. id .. "-" .. screen.rev,
             value = screen.details,
-            placeholder = "Details (Markdown)",
-            height = 220,
+            placeholder = "Add details (Markdown)",
+            height = 160,
             onChange = function(value)
                 screen.details = value
+                render()
             end,
             onSubmit = "onTodoSave",
         }),
-        ui.row({ gap = ROW_GAP, justify = "end" }, {
+    }
+    if noctalia.string.trim(screen.text) ~= detail.text or screen.details ~= detail.details then
+        table.insert(parts, ui.row({ key = "todo-edit-buttons", gap = ROW_GAP }, {
             ui.button({ key = "todo-save", text = "Save", variant = "primary", tooltip = "Ctrl+Enter", onClick = "onTodoSave" }),
-            ui.button({ key = "todo-cancel", text = "Cancel", variant = "ghost", onClick = closeScreen }),
+            ui.button({ key = "todo-revert", text = "Undo changes", variant = "ghost", onClick = "onTodoRevert" }),
+        }))
+    end
+
+    local priorities = {}
+    for _, priority in ipairs({ "low", "medium", "high" }) do
+        table.insert(priorities, pill("prio-" .. priority, detail.priority == priority, function()
+            act({ op = "set_priority", workspace = workspace, id = id, priority = priority })
+        end, {
+            ui.box({ width = 10, height = 10, radius = 5, fill = tokens.color.priority[priority] }),
+            ui.label({ text = PRIORITY_LABEL[priority], fontSize = tokens.size.font.caption }),
+        }))
+    end
+    table.insert(parts, section("prio", "Priority", priorities))
+
+    local due = detail.due
+    local dueColor = due ~= nil and due.status ~= nil and tokens.color.status[due.status] or tokens.color.text.secondary
+    local dues = {
+        pill("due-set", due ~= nil, function()
+            openPicker(detail)
+        end, {
+            ui.glyph({ name = due ~= nil and tokens.icon.item.due or tokens.icon.action.set_due, size = tokens.size.icon.sm, color = dueColor }),
+            ui.label({ text = due ~= nil and due.label or "Set a due date", fontSize = tokens.size.font.caption, color = dueColor }),
         }),
     }
+    if due ~= nil then
+        table.insert(dues, pill("due-clear", false, function()
+            act({ op = "set_due", workspace = workspace, id = id }, { "due" })
+        end, {
+            ui.glyph({ name = tokens.icon.ui.close, size = tokens.size.icon.sm }),
+        }))
+    end
+    table.insert(parts, section("due", "Due", dues))
+
+    if not detail.done and due ~= nil and #detail.snooze_options > 0 then
+        local snoozes = {}
+        for index, option in ipairs(detail.snooze_options) do
+            table.insert(snoozes, pill("snooze-" .. index, false, function()
+                act({ op = "snooze", workspace = workspace, id = id, ["until"] = option["until"] })
+            end, {
+                ui.glyph({ name = tokens.icon.action.snooze, size = tokens.size.icon.sm }),
+                ui.label({ text = option.label, fontSize = tokens.size.font.caption }),
+            }))
+        end
+        local title = detail.snoozed_until ~= nil and "Snoozed until " .. detail.snoozed_until.label or "Snooze"
+        table.insert(parts, section("snooze", title, snoozes))
+    end
+
+    if #workspaces > 1 then
+        local targets = {}
+        for _, target in ipairs(workspaces) do
+            if target.name ~= workspace then
+                table.insert(targets, pill("move-" .. target.name, false, function()
+                    screen = nil
+                    act({ op = "move_to_workspace", workspace = workspace, kind = "todo", id = id, to = target.name })
+                end, {
+                    ui.glyph({ name = tokens.icon.item.workspace, size = tokens.size.icon.sm }),
+                    ui.label({ text = target.name, fontSize = tokens.size.font.caption }),
+                }))
+            end
+        end
+        table.insert(parts, section("move", "Move to", targets))
+    end
+
+    table.insert(parts, ui.spacer({ key = "todo-gap", flexGrow = 1 }))
+    table.insert(parts, ui.row({ key = "todo-footer", gap = ROW_GAP, align = "center" }, {
+        ui.label({
+            text = "Created " .. detail.created.label .. " · updated " .. detail.updated.label,
+            fontSize = tokens.size.font.caption,
+            color = tokens.color.text.secondary,
+            flexGrow = 1,
+        }),
+        detail.done and ui.button({
+            key = "todo-reopen",
+            glyph = tokens.icon.action.reopen,
+            text = "Reopen",
+            variant = "secondary",
+            onClick = function()
+                act({ op = "reopen", workspace = workspace, id = id })
+            end,
+        }) or ui.button({
+            key = "todo-complete",
+            glyph = tokens.icon.action.complete,
+            text = "Done",
+            variant = "primary",
+            onClick = function()
+                screen = nil
+                act({ op = "complete", workspace = workspace, id = id }, nil, chimeComplete)
+            end,
+        }),
+    }))
+    return parts
 end
 
 local function noteView()
@@ -1189,7 +1316,6 @@ local function stripRow()
 end
 
 local function header()
-    local done = todoList ~= nil and #todoList.done or 0
     local children = {
         ui.label({ key = "title", text = "memo", fontSize = tokens.size.font.title, fontWeight = "bold" }),
         ui.label({ key = "version", text = pluginVersion, fontSize = 10, color = tokens.color.text.secondary }),
@@ -1204,14 +1330,6 @@ local function header()
             tooltip = "Sort order (S)",
             onClick = "onSortToggle",
         }))
-        table.insert(children, ui.button({
-            key = "header-hide-done-" .. tostring(hideDone),
-            glyph = hideDone and "eye-off" or "eye",
-            text = hideDone and "Show done" or "Hide done",
-            variant = "ghost",
-            selected = hideDone,
-            onClick = "onHideDoneToggle",
-        }))
     end
     table.insert(children, ui.button({
         key = "header-show-count-" .. tostring(showCount),
@@ -1221,16 +1339,6 @@ local function header()
         tooltip = showCount and "Hide the count on the bar" or "Show the count on the bar",
         onClick = "onShowCountToggle",
     }))
-    if view == "todos" and searchResults == nil then
-        table.insert(children, ui.button({
-            key = "header-clear-done" .. (done == 0 and "-off" or ""),
-            glyph = tokens.icon.action.delete,
-            variant = "ghost",
-            enabled = done > 0,
-            tooltip = "Delete every done todo",
-            onClick = "onClearDone",
-        }))
-    end
     table.insert(children, ui.button({
         key = "header-add",
         glyph = tokens.icon.item.add,
@@ -1276,46 +1384,6 @@ local function toolbar()
                 query = value
                 runSearch()
             end,
-        }),
-    })
-end
-
-local function legendEntry(priority)
-    return ui.row({ gap = 6, align = "center" }, {
-        ui.box({ width = 12, height = 12, radius = 3, fill = tokens.color.priority[priority] }),
-        ui.label({ text = PRIORITY_LABEL[priority], fontSize = 11, color = tokens.color.text.secondary }),
-        ui.button({
-            key = "set-all-" .. priority,
-            glyph = BULK_GLYPH[priority],
-            variant = "ghost",
-            enabled = todoList ~= nil and #todoList.open > 0,
-            tooltip = "Give every open todo " .. PRIORITY_LABEL[priority]:lower() .. " priority",
-            onClick = function()
-                local requests = {}
-                for _, row in ipairs(todoList.open) do
-                    if row.priority ~= priority then
-                        table.insert(requests, { op = "set_priority", workspace = current, id = row.id, priority = priority })
-                    end
-                end
-                actAll(requests)
-            end,
-        }),
-    })
-end
-
-local function footer()
-    local open = todoList ~= nil and #todoList.open or 0
-    local done = todoList ~= nil and #todoList.done or 0
-    return ui.column({ key = "footer", gap = ROW_GAP }, {
-        ui.separator({}),
-        ui.row({ gap = 16, align = "center", justify = "center" }, {
-            ui.button({ key = "footer-all-done", glyph = "checks", variant = "ghost", enabled = open > 0, tooltip = "Mark every todo done", onClick = "onAllDone" }),
-            ui.button({ key = "footer-all-undone", glyph = "square", variant = "ghost", enabled = done > 0, tooltip = "Mark every todo to do", onClick = "onAllUndone" }),
-        }),
-        ui.row({ gap = 16, align = "center", justify = "center" }, {
-            legendEntry("high"),
-            legendEntry("medium"),
-            legendEntry("low"),
         }),
     })
 end
@@ -1373,7 +1441,6 @@ render = function()
         table.insert(parts, noteBody())
     else
         table.insert(parts, todoBody())
-        table.insert(parts, footer())
     end
     panel.render(ui.column({ key = "view-list", flexGrow = 1, gap = 12, align = "stretch" }, parts))
 end
@@ -1573,25 +1640,6 @@ function onClearDoneConfirm()
     actAll(requests)
 end
 
-function onAllDone()
-    local requests = {}
-    for _, row in ipairs(todoList ~= nil and todoList.open or {}) do
-        table.insert(requests, { op = "complete", workspace = current, id = row.id })
-    end
-    if #requests > 0 then
-        chimeComplete()
-    end
-    actAll(requests)
-end
-
-function onAllUndone()
-    local requests = {}
-    for _, row in ipairs(todoList ~= nil and todoList.done or {}) do
-        table.insert(requests, { op = "reopen", workspace = current, id = row.id })
-    end
-    actAll(requests)
-end
-
 function onTodoDrop(payload, value)
     local gap = tonumber(value)
     if todoList == nil or gap == nil then
@@ -1618,13 +1666,13 @@ function onPickerSave()
         return
     end
     local id = screen.id
-    screen = nil
+    screen = screen.back
     act({ op = "set_due", workspace = current, id = id, due = calendar.format(draft) })
 end
 
 function onPickerClear()
     local id = screen.id
-    screen = nil
+    screen = screen.back
     act({ op = "set_due", workspace = current, id = id }, { "due" })
 end
 
@@ -1636,8 +1684,15 @@ function onTodoSave()
         return
     end
     local workspace, id, details = screen.workspace, screen.id, screen.details
-    screen = nil
+    screen.text = text
     act({ op = "edit_todo", workspace = workspace, id = id, text = text, details = details })
+end
+
+function onTodoRevert()
+    screen.text = screen.detail.text
+    screen.details = screen.detail.details
+    screen.rev += 1
+    render()
 end
 
 function onNoteSave()

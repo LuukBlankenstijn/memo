@@ -11,8 +11,53 @@
         nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (
           system: f nixpkgs.legacyPackages.${system}
         );
+
+      crate =
+        pkgs: pname:
+        pkgs.rustPlatform.buildRustPackage {
+          inherit pname;
+          version = "0.1.0";
+          src = ./.;
+          cargoLock.lockFile = ./Cargo.lock;
+          cargoBuildFlags = [
+            "-p"
+            pname
+          ];
+          cargoTestFlags = [
+            "-p"
+            pname
+          ];
+          nativeBuildInputs = [ pkgs.pkg-config ];
+          buildInputs = [ pkgs.sqlite ];
+        };
     in
     {
+      packages = forAllSystems (
+        pkgs:
+        let
+          registry = crate pkgs "memo-registry";
+        in
+        {
+          memo = crate pkgs "memo-cli";
+          memo-registry = registry;
+          registry-image = pkgs.dockerTools.buildLayeredImage {
+            name = "memo-registry";
+            tag = "latest";
+            contents = [ registry ];
+            config = {
+              Entrypoint = [ "${registry}/bin/memo-registry" ];
+              Env = [ "MEMO_REGISTRY_DB=/data/registry.db" ];
+              ExposedPorts = {
+                "8080/tcp" = { };
+                "8081/tcp" = { };
+              };
+              Volumes."/data" = { };
+              User = "65534:65534";
+            };
+          };
+        }
+      );
+
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell {
           packages = with pkgs; [
@@ -21,6 +66,8 @@
             clippy
             rustfmt
             rust-analyzer
+            pkg-config
+            sqlite
           ];
         };
       });

@@ -1,0 +1,80 @@
+[color.status]
+overdue = "error"
+today = "primary"
+tomorrow = "tertiary"
+upcoming = "on_surface_variant"
+later = "on_surface_variant"
+
+[color.priority]
+high = "error"
+medium = "tertiary"
+low = "on_surface_variant"
+
+[color.text]
+primary = "on_surface"
+secondary = "on_surface_variant"
+done = "outline"
+highlight = "primary"
+issue = "error"
+conflict = "error"
+
+[color.badge]
+background = "error"
+foreground = "on_error"
+
+[icon.kind]
+todo = "square"
+note = "notes"
+
+[icon.item]
+workspace = "folder"
+done = "square-check"
+due = "calendar-due"
+snoozed = "alarm-snooze"
+priority = "flag"
+details = "align-left"
+checklist = "list-check"
+conflict = "git-merge"
+issue = "alert-triangle"
+search = "search"
+add = "plus"
+
+[icon.action]
+complete = "check"
+reopen = "arrow-back-up"
+edit = "pencil"
+delete = "trash"
+set_due = "calendar"
+set_priority = "flag"
+snooze = "alarm-snooze"
+move = "arrows-move-vertical"
+move_workspace = "folder-share"
+resolve_conflict = "git-merge"
+
+[icon.sort]
+priority = "flag"
+due = "calendar-due"
+manual = "arrows-sort"
+
+[size.space]
+xs = 4
+sm = 8
+md = 12
+lg = 16
+xl = 24
+
+[size.radius]
+sm = 4
+md = 8
+lg = 12
+
+[size.font]
+caption = 12
+body = 14
+title = 16
+heading = 20
+
+[size.icon]
+sm = 14
+md = 18
+lg = 24

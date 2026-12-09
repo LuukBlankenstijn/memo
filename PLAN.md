@@ -228,7 +228,7 @@ Each build declares its own update target at build time; the update logic lives 
 | Build | Update target |
 |---|---|
 | Nix | None. The binary lives in the read-only Nix store; updates come from bumping the flake input. Self-update is compiled out. |
-| Android | APK from the GitHub release. `self_update` replaces executables and cannot install an APK: the app downloads the APK, verifies it, and installs it through `PackageInstaller` with `setRequireUserAction(USER_ACTION_NOT_REQUIRED)` (API 31+), which updates silently as long as the app is the installer of record for itself. The first install must set that up: `adb install -i <package>` or an install from within the app, not a browser download (which makes the browser the installer of record and brings back the confirmation prompt). |
+| Android | APK from the GitHub release. `self_update` replaces executables and cannot install an APK: the app downloads the APK, verifies it, and installs it through `PackageInstaller` with `setRequireUserAction(USER_ACTION_NOT_REQUIRED)` (API 31+), which updates silently as long as the app is the installer of record for itself. It also needs the `UPDATE_PACKAGES_WITHOUT_USER_ACTION` permission and "install unknown apps" allowed for memo once. The first install sets the installer of record: `adb install <apk>` then `adb install -r -i nl.luukblankenstijn.memo <apk>` (a fresh install cannot name a package that does not exist yet), not a browser download. |
 | Cluster (registry, server peer agent) | None. Container images, updated through Flux. |
 | Other desktops (later) | `self_update` replaces the binary in place. |
 
@@ -291,7 +291,7 @@ tracks in its "Needs" column.
 |---|---|---|
 | 1 | cluster (Flux) | Registry behind mTLS ingress + NetworkPolicy, stdiscosrv, strelaysrv (TCP 22067), Syncthing server peer (untrusted, versioning on) with agent |
 | 2 | nix-config | `cfg.userConfig.memo`, server addresses, sops password, device-cert group condition, Noctalia widget + hotkey next to `nightwatch75/todo` |
-| 3 | phone | First install via `adb install -i <package>` (silent self-updates afterwards) |
+| 3 | phone | First install: `adb install <apk>`, then `adb install -r -i nl.luukblankenstijn.memo <apk>`, then allow "install unknown apps" for memo (silent self-updates afterwards) |
 
 ### Later
 

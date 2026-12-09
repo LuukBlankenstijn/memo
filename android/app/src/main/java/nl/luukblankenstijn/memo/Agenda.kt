@@ -22,8 +22,8 @@ import memo.core.Response
 import memo.core.TodoRow
 
 object Agenda {
-    private const val ACCOUNT = "memo"
-    private const val ACCOUNT_TYPE = CalendarContract.ACCOUNT_TYPE_LOCAL
+    private const val ACCOUNT = CalendarAccount.NAME
+    private const val ACCOUNT_TYPE = CalendarAccount.TYPE
     private const val TIMED_MINUTES = 15L
     private val colors = listOf(0xFF4E70C2, 0xFFE55561, 0xFF4C663B, 0xFF85539C, 0xFFD08A2E, 0xFF2E8C8C).map { it.toInt() }
 
@@ -56,12 +56,13 @@ object Agenda {
     @Synchronized
     fun sync(context: Context) {
         if (!permitted(context)) return
-        val resolver = context.contentResolver
-        val calendars = calendars(context)
         if (!enabled) {
-            calendars.values.forEach { resolver.delete(adapter(Calendars.CONTENT_URI), "${Calendars._ID} = ?", arrayOf("$it")) }
+            CalendarAccount.remove(context)
             return
         }
+        CalendarAccount.ensure(context)
+        val resolver = context.contentResolver
+        val calendars = calendars(context)
         val workspaces = runCatching { (context.memo.handle(Request.Workspaces) as Response.Workspaces).v1.workspaces.map { it.name } }
             .getOrNull() ?: return
         val shown = workspaces.filter { it !in hidden }

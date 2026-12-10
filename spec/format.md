@@ -213,6 +213,8 @@ Notes can be sorted into folders inside their workspace. A folder path is one or
 sensitive, but two folders whose paths differ only in case cannot be created or renamed into each other.
 
 - A note's `folder` field puts it in a folder. Readers treat an invalid path as absent and report it as an issue.
+- Creating a folder, adding a note to a folder, or moving a note into or out of one adds that folder and its
+  ancestors to the list when they are missing, so a folder stays when its last note leaves it.
 - The folder list is the body of the workspace's `settings.md`: one `- <path>` line per folder, in display order.
   It records folders that have no notes yet and the order of folders. Other lines are ignored.
 - The folders of a workspace are the listed paths, every `folder` used by its notes, and all their ancestors.

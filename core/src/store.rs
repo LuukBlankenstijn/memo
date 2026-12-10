@@ -87,16 +87,22 @@ impl Store {
         {
             return Err(Error::AlreadyExists(format!("folder {path:?}")));
         }
-        let mut ancestors = Vec::new();
+        self.remember_folder(workspace, &mut list, path)
+    }
+
+    fn remember_folder(&self, workspace: &str, list: &mut Vec<String>, path: &str) -> Result<()> {
+        let mut chain = vec![path.to_string()];
         let mut prefix = path;
         while let Some(parent) = folders::parent(prefix) {
-            ancestors.push(parent.to_string());
+            chain.push(parent.to_string());
             prefix = parent;
         }
-        ancestors.reverse();
-        ancestors.push(path.to_string());
-        folders::merge(&mut list, ancestors);
-        settings::set_folders(&self.workspace_dir(workspace)?, &list)
+        chain.reverse();
+        if chain.iter().all(|known| list.contains(known)) {
+            return Ok(());
+        }
+        folders::merge(list, chain);
+        settings::set_folders(&self.workspace_dir(workspace)?, list)
     }
 
     pub fn rename_folder(&self, workspace: &str, path: &str, new_path: &str) -> Result<()> {
@@ -171,6 +177,10 @@ impl Store {
             folders::check(folder)?;
         }
         let mut item = self.load(workspace, Kind::Note, id)?;
+        let mut list = self.folders(workspace)?;
+        for path in item.folder.clone().iter().map(String::as_str).chain(folder) {
+            self.remember_folder(workspace, &mut list, path)?;
+        }
         item.set_folder(folder.map(str::to_string));
         self.save(workspace, &item)?;
         Ok(item)
@@ -443,6 +453,7 @@ impl Store {
     pub fn add_note(&self, workspace: &str, body: &str, folder: Option<&str>) -> Result<Item> {
         if let Some(folder) = folder {
             folders::check(folder)?;
+            self.remember_folder(workspace, &mut self.folders(workspace)?, folder)?;
         }
         self.create(workspace, Kind::Note, |item| {
             item.set_note_body(body);

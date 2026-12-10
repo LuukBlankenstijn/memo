@@ -608,6 +608,111 @@
           "label": "2 Dec"
         }
       }
+    },
+    {
+      "request": {
+        "op": "notes",
+        "workspace": "uni"
+      },
+      "response": {
+        "workspace": "uni",
+        "folders": [
+          {
+            "path": "Recipes",
+            "name": "Recipes",
+            "depth": 0,
+            "notes": 0
+          },
+          {
+            "path": "Recipes/Baking",
+            "name": "Baking",
+            "depth": 1,
+            "notes": 1
+          },
+          {
+            "path": "Archive",
+            "name": "Archive",
+            "depth": 0,
+            "notes": 0
+          },
+          {
+            "path": "Archive/2025",
+            "name": "2025",
+            "depth": 1,
+            "notes": 0
+          }
+        ],
+        "notes": [
+          {
+            "id": "01JF00000000000000000000F9",
+            "title": "Bread",
+            "excerpt": "",
+            "folder": "Recipes/Baking",
+            "updated": {
+              "value": "2026-12-07T09:00:00Z",
+              "label": "10:00"
+            },
+            "checklist": null,
+            "conflict": false,
+            "actions": [
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000F3",
+            "title": "Loose note",
+            "excerpt": "",
+            "folder": null,
+            "updated": {
+              "value": "2026-12-03T09:00:00Z",
+              "label": "3 Dec"
+            },
+            "checklist": null,
+            "conflict": false,
+            "actions": [
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000F2",
+            "title": "Old exam",
+            "excerpt": "",
+            "folder": null,
+            "updated": {
+              "value": "2026-12-02T09:00:00Z",
+              "label": "2 Dec"
+            },
+            "checklist": null,
+            "conflict": false,
+            "actions": [
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000F1",
+            "title": "Hoare logic",
+            "excerpt": "",
+            "folder": null,
+            "updated": {
+              "value": "2026-12-01T09:00:00Z",
+              "label": "1 Dec"
+            },
+            "checklist": null,
+            "conflict": false,
+            "actions": [
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          }
+        ]
+      }
     }
   ]
 }

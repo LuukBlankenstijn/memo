@@ -577,6 +577,14 @@ impl BlockEditorState {
         self
     }
 
+    pub fn with_markdown_extensions(mut self, extensions: MarkdownExtensions) -> Self {
+        if let Ok(model) = BlockEditorModel::from_markdown(&self.model.source(), extensions) {
+            self.model = model;
+        }
+        self.projection.invalidate();
+        self
+    }
+
     /// Replace the content. No `Changed` event; clears history.
     pub fn set_source(&mut self, source: &str, cx: &mut Context<Self>) -> Result<(), SharedString> {
         self.model.set_source(source)?;
@@ -2409,6 +2417,20 @@ impl BlockEditorState {
         }
         true
     }
+
+    pub fn insert_markdown(&mut self, markdown: &str, cx: &mut Context<Self>) {
+        if self.readonly {
+            return;
+        }
+        self.end_composition();
+        let copy = if markdown.trim_end_matches('\n').contains('\n') {
+            CopyKind::Blocks
+        } else {
+            CopyKind::Inline
+        };
+        self.paste_text(markdown, false, copy, cx);
+    }
+
     fn paste_text(&mut self, text: &str, plain: bool, copy: CopyKind, cx: &mut Context<Self>) {
         self.edit(
             EditOrigin::Paste,

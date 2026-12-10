@@ -5,7 +5,9 @@
 //! ghost `Button` + `DropdownMenu` triggers for paragraph style and insertion.
 //! Every control routes through [`BlockEditorState::run`] and hands focus back
 //! to the editor, so the caret and selection survive a pointer click.
-use gpui::{App, Entity, IntoElement, RenderOnce, Styled, Window, div, rems};
+use std::rc::Rc;
+
+use gpui::{App, Entity, IntoElement, RenderOnce, SharedString, Styled, Window, div, rems};
 use gpui_kit::component::{
     Disableable as _, Icon, Sizable as _,
     button::{Button, ButtonVariants as _, Toggle, ToggleVariants as _},
@@ -97,13 +99,24 @@ pub(crate) fn run(
 #[derive(IntoElement)]
 pub struct EditorToolbar {
     state: Entity<BlockEditorState>,
+    inserts: Vec<(SharedString, Rc<dyn Fn(&mut Window, &mut App)>)>,
 }
 
 impl EditorToolbar {
     pub fn new(state: &Entity<BlockEditorState>) -> Self {
         Self {
             state: state.clone(),
+            inserts: Vec::new(),
         }
+    }
+
+    pub fn insert_item(
+        mut self,
+        label: impl Into<SharedString>,
+        on_click: impl Fn(&mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.inserts.push((label.into(), Rc::new(on_click)));
+        self
     }
 }
 
@@ -240,6 +253,7 @@ impl RenderOnce for EditorToolbar {
         );
 
         let state = self.state.clone();
+        let inserts = self.inserts;
         let insert = Button::new(("md-toolbar-insert", id))
             .ghost()
             .small()
@@ -253,7 +267,7 @@ impl RenderOnce for EditorToolbar {
                     PopupMenuItem::new(label)
                         .on_click(move |_, window, cx| run(&state, command.clone(), window, cx))
                 };
-                menu.item(item(
+                let mut menu = menu.item(item(
                     "Table",
                     EditorCommand::InsertTable { rows: 3, cols: 3 },
                 ))
@@ -274,7 +288,18 @@ impl RenderOnce for EditorToolbar {
                     "Numbered list",
                     EditorCommand::ToggleList { ordered: true },
                 ))
-                .item(item("Task list", EditorCommand::ToggleTask))
+                .item(item("Task list", EditorCommand::ToggleTask));
+                if !inserts.is_empty() {
+                    menu = menu.separator();
+                }
+                for (label, on_click) in &inserts {
+                    let on_click = on_click.clone();
+                    menu = menu.item(
+                        PopupMenuItem::new(label.clone())
+                            .on_click(move |_, window, cx| on_click(window, cx)),
+                    );
+                }
+                menu
             });
 
         Toolbar::new(("md-toolbar", id))

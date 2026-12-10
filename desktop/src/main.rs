@@ -1,5 +1,7 @@
 mod app;
 mod assets;
+mod math;
+mod math_dialog;
 mod roundtrip;
 mod todos;
 mod view;

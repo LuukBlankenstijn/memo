@@ -326,7 +326,9 @@ impl MemoApp {
         };
         let scroll = ScrollHandle::new();
         let editor = cx.new(|cx| {
-            let mut state = BlockEditorState::new(window, cx).with_source(&note.body);
+            let mut state = BlockEditorState::new(window, cx)
+                .with_markdown_extensions(crate::math::extensions())
+                .with_source(&note.body);
             state.set_scroll_handle(scroll.clone());
             state
         });

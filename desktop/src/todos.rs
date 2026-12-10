@@ -156,7 +156,11 @@ impl MemoApp {
             input.set_value(detail.row.text.clone(), window, cx);
             input
         });
-        let details = cx.new(|cx| BlockEditorState::new(window, cx).with_source(&detail.details));
+        let details = cx.new(|cx| {
+            BlockEditorState::new(window, cx)
+                .with_markdown_extensions(crate::math::extensions())
+                .with_source(&detail.details)
+        });
         let parsed = detail
             .row
             .due

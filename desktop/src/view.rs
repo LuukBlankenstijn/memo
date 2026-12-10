@@ -5,7 +5,7 @@ use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMen
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, tooltip::Tooltip, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use markdown_editor::BlockEditor;
+use markdown_editor::{BlockEditor, EditorToolbar};
 use memo_core::views::FolderView;
 use memo_core::{Hit, Kind};
 
@@ -721,19 +721,38 @@ impl MemoApp {
                 .child("No note selected")
                 .into_any_element();
         };
-        div()
-            .id("editor-scroll")
+        let editor = open.editor.clone();
+        v_flex()
             .min_w_0()
             .flex_1()
             .h_full()
-            .overflow_y_scroll()
-            .track_scroll(&open.scroll)
+            .child(
+                h_flex()
+                    .px_8()
+                    .py_1()
+                    .border_b_1()
+                    .border_color(theme.border)
+                    .child(
+                        EditorToolbar::new(&open.editor)
+                            .insert_item("Math…", move |window, cx| {
+                                crate::math_dialog::open(editor.clone(), window, cx)
+                            }),
+                    ),
+            )
             .child(
                 div()
-                    .w_full()
-                    .max_w(px(760.))
-                    .min_h_full()
-                    .child(BlockEditor::new(&open.editor).min_h_full().px_10().py_8()),
+                    .id("editor-scroll")
+                    .min_h_0()
+                    .flex_1()
+                    .overflow_y_scroll()
+                    .track_scroll(&open.scroll)
+                    .child(
+                        div()
+                            .w_full()
+                            .max_w(px(760.))
+                            .min_h_full()
+                            .child(BlockEditor::new(&open.editor).min_h_full().px_10().py_8()),
+                    ),
             )
             .into_any_element()
     }

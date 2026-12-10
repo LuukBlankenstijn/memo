@@ -1,9 +1,8 @@
-use gpui_kit::base::text::MarkdownExtensions;
 use markdown_editor::BlockEditorModel;
 use memo_core::{Request, Response, Store};
 
 pub fn canonical(body: &str) -> Option<String> {
-    BlockEditorModel::from_markdown(body, MarkdownExtensions::default())
+    BlockEditorModel::from_markdown(body, crate::math::extensions())
         .ok()
         .map(|model| model.source())
 }

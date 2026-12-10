@@ -4154,7 +4154,7 @@ dependencies = [
 
 [[package]]
 name = "memo-core"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
  "jiff 1.1.1",
  "notify-debouncer-mini",
@@ -4185,7 +4185,7 @@ dependencies = [
 
 [[package]]
 name = "memo-tokens"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
  "indexmap",
  "serde",

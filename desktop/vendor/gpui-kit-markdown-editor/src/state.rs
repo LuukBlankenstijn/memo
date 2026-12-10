@@ -2553,6 +2553,32 @@ impl BlockEditorState {
         self.after_edit(EditOrigin::InputRule(rule), cx);
     }
 
+    fn apply_atom_rule(&mut self, cx: &mut Context<Self>) {
+        let Some(caret) = self.model.caret() else {
+            return;
+        };
+        let Some(inline) = self.model.doc.inline(caret.block) else {
+            return;
+        };
+        let Some(start) = dollar_span(inline.text(), caret.offset) else {
+            return;
+        };
+        let source = inline.text()[start..caret.offset].to_string();
+        let parsed = self.model.inline_from_markdown(&source);
+        if !parsed.text().contains(super::inline::ATOM_CHAR) {
+            return;
+        }
+        let block = caret.block;
+        self.model.break_coalescing();
+        let _ = self.model.set_selection(BlockSelection::Text {
+            anchor: BlockPosition::new(block, start),
+            head: BlockPosition::new(block, caret.offset),
+        });
+        let _ = self.model.paste_inline_markdown(&source);
+        self.model.break_coalescing();
+        self.after_edit(EditOrigin::InputRule("inline_atom"), cx);
+    }
+
     /// Link input rule: `[text](url)` typed, on the closing `)`, becomes
     /// `text` with a link mark. One undo group: undo restores the source.
     fn apply_link_rule(&mut self, cx: &mut Context<Self>) {
@@ -2831,6 +2857,8 @@ impl EntityInputHandler for BlockEditorState {
             self.apply_mark_rule(cx);
         } else if text.ends_with(')') && self.rule_on(RuleKind::Link) {
             self.apply_link_rule(cx);
+        } else if text.ends_with('$') && self.rule_on(RuleKind::InlineAtom) {
+            self.apply_atom_rule(cx);
         }
     }
 
@@ -2960,6 +2988,19 @@ fn link_extent(
         hi += 1;
     }
     Some(pieces[lo].0.start..pieces[hi].0.end)
+}
+
+fn dollar_span(text: &str, caret: usize) -> Option<usize> {
+    let before = text.get(..caret)?.strip_suffix('$')?;
+    let open = before.rfind('$')?;
+    let body = &before[open + 1..];
+    let invalid = body.is_empty()
+        || body.starts_with(char::is_whitespace)
+        || body.ends_with(char::is_whitespace)
+        || body.ends_with('\\')
+        || body.contains(super::inline::ATOM_CHAR)
+        || before[..open].ends_with(['$', '\\']);
+    (!invalid).then_some(open)
 }
 
 /// `[text](url)` ending at `caret`: the `[` offset, the text and the url.

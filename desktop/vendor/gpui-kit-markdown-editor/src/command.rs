@@ -413,7 +413,7 @@ impl BlockEditorModel {
     /// One line of inline Markdown as marked text. Leading and trailing
     /// whitespace stays literal (a Markdown paragraph would drop it); a line
     /// that does not parse to exactly one paragraph is kept as plain text.
-    fn inline_from_markdown(&self, line: &str) -> InlineText {
+    pub(crate) fn inline_from_markdown(&self, line: &str) -> InlineText {
         let core = line.trim();
         if core.is_empty() {
             return InlineText::plain(line, TextMark::default());

@@ -1,5 +1,6 @@
 mod app;
 mod assets;
+mod insert;
 mod math;
 mod math_dialog;
 mod roundtrip;
@@ -61,6 +62,7 @@ fn main() {
         .run(move |cx| {
             gpui_kit::init(cx);
             markdown_editor::init(cx);
+            insert::bind_keys(cx);
             apply_theme(cx);
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::centered(None, size(px(1180.), px(760.)), cx)),

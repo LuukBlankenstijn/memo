@@ -910,15 +910,17 @@ impl MemoApp {
                 v_flex()
                     .gap_1p5()
                     .child(section_label("Details", cx))
-                    .child(
+                    .child(crate::insert::insert_menu(
                         div()
+                            .id("todo-details")
                             .min_h(px(96.))
                             .rounded_lg()
                             .border_1()
                             .border_color(theme.border)
                             .bg(theme.secondary.opacity(0.5))
                             .child(BlockEditor::new(&open.details).min_h(px(96.)).px_3().py_2()),
-                    ),
+                        &open.details,
+                    )),
             )
             .child(
                 v_flex()

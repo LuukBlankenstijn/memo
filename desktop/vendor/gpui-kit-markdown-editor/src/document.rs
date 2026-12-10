@@ -49,6 +49,7 @@ pub(crate) struct EditorDocument {
     /// by every step that touches it; absent means never edited. The view
     /// re-projects a top-level block only when its revision changes.
     pub(crate) block_revisions: HashMap<BlockId, u64>,
+    pub(crate) raw_span: Option<(BlockId, std::ops::Range<usize>)>,
     edit_counter: u64,
 }
 
@@ -82,6 +83,7 @@ impl EditorDocument {
             structure_dirty: true,
             extensions,
             block_revisions: HashMap::new(),
+            raw_span: None,
             edit_counter: 0,
         };
         doc.refresh_order();

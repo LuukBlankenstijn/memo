@@ -364,6 +364,8 @@ struct Marked {
 pub struct BlockEditorState {
     /// Hidden by [`ToggleToolbar`] / [`Self::set_toolbar_hidden`].
     pub(crate) toolbar_hidden: bool,
+    pub(crate) source_reveal: Option<SourceReveal>,
+    pub(crate) last_caret: Option<BlockPosition>,
     pub(crate) model: BlockEditorModel,
     pub(crate) focus_handle: FocusHandle,
     pub(crate) blink_cursor: Entity<BlinkCursor>,
@@ -464,6 +466,8 @@ impl BlockEditorState {
             paste_sequence: 0,
             pending_paste: None,
             input_rules: super::input_rule::InputRule::markdown_defaults(),
+            source_reveal: None,
+            last_caret: None,
             input_rule_filter: None,
             hovered_link: None,
             pointer_hand: false,
@@ -588,6 +592,9 @@ impl BlockEditorState {
     /// Replace the content. No `Changed` event; clears history.
     pub fn set_source(&mut self, source: &str, cx: &mut Context<Self>) -> Result<(), SharedString> {
         self.model.set_source(source)?;
+        self.source_reveal = None;
+        self.last_caret = None;
+        self.model.doc.raw_span = None;
         self.marked = None;
         self.composition_open = false;
         self.pending_paste = None;
@@ -794,7 +801,8 @@ impl BlockEditorState {
         if self.readonly {
             return;
         }
-        if self.model.undo() {
+        let collapsed = self.collapse_source();
+        if self.model.undo() || collapsed {
             self.after_edit(EditOrigin::Undo, cx);
         }
     }
@@ -804,7 +812,8 @@ impl BlockEditorState {
         if self.readonly {
             return;
         }
-        if self.model.redo() {
+        let collapsed = self.collapse_source();
+        if self.model.redo() || collapsed {
             self.after_edit(EditOrigin::Redo, cx);
         }
     }
@@ -889,6 +898,7 @@ impl BlockEditorState {
     // ---- internal edit plumbing -------------------------------------------
 
     fn after_edit(&mut self, origin: EditOrigin, cx: &mut Context<Self>) {
+        self.sync_source_reveal(true);
         self.goal_x = None;
         self.reveal.set(true);
         self.pause_blink(cx);
@@ -901,6 +911,10 @@ impl BlockEditorState {
     }
 
     fn selection_changed(&mut self, cx: &mut Context<Self>) {
+        if self.sync_source_reveal(false) {
+            self.after_edit(EditOrigin::Command("source_reveal"), cx);
+            return;
+        }
         self.reveal.set(true);
         self.pause_blink(cx);
         cx.emit(BlockEditorEvent::SelectionChanged);
@@ -1222,6 +1236,10 @@ impl BlockEditorState {
             }
         };
         drop(frame);
+        let target = match self.math_block_between(head.block, target.block, down) {
+            Some(block) if !extend => BlockPosition::new(block, 0),
+            _ => target,
+        };
         let goal = self.goal_x;
         self.move_to(self.model.doc.clamp(target), extend, cx);
         self.goal_x = goal;
@@ -1659,6 +1677,15 @@ impl BlockEditorState {
                     pos.offset + super::inline::ATOM_CHAR.len_utf8(),
                 ),
             });
+            self.selection_changed(cx);
+            return;
+        }
+        if !extend && let Some(block) = self.math_block_at(at) {
+            self.goal_x = None;
+            self.end_composition();
+            let _ = self
+                .model
+                .set_selection(BlockSelection::caret(BlockPosition::new(block, 0)));
             self.selection_changed(cx);
             return;
         }
@@ -2630,6 +2657,361 @@ impl BlockEditorState {
         self.after_edit(EditOrigin::InputRule("block_atom"), cx);
     }
 
+    fn is_math_block(&self, block: BlockId) -> bool {
+        use super::document::{AtomData, BlockContent};
+        matches!(
+            self.model.doc.get(block).map(|entry| &entry.content),
+            Some(BlockContent::Atom(AtomData::Custom(node)))
+                if super::serialize::custom_markdown(node).trim_start().starts_with("$$")
+        )
+    }
+
+    fn math_block_between(&self, from: BlockId, to: BlockId, down: bool) -> Option<BlockId> {
+        let order = &self.model.doc.order;
+        let (from, to) = (order.rank(from)? as usize, order.rank(to)? as usize);
+        let leaves = order.leaves();
+        let between = if down {
+            leaves.get(from + 1..to)?
+        } else {
+            leaves.get(to + 1..from)?
+        };
+        if down {
+            between.iter().copied().find(|block| self.is_math_block(*block))
+        } else {
+            between.iter().rev().copied().find(|block| self.is_math_block(*block))
+        }
+    }
+
+    fn math_block_at(&self, at: Point<Pixels>) -> Option<BlockId> {
+        let frame = self.frame.borrow();
+        let leaves = &frame.leaves;
+        if leaves
+            .iter()
+            .any(|leaf| leaf.bounds().top() <= at.y && at.y < leaf.bounds().bottom())
+        {
+            return None;
+        }
+        let order = &self.model.doc.order;
+        let above = leaves
+            .iter()
+            .rposition(|leaf| leaf.bounds().bottom() <= at.y);
+        let from = above
+            .and_then(|ix| order.rank(leaves[ix].info.block))
+            .map_or(0, |rank| rank as usize + 1);
+        let to = leaves
+            .get(above.map_or(0, |ix| ix + 1))
+            .and_then(|leaf| order.rank(leaf.info.block))
+            .map_or(order.leaves().len(), |rank| rank as usize);
+        order
+            .leaves()
+            .get(from..to)?
+            .iter()
+            .copied()
+            .find(|block| self.is_math_block(*block))
+    }
+
+    fn sync_source_reveal(&mut self, edited: bool) -> bool {
+        let revision = self.model.revision();
+        if edited {
+            self.track_source_reveal();
+        }
+        if self.reveal_left() {
+            self.collapse_source();
+        }
+        if !edited && self.source_reveal.is_none() {
+            self.reveal_source();
+        }
+        self.last_caret = self.collapsed_caret();
+        self.model.doc.raw_span = self
+            .source_reveal
+            .as_ref()
+            .filter(|reveal| reveal.inline)
+            .map(|reveal| (reveal.block, reveal.span.clone()));
+        self.model.revision() != revision
+    }
+
+    fn collapsed_caret(&self) -> Option<BlockPosition> {
+        match &self.model.selection {
+            BlockSelection::Text { anchor, head } if anchor == head => Some(*head),
+            _ => None,
+        }
+    }
+
+    fn reveal_left(&self) -> bool {
+        let Some(reveal) = &self.source_reveal else {
+            return false;
+        };
+        let BlockSelection::Text { head, .. } = &self.model.selection else {
+            return true;
+        };
+        head.block != reveal.block
+            || (reveal.inline && (head.offset < reveal.span.start || head.offset > reveal.span.end))
+    }
+
+    fn reveal_source(&mut self) {
+        if self.readonly {
+            return;
+        }
+        let previous = self.last_caret;
+        match &self.model.selection {
+            BlockSelection::Text { anchor, head } if anchor == head => {
+                let caret = *head;
+                if self.model.doc.inline(caret.block).is_some() {
+                    self.reveal_inline(caret, previous);
+                } else {
+                    self.reveal_block(caret.block, previous);
+                }
+            }
+            BlockSelection::Text { anchor, head }
+                if anchor.block == head.block
+                    && self
+                        .model
+                        .doc
+                        .leaf_text(anchor.block)
+                        .and_then(|text| {
+                            text.get(anchor.offset.min(head.offset)..anchor.offset.max(head.offset))
+                        })
+                        .is_some_and(|picked| picked == super::inline::ATOM_CHAR.to_string()) =>
+            {
+                let caret = BlockPosition::new(anchor.block, anchor.offset.min(head.offset));
+                self.reveal_inline(caret, None);
+            }
+            BlockSelection::Blocks { anchor, head } if anchor == head => {
+                let block = *head;
+                self.reveal_block(block, previous);
+            }
+            _ => {}
+        }
+    }
+
+    fn reveal_inline(&mut self, caret: BlockPosition, previous: Option<BlockPosition>) {
+        use super::kind::BlockKindData;
+        if !matches!(
+            self.model.doc.kind(caret.block),
+            Some(BlockKindData::Paragraph | BlockKindData::Heading { .. })
+        ) {
+            return;
+        }
+        let Some(inline) = self.model.doc.inline(caret.block) else {
+            return;
+        };
+        let found = inline.pieces().find_map(|(range, _, atom)| match atom {
+            Some(super::inline::InlineAtom::Custom(node))
+                if range.start == caret.offset || range.end == caret.offset =>
+            {
+                let source = super::serialize::custom_markdown(node);
+                source.starts_with('$').then_some((range, source))
+            }
+            _ => None,
+        });
+        let Some((range, source)) = found else {
+            return;
+        };
+        let block = caret.block;
+        let depth = self.model.history.undo_len();
+        self.model.break_coalescing();
+        self.model.history.begin_transaction();
+        let _ = self.model.set_selection(BlockSelection::Text {
+            anchor: BlockPosition::new(block, range.start),
+            head: BlockPosition::new(block, range.end),
+        });
+        let _ = self
+            .model
+            .insert_text(&source, EditOrigin::Command("source_reveal"));
+        self.model.history.commit_transaction();
+        self.model.break_coalescing();
+        let span = range.start..range.start + source.len();
+        let from_right = previous.is_some_and(|p| p.block == block && p.offset > range.start);
+        let offset = if from_right {
+            span.end - 1
+        } else {
+            span.start + 1
+        };
+        let _ = self
+            .model
+            .set_selection(BlockSelection::caret(BlockPosition::new(block, offset)));
+        let text = self
+            .model
+            .doc
+            .leaf_text(block)
+            .unwrap_or_default()
+            .to_string();
+        self.source_reveal = Some(SourceReveal {
+            block,
+            origin: block,
+            span,
+            inline: true,
+            original: source,
+            depth,
+            text,
+            blocks: self.model.doc.blocks.len(),
+            confined: true,
+        });
+    }
+
+    fn reveal_block(&mut self, block: BlockId, previous: Option<BlockPosition>) {
+        use super::document::{AtomData, BlockContent};
+        use super::kind::BlockKindData;
+        let Some(BlockContent::Atom(AtomData::Custom(node))) =
+            self.model.doc.get(block).map(|entry| &entry.content)
+        else {
+            return;
+        };
+        let source = super::serialize::custom_markdown(node);
+        let Some(body) = source
+            .trim()
+            .strip_prefix("$$")
+            .and_then(|rest| rest.strip_suffix("$$"))
+        else {
+            return;
+        };
+        let body = body.trim_matches('\n').to_string();
+        let order = &self.model.doc.order;
+        let from_below = previous.is_some_and(|p| {
+            order
+                .rank(p.block)
+                .zip(order.rank(block))
+                .is_some_and(|(previous, here)| previous > here)
+        });
+        let code = super::step::DetachedBlock::leaf(
+            BlockKindData::CodeBlock {
+                lang: Some("math".into()),
+                meta: None,
+            },
+            BlockContent::Plain(body.clone()),
+        );
+        let id = code.id;
+        let offset = if from_below { body.len() } else { 0 };
+        let depth = self.model.history.undo_len();
+        self.model.break_coalescing();
+        let _ = self
+            .model
+            .replace_block(block, vec![code], Some(BlockPosition::new(id, offset)));
+        self.model.break_coalescing();
+        self.source_reveal = Some(SourceReveal {
+            block: id,
+            origin: block,
+            span: 0..body.len(),
+            inline: false,
+            original: body.clone(),
+            depth,
+            text: body,
+            blocks: self.model.doc.blocks.len(),
+            confined: true,
+        });
+    }
+
+    fn track_source_reveal(&mut self) {
+        use super::kind::BlockKindData;
+        let Some(reveal) = self.source_reveal.as_mut() else {
+            return;
+        };
+        let doc = &self.model.doc;
+        let math_block = matches!(
+            doc.kind(reveal.block),
+            Some(BlockKindData::CodeBlock { lang, .. }) if lang.as_deref() == Some("math")
+        );
+        let Some(text) = doc.leaf_text(reveal.block) else {
+            self.source_reveal = None;
+            return;
+        };
+        if !reveal.inline && !math_block {
+            self.source_reveal = None;
+            return;
+        }
+        let in_block = matches!(
+            &self.model.selection,
+            BlockSelection::Text { head, .. } if head.block == reveal.block
+        );
+        if !in_block || doc.blocks.len() != reveal.blocks {
+            reveal.confined = false;
+        }
+        if reveal.inline {
+            let (span, inside) = track_span(&reveal.text, text, reveal.span.clone());
+            reveal.confined &= inside;
+            reveal.span = span;
+        }
+        reveal.text = text.to_string();
+    }
+
+    fn collapse_source(&mut self) -> bool {
+        let Some(reveal) = self.source_reveal.take() else {
+            return false;
+        };
+        self.model.doc.raw_span = None;
+        let selection = self.model.selection.clone();
+        let Some(text) = self.model.doc.leaf_text(reveal.block).map(str::to_string) else {
+            return true;
+        };
+        let rewind = reveal.confined && self.model.history.undo_len() > reveal.depth;
+        if rewind {
+            while self.model.history.undo_len() > reveal.depth && self.model.undo() {}
+            self.model.history.clear_redo();
+        }
+        self.model.break_coalescing();
+        if reveal.inline {
+            let Some(raw) = text.get(reveal.span.clone()).map(str::to_string) else {
+                return true;
+            };
+            let start = reveal.span.start;
+            let replaced = if rewind {
+                start..start + super::inline::ATOM_LEN
+            } else {
+                reveal.span.clone()
+            };
+            let new_len = if rewind && raw == reveal.original {
+                super::inline::ATOM_LEN
+            } else {
+                let _ = self.model.set_selection(BlockSelection::Text {
+                    anchor: BlockPosition::new(reveal.block, replaced.start),
+                    head: BlockPosition::new(reveal.block, replaced.end),
+                });
+                let _ = self.model.paste_inline_markdown(&raw);
+                self.model
+                    .caret()
+                    .map_or(raw.len(), |caret| caret.offset.saturating_sub(start))
+            };
+            let end = reveal.span.end;
+            let map = |p: BlockPosition| {
+                if p.block != reveal.block || p.offset <= start {
+                    p
+                } else if p.offset >= end {
+                    BlockPosition::new(p.block, p.offset - end + start + new_len)
+                } else {
+                    BlockPosition::new(p.block, start + new_len)
+                }
+            };
+            let restored = match selection {
+                BlockSelection::Text { anchor, head } => BlockSelection::Text {
+                    anchor: map(anchor),
+                    head: map(head),
+                },
+                other => other,
+            };
+            let _ = self.model.set_selection(restored);
+        } else {
+            let body = text.trim_end_matches('\n');
+            let blocks = if body.trim().is_empty() {
+                vec![super::step::DetachedBlock::paragraph(
+                    super::inline::InlineText::new(),
+                )]
+            } else {
+                import_markdown(
+                    self.model.doc.extensions.clone(),
+                    &format!("$$\n{body}\n$$"),
+                )
+            };
+            if !rewind {
+                let _ = self.model.replace_block(reveal.block, blocks, None);
+            } else if body != reveal.original {
+                let _ = self.model.replace_block(reveal.origin, blocks, None);
+            }
+            let _ = self.model.set_selection(selection);
+        }
+        self.model.break_coalescing();
+        true
+    }
+
     fn apply_atom_rule(&mut self, cx: &mut Context<Self>) {
         let Some(caret) = self.model.caret() else {
             return;
@@ -2935,6 +3317,9 @@ impl EntityInputHandler for BlockEditorState {
         };
         self.edit(origin, |m| m.insert_text(text, origin), cx);
         self.end_composition();
+        if self.source_reveal.is_some() {
+            return;
+        }
         if text == " " {
             self.apply_input_rule(cx);
         } else if text.ends_with(['`', '*', '~']) && self.rule_on(RuleKind::InlineMarks) {
@@ -3078,6 +3463,94 @@ fn link_extent(
         hi += 1;
     }
     Some(pieces[lo].0.start..pieces[hi].0.end)
+}
+
+pub(crate) struct SourceReveal {
+    block: BlockId,
+    origin: BlockId,
+    span: Range<usize>,
+    inline: bool,
+    original: String,
+    depth: usize,
+    text: String,
+    blocks: usize,
+    confined: bool,
+}
+
+fn import_markdown(
+    extensions: Arc<MarkdownExtensions>,
+    markdown: &str,
+) -> Vec<super::step::DetachedBlock> {
+    let blocks = gpui_kit::base::text::editor_host::parse_markdown(markdown, extensions)
+        .map(|parsed| super::import::import_blocks(&parsed, markdown).0)
+        .unwrap_or_default();
+    if blocks.is_empty() {
+        vec![super::step::DetachedBlock::paragraph(
+            super::inline::InlineText::new(),
+        )]
+    } else {
+        blocks
+    }
+}
+
+fn track_span(old: &str, new: &str, span: Range<usize>) -> (Range<usize>, bool) {
+    if old == new {
+        return (span, true);
+    }
+    let mut prefix = old
+        .bytes()
+        .zip(new.bytes())
+        .take_while(|(a, b)| a == b)
+        .count();
+    while !old.is_char_boundary(prefix) || !new.is_char_boundary(prefix) {
+        prefix -= 1;
+    }
+    let mut suffix = old
+        .bytes()
+        .rev()
+        .zip(new.bytes().rev())
+        .take_while(|(a, b)| a == b)
+        .count()
+        .min(old.len().min(new.len()) - prefix);
+    while !old.is_char_boundary(old.len() - suffix) || !new.is_char_boundary(new.len() - suffix) {
+        suffix -= 1;
+    }
+    let (old_end, new_end) = (old.len() - suffix, new.len() - suffix);
+    let start = if span.start < prefix {
+        span.start
+    } else if span.start >= old_end {
+        span.start - old_end + new_end
+    } else {
+        prefix
+    };
+    let mapped_end = if span.end <= prefix {
+        span.end
+    } else if span.end >= old_end {
+        span.end - old_end + new_end
+    } else {
+        new_end
+    };
+    let end = closing_delimiter(new, start)
+        .unwrap_or(mapped_end)
+        .clamp(start, new.len());
+    (start..end, start <= prefix && new_end <= end)
+}
+
+fn closing_delimiter(text: &str, start: usize) -> Option<usize> {
+    let rest = text.get(start..)?;
+    if let Some(body) = rest.strip_prefix("$$") {
+        return body.find("$$").map(|at| start + 2 + at + 2);
+    }
+    let body = rest.strip_prefix('$')?;
+    let mut escaped = false;
+    for (at, c) in body.char_indices() {
+        match c {
+            '\\' if !escaped => escaped = true,
+            '$' if !escaped => return Some(start + 1 + at + 1),
+            _ => escaped = false,
+        }
+    }
+    None
 }
 
 fn dollar_span(text: &str, caret: usize) -> Option<usize> {

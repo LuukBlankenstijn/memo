@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::text::{
     InlineElement, InlineRenderContext, MarkdownExtensions, MarkdownNode, MarkdownParseContext,
     MarkdownPlugin, markdown_ast,
@@ -108,7 +109,7 @@ impl MarkdownPlugin for BlockMath {
         }
     }
 
-    fn render(&self, node: &MarkdownNode, window: &mut Window, _: &mut App) -> impl IntoElement {
+    fn render(&self, node: &MarkdownNode, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let source = node
             .data::<Formula>()
             .map(|formula| formula.source.clone())
@@ -127,7 +128,7 @@ impl MarkdownPlugin for BlockMath {
                     .h(px(math.height))
                     .into_any_element(),
                 None => div()
-                    .text_color(style.color.opacity(0.6))
+                    .text_color(cx.theme().danger.opacity(0.85))
                     .child(format!("$${source}$$"))
                     .into_any_element(),
             })
@@ -160,16 +161,22 @@ impl MarkdownPlugin for InlineMath {
         node: &MarkdownNode,
         context: &InlineRenderContext,
         window: &mut Window,
-        _: &mut App,
+        cx: &mut App,
     ) -> Option<InlineElement> {
         let source = node.data::<Formula>()?.source.clone();
         let font_size = f32::from(context.font_size()) * 1.21;
-        let math = typeset(
+        let Some(math) = typeset(
             &source,
             font_size,
             window.scale_factor(),
             context.text_style().color,
-        )?;
+        ) else {
+            return Some(InlineElement::new(
+                div()
+                    .text_color(cx.theme().danger.opacity(0.85))
+                    .child(format!("${source}$")),
+            ));
+        };
         Some(
             InlineElement::new(
                 div()

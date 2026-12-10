@@ -1169,6 +1169,23 @@ impl BlockEditorModel {
         })
     }
 
+    pub(crate) fn replace_block(
+        &mut self,
+        block: BlockId,
+        blocks: Vec<DetachedBlock>,
+        caret_at: Option<BlockPosition>,
+    ) -> Result<bool, CommandError> {
+        self.transact(EditOrigin::Command("replace_block"), |tx| {
+            let (parent, index) = tx
+                .doc
+                .index_in_parent(block)
+                .ok_or(PositionError::UnknownBlock(block))?;
+            tx.remove(parent, index..index + 1)?;
+            tx.insert(parent, index, blocks)?;
+            Ok(caret_at.and_then(caret))
+        })
+    }
+
     /// Remove the selected blocks; the caret goes to the block that took
     /// their place (an empty paragraph when nothing is left).
     fn delete_blocks(&mut self) -> Result<bool, CommandError> {

@@ -47,9 +47,11 @@ fn block(doc: &EditorDocument, id: BlockId) -> String {
     let children = doc.children(id);
     match (&entry.kind, &entry.content) {
         (BlockKindData::Root, _) => join_blocks(doc, children),
-        (BlockKindData::Paragraph, BlockContent::Inline(inline)) => inline_markdown(inline),
+        (BlockKindData::Paragraph, BlockContent::Inline(inline)) => {
+            inline_markdown_raw(inline, raw_range(doc, id))
+        }
         (BlockKindData::Heading { level }, BlockContent::Inline(inline)) => {
-            let text = inline_markdown(inline);
+            let text = inline_markdown_raw(inline, raw_range(doc, id));
             format!(
                 "{} {}",
                 "#".repeat(*level as usize),
@@ -95,6 +97,11 @@ fn block(doc: &EditorDocument, id: BlockId) -> String {
                 .join(if loose { "\n\n" } else { "\n" })
         }
         (BlockKindData::ListItem { .. }, _) => list_item(doc, id, "- "),
+        (BlockKindData::CodeBlock { lang, .. }, BlockContent::Plain(code))
+            if lang.as_deref() == Some("math") =>
+        {
+            format!("$$\n{}\n$$", code.trim_end_matches('\n'))
+        }
         (BlockKindData::CodeBlock { lang, meta }, BlockContent::Plain(code)) => {
             // The final line ending below terminates the fence body. All
             // line endings already in `code` are semantic content.
@@ -246,7 +253,18 @@ fn list_item(doc: &EditorDocument, item: BlockId, marker: &str) -> String {
 // Inline content goes through `MarkdownSource`, then line starts that
 // would read as block syntax are escaped.
 
+fn raw_range(doc: &EditorDocument, id: BlockId) -> Option<std::ops::Range<usize>> {
+    doc.raw_span
+        .as_ref()
+        .filter(|(block, _)| *block == id)
+        .map(|(_, range)| range.clone())
+}
+
 pub(crate) fn inline_markdown(inline: &InlineText) -> String {
+    inline_markdown_raw(inline, None)
+}
+
+fn inline_markdown_raw(inline: &InlineText, raw: Option<std::ops::Range<usize>>) -> String {
     let mut source = MarkdownSource::with_options(editor_source_options());
     for (range, marks, atom) in inline.pieces() {
         match atom {
@@ -263,7 +281,22 @@ pub(crate) fn inline_markdown(inline: &InlineText) -> String {
                 };
                 source.push_marked(&markdown, marks)
             }
-            None => source.push_literal(&inline.text()[range], marks),
+            None => {
+                let text = inline.text();
+                match &raw {
+                    Some(raw) if range.start < raw.end && raw.start < range.end => {
+                        let (lo, hi) = (range.start.max(raw.start), range.end.min(raw.end));
+                        if range.start < lo {
+                            source.push_literal(&text[range.start..lo], marks);
+                        }
+                        source.push_marked(&text[lo..hi], marks);
+                        if hi < range.end {
+                            source.push_literal(&text[hi..range.end], marks);
+                        }
+                    }
+                    _ => source.push_literal(&text[range], marks),
+                }
+            }
         }
     }
     // Markdown drops a paragraph's edge whitespace; leaving it in would shift
@@ -292,7 +325,7 @@ fn escape_line_start(line: &str) -> String {
 
 /// The Markdown a custom node round-trips as: its own Markdown when it has
 /// one, else its text.
-fn custom_markdown(node: &gpui_kit::base::text::MarkdownNode) -> String {
+pub(crate) fn custom_markdown(node: &gpui_kit::base::text::MarkdownNode) -> String {
     if node.as_markdown().is_empty() {
         node.as_text().to_string()
     } else {

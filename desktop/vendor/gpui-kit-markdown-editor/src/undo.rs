@@ -125,6 +125,14 @@ impl BlockUndoManager {
         self.boundary = true;
     }
 
+    pub(crate) fn undo_len(&self) -> usize {
+        self.undo.len()
+    }
+
+    pub(crate) fn clear_redo(&mut self) {
+        self.redo.clear();
+    }
+
     pub(crate) fn can_undo(&self) -> bool {
         !self.undo.is_empty()
     }

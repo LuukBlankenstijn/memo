@@ -99,7 +99,7 @@ impl MemoApp {
             && let Ok(Response::Note(note)) = self
                 .store
                 .handle(Request::Note { workspace: open.workspace.clone(), id: open.id.clone() })
-            && note.body != open.saved
+            && !roundtrip::unchanged(&note.body, &open.saved)
         {
             let body = note.body.clone();
             open.editor.update(cx, |editor, cx| editor.set_source(&body, cx).ok());
@@ -168,12 +168,26 @@ impl MemoApp {
         if roundtrip::unchanged(&open.saved, &body) {
             return;
         }
-        let request = Request::EditNote { workspace: open.workspace.clone(), id: open.id.clone(), body: body.clone() };
-        match self.store.handle(request) {
-            Ok(_) => {
-                open.saved = body;
+        let (workspace, id) = (open.workspace.clone(), open.id.clone());
+        if let Ok(Response::Note(disk)) = self.store.handle(Request::Note { workspace: workspace.clone(), id: id.clone() })
+            && !roundtrip::unchanged(&disk.body, &open.saved)
+        {
+            match self.store.handle(Request::AddNote { workspace: workspace.clone(), body: disk.body.clone() }) {
+                Ok(_) => self.error = Some("This note changed elsewhere while you typed; that version is kept as a separate note.".into()),
+                Err(error) => {
+                    self.error = Some(error.to_string().into());
+                    return;
+                }
+            }
+        }
+        match self.store.handle(Request::EditNote { workspace, id, body }) {
+            Ok(Response::Note(note)) => {
+                if let Some(open) = &mut self.open {
+                    open.saved = note.body.clone();
+                }
                 self.load_notes();
             }
+            Ok(_) => {}
             Err(error) => self.error = Some(error.to_string().into()),
         }
         cx.notify();

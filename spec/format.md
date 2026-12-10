@@ -118,6 +118,9 @@ removed and trailing whitespace trimmed, is the todo's details (Markdown). Write
 heading). Without one, the title is the plain text of the first block, cut to 80 characters; an empty note is
 titled `Untitled`. Writers end a non-empty body with exactly one newline.
 
+Inline `<br>` (also `<br/>` and `<br />`, any case) is a hard line break, the same as a line ending in two spaces or
+a backslash; other inline HTML is shown as text.
+
 **Checklists** are Markdown task list items (`- [ ] milk`, `- [x] bread`) inside a note. They are part of the note:
 ticking one rewrites the marker in the note body (`[ ]` ↔ `[x]`), and they never appear in the todo list. Task list
 items are numbered from 0 in document order; that index addresses them.

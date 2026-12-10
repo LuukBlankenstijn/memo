@@ -267,6 +267,7 @@ impl<'a> Builder<'a> {
 
     fn inline(&mut self, event: Event<'_>, out: &mut Vec<Inline>) {
         match event {
+            Event::InlineHtml(html) if is_line_break(&html) => out.push(Inline::Break),
             Event::Text(text) | Event::Html(text) | Event::InlineHtml(text) => {
                 push_text(out, &text)
             }
@@ -324,6 +325,11 @@ fn is_block(tag: &Tag<'_>) -> bool {
             | Tag::Link { .. }
             | Tag::Image { .. }
     )
+}
+
+fn is_line_break(html: &str) -> bool {
+    let tag = html.to_ascii_lowercase();
+    matches!(tag.as_str(), "<br>" | "<br/>" | "<br />")
 }
 
 fn push_text(out: &mut Vec<Inline>, text: &str) {
@@ -401,6 +407,15 @@ mod tests {
     use super::*;
 
     const NOTE: &str = "# Shopping\n\nFor *Saturday*.\n\n- [ ] milk\n- [x] bread\n  - [ ] rye\n- plain\n\n1. one\n\n```sh\nls\n```\n";
+
+    #[test]
+    fn br_tags_are_line_breaks() {
+        for tag in ["<br>", "<br/>", "<BR />"] {
+            let markdown = parse(&format!("one{tag}two\n"));
+            assert_eq!(markdown.plain(), "one\ntwo");
+        }
+        assert_eq!(parse("one<b>two</b>\n").plain(), "one<b>two</b>");
+    }
 
     #[test]
     fn builds_structure_with_numbered_checks() {

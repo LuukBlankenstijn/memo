@@ -2563,6 +2563,13 @@ impl BlockEditorState {
         let Some(start) = dollar_span(inline.text(), caret.offset) else {
             return;
         };
+        let in_code = inline.text()[..start].matches('`').count() % 2 == 1
+            || inline
+                .pieces()
+                .any(|(range, mark, _)| mark.code && range.start < caret.offset && range.end > start);
+        if in_code {
+            return;
+        }
         let source = inline.text()[start..caret.offset].to_string();
         let parsed = self.model.inline_from_markdown(&source);
         if !parsed.text().contains(super::inline::ATOM_CHAR) {

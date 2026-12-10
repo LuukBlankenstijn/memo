@@ -20,8 +20,6 @@ pub(crate) enum RuleKind {
     InlineMarks,
     Link,
     Table,
-    InlineAtom,
-    BlockAtom,
 }
 
 impl InputRule {
@@ -69,14 +67,6 @@ impl InputRule {
         Self(RuleKind::Table)
     }
 
-    pub const fn inline_atom() -> Self {
-        Self(RuleKind::InlineAtom)
-    }
-
-    pub const fn block_atom() -> Self {
-        Self(RuleKind::BlockAtom)
-    }
-
     /// Every built-in rule.
     pub fn markdown_defaults() -> Vec<Self> {
         vec![
@@ -90,8 +80,6 @@ impl InputRule {
             Self::inline_marks(),
             Self::link(),
             Self::table(),
-            Self::inline_atom(),
-            Self::block_atom(),
         ]
     }
 }

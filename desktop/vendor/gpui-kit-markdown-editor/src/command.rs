@@ -413,7 +413,7 @@ impl BlockEditorModel {
     /// One line of inline Markdown as marked text. Leading and trailing
     /// whitespace stays literal (a Markdown paragraph would drop it); a line
     /// that does not parse to exactly one paragraph is kept as plain text.
-    pub(crate) fn inline_from_markdown(&self, line: &str) -> InlineText {
+    fn inline_from_markdown(&self, line: &str) -> InlineText {
         let core = line.trim();
         if core.is_empty() {
             return InlineText::plain(line, TextMark::default());
@@ -1156,36 +1156,6 @@ impl BlockEditorModel {
         Some((parent, a.min(b)..a.max(b) + 1))
     }
 
-    pub(crate) fn open_paragraph_after(&mut self, block: BlockId) -> Result<bool, CommandError> {
-        self.transact(EditOrigin::Command("paragraph_after"), |tx| {
-            let (parent, index) = tx
-                .doc
-                .index_in_parent(block)
-                .ok_or(PositionError::UnknownBlock(block))?;
-            let paragraph = DetachedBlock::paragraph(InlineText::new());
-            let id = paragraph.id;
-            tx.insert(parent, index + 1, vec![paragraph])?;
-            Ok(caret(BlockPosition::new(id, 0)))
-        })
-    }
-
-    pub(crate) fn replace_block(
-        &mut self,
-        block: BlockId,
-        blocks: Vec<DetachedBlock>,
-        caret_at: Option<BlockPosition>,
-    ) -> Result<bool, CommandError> {
-        self.transact(EditOrigin::Command("replace_block"), |tx| {
-            let (parent, index) = tx
-                .doc
-                .index_in_parent(block)
-                .ok_or(PositionError::UnknownBlock(block))?;
-            tx.remove(parent, index..index + 1)?;
-            tx.insert(parent, index, blocks)?;
-            Ok(caret_at.and_then(caret))
-        })
-    }
-
     /// Remove the selected blocks; the caret goes to the block that took
     /// their place (an empty paragraph when nothing is left).
     fn delete_blocks(&mut self) -> Result<bool, CommandError> {
@@ -1358,6 +1328,21 @@ impl BlockEditorModel {
                     );
                     tx.insert(parent, index + 1, vec![rule])?;
                     Ok(None)
+                })
+            }
+            EditorCommand::InsertBlock(BlockKind::Paragraph) => {
+                let pos = self
+                    .caret()
+                    .ok_or(CommandError::Unsupported("block selection"))?;
+                self.transact(EditOrigin::Command("insert_block"), |tx| {
+                    let (parent, index) = tx
+                        .doc
+                        .index_in_parent(pos.block)
+                        .ok_or(PositionError::UnknownBlock(pos.block))?;
+                    let paragraph = DetachedBlock::paragraph(InlineText::new());
+                    let id = paragraph.id;
+                    tx.insert(parent, index + 1, vec![paragraph])?;
+                    Ok(caret(BlockPosition::new(id, 0)))
                 })
             }
             EditorCommand::InsertBlock(_) => Err(CommandError::Unsupported("insert_block kind")),

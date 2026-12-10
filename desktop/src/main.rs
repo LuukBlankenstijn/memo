@@ -3,6 +3,7 @@ mod assets;
 mod insert;
 mod math;
 mod math_dialog;
+mod math_edit;
 mod roundtrip;
 mod theme;
 mod todos;

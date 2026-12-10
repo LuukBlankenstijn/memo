@@ -29,6 +29,7 @@ pub struct OpenTodo {
     pub detail: TodoDetail,
     text: Entity<InputState>,
     details: Entity<BlockEditorState>,
+    details_math: Entity<crate::math_edit::MathEditing>,
     details_saved: String,
     details_pending: Option<Task<()>>,
     due: Entity<DatePickerState>,
@@ -219,8 +220,10 @@ impl MemoApp {
         let details = cx.new(|cx| {
             BlockEditorState::new(window, cx)
                 .with_markdown_extensions(crate::math::extensions())
+                .with_input_rule_filter(crate::math_edit::input_rule_filter)
                 .with_source(&detail.details)
         });
+        let details_math = cx.new(|cx| crate::math_edit::MathEditing::new(&details, cx));
         let parsed = detail
             .row
             .due
@@ -263,6 +266,7 @@ impl MemoApp {
             detail,
             text,
             details,
+            details_math,
             details_pending: None,
             due,
             all_day,
@@ -332,11 +336,26 @@ impl MemoApp {
         };
         open.details_pending = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(DETAILS_DELAY).await;
-            this.update(cx, |this, cx| this.flush_todo(cx)).ok();
+            this.update(cx, |this, cx| this.save_details_when_idle(cx))
+                .ok();
         }));
     }
 
+    fn save_details_when_idle(&mut self, cx: &mut Context<Self>) {
+        if self
+            .open_todo
+            .as_ref()
+            .is_some_and(|open| open.details_math.read(cx).is_revealed())
+        {
+            return;
+        }
+        self.flush_todo(cx);
+    }
+
     pub fn flush_todo(&mut self, cx: &mut Context<Self>) {
+        if let Some(open) = &self.open_todo {
+            open.details_math.update(cx, |math, cx| math.finish(cx));
+        }
         let Some(open) = &mut self.open_todo else {
             return;
         };

@@ -117,8 +117,12 @@ impl MarkdownPlugin for BlockMath {
         let style = window.text_style();
         let font_size = f32::from(style.font_size.to_pixels(window.rem_size())) * 1.2;
         let rendered = typeset(&source, font_size, window.scale_factor(), style.color);
+        let markdown = node.as_markdown().to_string();
         div()
             .w_full()
+            .on_mouse_down(MouseButton::Left, move |_, _, _| {
+                crate::math_edit::formula_clicked(markdown.clone())
+            })
             .flex()
             .justify_center()
             .py_1()

@@ -49,8 +49,6 @@ pub(crate) struct EditorDocument {
     /// by every step that touches it; absent means never edited. The view
     /// re-projects a top-level block only when its revision changes.
     pub(crate) block_revisions: HashMap<BlockId, u64>,
-    pub(crate) raw_span: Option<(BlockId, std::ops::Range<usize>)>,
-    pub(crate) dollar_math: std::collections::HashSet<BlockId>,
     edit_counter: u64,
 }
 
@@ -84,8 +82,6 @@ impl EditorDocument {
             structure_dirty: true,
             extensions,
             block_revisions: HashMap::new(),
-            raw_span: None,
-            dollar_math: std::collections::HashSet::new(),
             edit_counter: 0,
         };
         doc.refresh_order();
@@ -412,6 +408,25 @@ impl<'a> BlockRef<'a> {
         match &self.doc.get(self.id)?.content {
             BlockContent::Inline(inline) => Some(inline.text()),
             BlockContent::Plain(text) => Some(text),
+            _ => None,
+        }
+    }
+
+    /// The Markdown of the custom node at `offset`: the inline atom starting
+    /// there in a text leaf, or the block itself when it is a custom atom.
+    pub fn custom_markdown(&self, offset: usize) -> Option<String> {
+        match &self.doc.get(self.id)?.content {
+            BlockContent::Inline(inline) => {
+                inline.pieces().find_map(|(range, _, atom)| match atom {
+                    Some(super::inline::InlineAtom::Custom(node)) if range.start == offset => {
+                        Some(super::serialize::custom_markdown(node))
+                    }
+                    _ => None,
+                })
+            }
+            BlockContent::Atom(AtomData::Custom(node)) => {
+                Some(super::serialize::custom_markdown(node))
+            }
             _ => None,
         }
     }

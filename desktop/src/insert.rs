@@ -46,6 +46,7 @@ pub fn insert_menu(element: Stateful<Div>, editor: &Entity<BlockEditorState>) ->
     let shortcut = editor.clone();
     let menu_editor = editor.clone();
     element
+        .capture_any_mouse_down(|_, _, _| crate::math_edit::pointer_down())
         .on_action(move |_: &InsertMath, window, cx| {
             math_dialog::open(shortcut.clone(), window, cx)
         })

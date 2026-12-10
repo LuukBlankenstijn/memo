@@ -96,6 +96,7 @@ pub struct OpenNote {
     pub saved: String,
     pub editor: Entity<BlockEditorState>,
     pub scroll: ScrollHandle,
+    pub math: Entity<crate::math_edit::MathEditing>,
     pub pending: Option<Task<()>>,
     _changes: Subscription,
 }
@@ -347,10 +348,12 @@ impl MemoApp {
         let editor = cx.new(|cx| {
             let mut state = BlockEditorState::new(window, cx)
                 .with_markdown_extensions(crate::math::extensions())
+                .with_input_rule_filter(crate::math_edit::input_rule_filter)
                 .with_source(&note.body);
             state.set_scroll_handle(scroll.clone());
             state
         });
+        let math = cx.new(|cx| crate::math_edit::MathEditing::new(&editor, cx));
         let changes = cx.subscribe(&editor, |this, _, event: &BlockEditorEvent, cx| {
             if let BlockEditorEvent::Changed { .. } = event {
                 this.schedule_save(cx);
@@ -362,6 +365,7 @@ impl MemoApp {
             saved: note.body.clone(),
             editor,
             scroll,
+            math,
             pending: None,
             _changes: changes,
         });
@@ -372,11 +376,25 @@ impl MemoApp {
         let Some(open) = &mut self.open else { return };
         open.pending = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(SAVE_DELAY).await;
-            this.update(cx, |this, cx| this.flush(cx)).ok();
+            this.update(cx, |this, cx| this.save_when_idle(cx)).ok();
         }));
     }
 
+    fn save_when_idle(&mut self, cx: &mut Context<Self>) {
+        if self
+            .open
+            .as_ref()
+            .is_some_and(|open| open.math.read(cx).is_revealed())
+        {
+            return;
+        }
+        self.flush(cx);
+    }
+
     pub fn flush(&mut self, cx: &mut Context<Self>) {
+        if let Some(open) = &self.open {
+            open.math.update(cx, |math, cx| math.finish(cx));
+        }
         let Some(open) = &mut self.open else { return };
         if open.pending.take().is_none() {
             return;

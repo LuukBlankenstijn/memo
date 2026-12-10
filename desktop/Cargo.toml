@@ -14,4 +14,8 @@ path = "src/main.rs"
 gpui-kit = "0.13"
 gpui-kit-markdown-editor = "0.6.0"
 jiff = "1.1"
+ratex-gpui = { version = "0.4", default-features = false }
 memo-core = { path = "../core" }
+
+[patch.crates-io]
+gpui-kit-markdown-editor = { path = "vendor/gpui-kit-markdown-editor" }

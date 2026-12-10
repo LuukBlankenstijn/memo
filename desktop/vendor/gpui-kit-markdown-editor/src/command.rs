@@ -1156,6 +1156,19 @@ impl BlockEditorModel {
         Some((parent, a.min(b)..a.max(b) + 1))
     }
 
+    pub(crate) fn open_paragraph_after(&mut self, block: BlockId) -> Result<bool, CommandError> {
+        self.transact(EditOrigin::Command("paragraph_after"), |tx| {
+            let (parent, index) = tx
+                .doc
+                .index_in_parent(block)
+                .ok_or(PositionError::UnknownBlock(block))?;
+            let paragraph = DetachedBlock::paragraph(InlineText::new());
+            let id = paragraph.id;
+            tx.insert(parent, index + 1, vec![paragraph])?;
+            Ok(caret(BlockPosition::new(id, 0)))
+        })
+    }
+
     /// Remove the selected blocks; the caret goes to the block that took
     /// their place (an empty paragraph when nothing is left).
     fn delete_blocks(&mut self) -> Result<bool, CommandError> {

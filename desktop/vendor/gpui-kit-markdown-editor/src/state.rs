@@ -1983,6 +1983,16 @@ impl BlockEditorState {
     }
     fn newline(&mut self, cx: &mut Context<Self>) {
         self.end_composition();
+        if !self.readonly
+            && self.rule_on(RuleKind::BlockAtom)
+            && let Some(caret) = self.model.caret()
+            && self.model.doc.kind(caret.block) == Some(&super::kind::BlockKindData::Paragraph)
+            && self.model.doc.leaf_text(caret.block) == Some("$$")
+            && caret.offset == 2
+        {
+            self.fence_to_code_block(caret.block, "math".to_string(), cx);
+            return;
+        }
         // "```lang" then Enter: a code block.
         if !self.readonly
             && self.rule_on(RuleKind::CodeFence)
@@ -2553,6 +2563,73 @@ impl BlockEditorState {
         self.after_edit(EditOrigin::InputRule(rule), cx);
     }
 
+    fn block_atom_source(&self) -> Option<(BlockId, String)> {
+        let caret = self.model.caret()?;
+        let text = self.model.doc.leaf_text(caret.block)?;
+        if caret.offset != text.len() {
+            return None;
+        }
+        let body = match self.model.doc.kind(caret.block)? {
+            super::kind::BlockKindData::Paragraph => text
+                .strip_prefix("$$")?
+                .strip_suffix("$$")?
+                .trim(),
+            super::kind::BlockKindData::CodeBlock { lang, .. }
+                if lang.as_deref() == Some("math") =>
+            {
+                let (body, last) = text.rsplit_once('\n')?;
+                if last != "$$" {
+                    return None;
+                }
+                body.trim_end()
+            }
+            _ => return None,
+        };
+        if body.is_empty() || body.contains(super::inline::ATOM_CHAR) {
+            return None;
+        }
+        let markdown = format!("$$\n{body}\n$$");
+        let parsed = gpui_kit::base::text::editor_host::parse_markdown(
+            &markdown,
+            self.model.doc.extensions.clone(),
+        )
+        .ok()?;
+        let (blocks, _) = super::import::import_blocks(&parsed, &markdown);
+        let atom = matches!(
+            blocks.as_slice(),
+            [block] if matches!(
+                block.content,
+                super::step::DetachedContent::Leaf(super::document::BlockContent::Atom(
+                    super::document::AtomData::Custom(_)
+                ))
+            )
+        );
+        atom.then_some((caret.block, markdown))
+    }
+
+    fn apply_block_atom_rule(&mut self, block: BlockId, markdown: &str, cx: &mut Context<Self>) {
+        let len = self.model.doc.leaf_len(block).unwrap_or(0);
+        self.model.break_coalescing();
+        self.model.history.begin_transaction();
+        let _ = self.model.set_selection(BlockSelection::Text {
+            anchor: BlockPosition::new(block, 0),
+            head: BlockPosition::new(block, len),
+        });
+        let _ = self.model.delete(false);
+        if self.model.doc.kind(block) != Some(&super::kind::BlockKindData::Paragraph) {
+            let _ = self.model.run(EditorCommand::SetBlockKind(BlockKind::Paragraph));
+        }
+        let _ = self.model.paste_blocks_markdown(markdown);
+        if let Some(caret) = self.model.caret()
+            && self.model.doc.inline(caret.block).is_none()
+        {
+            let _ = self.model.open_paragraph_after(caret.block);
+        }
+        self.model.history.commit_transaction();
+        self.model.break_coalescing();
+        self.after_edit(EditOrigin::InputRule("block_atom"), cx);
+    }
+
     fn apply_atom_rule(&mut self, cx: &mut Context<Self>) {
         let Some(caret) = self.model.caret() else {
             return;
@@ -2864,8 +2941,14 @@ impl EntityInputHandler for BlockEditorState {
             self.apply_mark_rule(cx);
         } else if text.ends_with(')') && self.rule_on(RuleKind::Link) {
             self.apply_link_rule(cx);
-        } else if text.ends_with('$') && self.rule_on(RuleKind::InlineAtom) {
-            self.apply_atom_rule(cx);
+        } else if text.ends_with('$') {
+            match self.block_atom_source() {
+                Some((block, markdown)) if self.rule_on(RuleKind::BlockAtom) => {
+                    self.apply_block_atom_rule(block, &markdown, cx)
+                }
+                _ if self.rule_on(RuleKind::InlineAtom) => self.apply_atom_rule(cx),
+                _ => {}
+            }
         }
     }
 

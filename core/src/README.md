@@ -65,6 +65,8 @@ To complete a todo, set `done: true` and update `updated`. To delete one, delete
 
 Create `<workspace>/notes/<id>.md` with the same front matter but only `id`, `created` and `updated`, followed by
 Markdown. A first `# Heading` is the note's title. Checklists are task list items (`- [ ] milk`, `- [x] bread`).
+To put a note in a folder, add `folder: Uni/Verification` (folder names joined by `/`) after `id`; the folder
+appears by itself. With the CLI: `memo json '{"op":"add_note","workspace":"w","body":"# Title","folder":"Uni"}'`.
 
 ## Rules
 

@@ -828,11 +828,13 @@
       },
       "response": {
         "workspace": "work",
+        "folders": [],
         "notes": [
           {
             "id": "01JF00000000000000000000N1",
             "title": "Shopping list",
             "excerpt": "For the weekend. ☐ milk ☑ bread ☐ cheese",
+            "folder": null,
             "updated": {
               "value": "2026-12-07T08:30:00Z",
               "label": "09:30"
@@ -852,6 +854,7 @@
             "id": "01JF00000000000000000000N2",
             "title": "Remember that the boiler pressure should be 1.5 bar.",
             "excerpt": "",
+            "folder": null,
             "updated": {
               "value": "2026-12-05T10:00:00Z",
               "label": "5 Dec"
@@ -868,6 +871,7 @@
             "id": "01JF00000000000000000000N3",
             "title": "Project ideas",
             "excerpt": "Memo Sync with Syncthing. Keep it small. 1. one 2. two ——— fn main() {}",
+            "folder": null,
             "updated": {
               "value": "2026-11-30T12:00:00Z",
               "label": "30 Nov"
@@ -894,6 +898,7 @@
         "id": "01JF00000000000000000000N3",
         "title": "Project ideas",
         "excerpt": "Memo Sync with Syncthing. Keep it small. 1. one 2. two ——— fn main() {}",
+        "folder": null,
         "updated": {
           "value": "2026-11-30T12:00:00Z",
           "label": "30 Nov"
@@ -1039,6 +1044,7 @@
         "id": "01JF00000000000000000000N1",
         "title": "Shopping list",
         "excerpt": "For the weekend. ☐ milk ☑ bread ☐ cheese",
+        "folder": null,
         "updated": {
           "value": "2026-12-07T08:30:00Z",
           "label": "09:30"

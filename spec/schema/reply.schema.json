@@ -760,6 +760,12 @@
         "workspace": {
           "type": "string"
         },
+        "folders": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FolderView"
+          }
+        },
         "notes": {
           "type": "array",
           "items": {
@@ -769,6 +775,34 @@
       },
       "required": [
         "workspace",
+        "folders",
+        "notes"
+      ]
+    },
+    "FolderView": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "depth": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "notes": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "path",
+        "name",
+        "depth",
         "notes"
       ]
     },
@@ -783,6 +817,12 @@
         },
         "excerpt": {
           "type": "string"
+        },
+        "folder": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "updated": {
           "anyOf": [
@@ -824,6 +864,7 @@
         "id",
         "title",
         "excerpt",
+        "folder",
         "updated",
         "checklist",
         "conflict",
@@ -863,6 +904,12 @@
         },
         "excerpt": {
           "type": "string"
+        },
+        "folder": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "updated": {
           "anyOf": [
@@ -927,6 +974,7 @@
         "id",
         "title",
         "excerpt",
+        "folder",
         "updated",
         "checklist",
         "conflict",

@@ -101,7 +101,7 @@ fun Capture(initialText: String, initialWorkspace: String?, onDone: () -> Unit) 
         if (value.isEmpty()) return
         try {
             memo.handle(
-                if (note) Request.AddNote(target, value)
+                if (note) Request.AddNote(target, value, null)
                 else Request.AddTodo(target, value.lineSequence().first(), value.lines().drop(1).joinToString("\n").trim(), null, priority),
             )
             onDone()

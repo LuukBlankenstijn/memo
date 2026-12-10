@@ -1,0 +1,613 @@
+{
+  "now": "2026-12-07T10:00:00+01:00[+01:00]",
+  "ids": [
+    "01JF00000000000000000000F9"
+  ],
+  "steps": [
+    {
+      "request": {
+        "op": "notes",
+        "workspace": "uni"
+      },
+      "response": {
+        "workspace": "uni",
+        "folders": [
+          {
+            "path": "Courses",
+            "name": "Courses",
+            "depth": 0,
+            "notes": 0
+          },
+          {
+            "path": "Courses/Logic",
+            "name": "Logic",
+            "depth": 1,
+            "notes": 1
+          },
+          {
+            "path": "Archive",
+            "name": "Archive",
+            "depth": 0,
+            "notes": 0
+          },
+          {
+            "path": "Archive/2025",
+            "name": "2025",
+            "depth": 1,
+            "notes": 1
+          }
+        ],
+        "notes": [
+          {
+            "id": "01JF00000000000000000000F3",
+            "title": "Loose note",
+            "excerpt": "",
+            "folder": null,
+            "updated": {
+              "value": "2026-12-03T09:00:00Z",
+              "label": "3 Dec"
+            },
+            "checklist": null,
+            "conflict": false,
+            "actions": [
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000F2",
+            "title": "Old exam",
+            "excerpt": "",
+            "folder": "Archive/2025",
+            "updated": {
+              "value": "2026-12-02T09:00:00Z",
+              "label": "2 Dec"
+            },
+            "checklist": null,
+            "conflict": false,
+            "actions": [
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000F1",
+            "title": "Hoare logic",
+            "excerpt": "",
+            "folder": "Courses/Logic",
+            "updated": {
+              "value": "2026-12-01T09:00:00Z",
+              "label": "1 Dec"
+            },
+            "checklist": null,
+            "conflict": false,
+            "actions": [
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "op": "create_folder",
+        "workspace": "uni",
+        "path": "Recipes/Baking"
+      },
+      "files": {
+        "uni/settings.md": "---\nsort: priority\n---\n- Courses\n- Courses/Logic\n- Recipes\n- Recipes/Baking\n"
+      },
+      "response": {
+        "workspace": "uni",
+        "folders": [
+          {
+            "path": "Courses",
+            "name": "Courses",
+            "depth": 0,
+            "notes": 0
+          },
+          {
+            "path": "Courses/Logic",
+            "name": "Logic",
+            "depth": 1,
+            "notes": 1
+          },
+          {
+            "path": "Recipes",
+            "name": "Recipes",
+            "depth": 0,
+            "notes": 0
+          },
+          {
+            "path": "Recipes/Baking",
+            "name": "Baking",
+            "depth": 1,
+            "notes": 0
+          },
+          {
+            "path": "Archive",
+            "name": "Archive",
+            "depth": 0,
+            "notes": 0
+          },
+          {
+            "path": "Archive/2025",
+            "name": "2025",
+            "depth": 1,
+            "notes": 1
+          }
+        ],
+        "notes": [
+          {
+            "id": "01JF00000000000000000000F3",
+            "title": "Loose note",
+            "excerpt": "",
+            "folder": null,
+            "updated": {
+              "value": "2026-12-03T09:00:00Z",
+              "label": "3 Dec"
+            },
+            "checklist": null,
+            "conflict": false,
+            "actions": [
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000F2",
+            "title": "Old exam",
+            "excerpt": "",
+            "folder": "Archive/2025",
+            "updated": {
+              "value": "2026-12-02T09:00:00Z",
+              "label": "2 Dec"
+            },
+            "checklist": null,
+            "conflict": false,
+            "actions": [
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000F1",
+            "title": "Hoare logic",
+            "excerpt": "",
+            "folder": "Courses/Logic",
+            "updated": {
+              "value": "2026-12-01T09:00:00Z",
+              "label": "1 Dec"
+            },
+            "checklist": null,
+            "conflict": false,
+            "actions": [
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "op": "create_folder",
+        "workspace": "uni",
+        "path": "courses"
+      },
+      "response": {
+        "error": {
+          "code": "already_exists"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "create_folder",
+        "workspace": "uni",
+        "path": "Bad/"
+      },
+      "response": {
+        "error": {
+          "code": "invalid_argument"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "add_note",
+        "workspace": "uni",
+        "body": "# Bread",
+        "folder": "Recipes/Baking"
+      },
+      "files": {
+        "uni/notes/01JF00000000000000000000F9.md": "---\nid: 01JF00000000000000000000F9\nfolder: Recipes/Baking\ncreated: 2026-12-07T09:00:00Z\nupdated: 2026-12-07T09:00:00Z\n---\n# Bread\n"
+      },
+      "response": {
+        "workspace": "uni",
+        "id": "01JF00000000000000000000F9",
+        "title": "Bread",
+        "excerpt": "",
+        "folder": "Recipes/Baking",
+        "updated": {
+          "value": "2026-12-07T09:00:00Z",
+          "label": "10:00"
+        },
+        "checklist": null,
+        "conflict": false,
+        "actions": [
+          "edit",
+          "delete",
+          "move_workspace"
+        ],
+        "body": "# Bread\n",
+        "blocks": [
+          {
+            "type": "heading",
+            "level": 1,
+            "content": [
+              {
+                "type": "text",
+                "text": "Bread"
+              }
+            ]
+          }
+        ],
+        "plain": "Bread",
+        "created": {
+          "value": "2026-12-07T09:00:00Z",
+          "label": "10:00"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "set_folder",
+        "workspace": "uni",
+        "id": "01JF00000000000000000000F3",
+        "folder": "Courses"
+      },
+      "files": {
+        "uni/notes/01JF00000000000000000000F3.md": "---\nid: 01JF00000000000000000000F3\nfolder: Courses\ncreated: 2026-12-03T09:00:00Z\nupdated: 2026-12-03T09:00:00Z\n---\n# Loose note\n"
+      },
+      "response": {
+        "workspace": "uni",
+        "id": "01JF00000000000000000000F3",
+        "title": "Loose note",
+        "excerpt": "",
+        "folder": "Courses",
+        "updated": {
+          "value": "2026-12-03T09:00:00Z",
+          "label": "3 Dec"
+        },
+        "checklist": null,
+        "conflict": false,
+        "actions": [
+          "edit",
+          "delete",
+          "move_workspace"
+        ],
+        "body": "# Loose note\n",
+        "blocks": [
+          {
+            "type": "heading",
+            "level": 1,
+            "content": [
+              {
+                "type": "text",
+                "text": "Loose note"
+              }
+            ]
+          }
+        ],
+        "plain": "Loose note",
+        "created": {
+          "value": "2026-12-03T09:00:00Z",
+          "label": "3 Dec"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "rename_folder",
+        "workspace": "uni",
+        "path": "Courses",
+        "new_path": "Study"
+      },
+      "files": {
+        "uni/settings.md": "---\nsort: priority\n---\n- Study\n- Study/Logic\n- Recipes\n- Recipes/Baking\n",
+        "uni/notes/01JF00000000000000000000F1.md": "---\nid: 01JF00000000000000000000F1\nfolder: Study/Logic\ncreated: 2026-12-01T09:00:00Z\nupdated: 2026-12-01T09:00:00Z\n---\n# Hoare logic\n",
+        "uni/notes/01JF00000000000000000000F3.md": "---\nid: 01JF00000000000000000000F3\nfolder: Study\ncreated: 2026-12-03T09:00:00Z\nupdated: 2026-12-03T09:00:00Z\n---\n# Loose note\n"
+      },
+      "response": {
+        "workspace": "uni",
+        "folders": [
+          {
+            "path": "Study",
+            "name": "Study",
+            "depth": 0,
+            "notes": 1
+          },
+          {
+            "path": "Study/Logic",
+            "name": "Logic",
+            "depth": 1,
+            "notes": 1
+          },
+          {
+            "path": "Recipes",
+            "name": "Recipes",
+            "depth": 0,
+            "notes": 0
+          },
+          {
+            "path": "Recipes/Baking",
+            "name": "Baking",
+            "depth": 1,
+            "notes": 1
+          },
+          {
+            "path": "Archive",
+            "name": "Archive",
+            "depth": 0,
+            "notes": 0
+          },
+          {
+            "path": "Archive/2025",
+            "name": "2025",
+            "depth": 1,
+            "notes": 1
+          }
+        ],
+        "notes": [
+          {
+            "id": "01JF00000000000000000000F9",
+            "title": "Bread",
+            "excerpt": "",
+            "folder": "Recipes/Baking",
+            "updated": {
+              "value": "2026-12-07T09:00:00Z",
+              "label": "10:00"
+            },
+            "checklist": null,
+            "conflict": false,
+            "actions": [
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000F3",
+            "title": "Loose note",
+            "excerpt": "",
+            "folder": "Study",
+            "updated": {
+              "value": "2026-12-03T09:00:00Z",
+              "label": "3 Dec"
+            },
+            "checklist": null,
+            "conflict": false,
+            "actions": [
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000F2",
+            "title": "Old exam",
+            "excerpt": "",
+            "folder": "Archive/2025",
+            "updated": {
+              "value": "2026-12-02T09:00:00Z",
+              "label": "2 Dec"
+            },
+            "checklist": null,
+            "conflict": false,
+            "actions": [
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000F1",
+            "title": "Hoare logic",
+            "excerpt": "",
+            "folder": "Study/Logic",
+            "updated": {
+              "value": "2026-12-01T09:00:00Z",
+              "label": "1 Dec"
+            },
+            "checklist": null,
+            "conflict": false,
+            "actions": [
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "op": "rename_folder",
+        "workspace": "uni",
+        "path": "Study",
+        "new_path": "Study/Inner"
+      },
+      "response": {
+        "error": {
+          "code": "invalid_argument"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "delete_folder",
+        "workspace": "uni",
+        "path": "Study"
+      },
+      "files": {
+        "uni/settings.md": "---\nsort: priority\n---\n- Recipes\n- Recipes/Baking\n",
+        "uni/notes/01JF00000000000000000000F1.md": "---\nid: 01JF00000000000000000000F1\ncreated: 2026-12-01T09:00:00Z\nupdated: 2026-12-01T09:00:00Z\n---\n# Hoare logic\n",
+        "uni/notes/01JF00000000000000000000F3.md": "---\nid: 01JF00000000000000000000F3\ncreated: 2026-12-03T09:00:00Z\nupdated: 2026-12-03T09:00:00Z\n---\n# Loose note\n"
+      },
+      "response": {
+        "workspace": "uni",
+        "folders": [
+          {
+            "path": "Recipes",
+            "name": "Recipes",
+            "depth": 0,
+            "notes": 0
+          },
+          {
+            "path": "Recipes/Baking",
+            "name": "Baking",
+            "depth": 1,
+            "notes": 1
+          },
+          {
+            "path": "Archive",
+            "name": "Archive",
+            "depth": 0,
+            "notes": 0
+          },
+          {
+            "path": "Archive/2025",
+            "name": "2025",
+            "depth": 1,
+            "notes": 1
+          }
+        ],
+        "notes": [
+          {
+            "id": "01JF00000000000000000000F9",
+            "title": "Bread",
+            "excerpt": "",
+            "folder": "Recipes/Baking",
+            "updated": {
+              "value": "2026-12-07T09:00:00Z",
+              "label": "10:00"
+            },
+            "checklist": null,
+            "conflict": false,
+            "actions": [
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000F3",
+            "title": "Loose note",
+            "excerpt": "",
+            "folder": null,
+            "updated": {
+              "value": "2026-12-03T09:00:00Z",
+              "label": "3 Dec"
+            },
+            "checklist": null,
+            "conflict": false,
+            "actions": [
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000F2",
+            "title": "Old exam",
+            "excerpt": "",
+            "folder": "Archive/2025",
+            "updated": {
+              "value": "2026-12-02T09:00:00Z",
+              "label": "2 Dec"
+            },
+            "checklist": null,
+            "conflict": false,
+            "actions": [
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000F1",
+            "title": "Hoare logic",
+            "excerpt": "",
+            "folder": null,
+            "updated": {
+              "value": "2026-12-01T09:00:00Z",
+              "label": "1 Dec"
+            },
+            "checklist": null,
+            "conflict": false,
+            "actions": [
+              "edit",
+              "delete",
+              "move_workspace"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "op": "set_folder",
+        "workspace": "uni",
+        "id": "01JF00000000000000000000F2",
+        "folder": null
+      },
+      "files": {
+        "uni/notes/01JF00000000000000000000F2.md": "---\nid: 01JF00000000000000000000F2\ncreated: 2026-12-02T09:00:00Z\nupdated: 2026-12-02T09:00:00Z\n---\n# Old exam\n"
+      },
+      "response": {
+        "workspace": "uni",
+        "id": "01JF00000000000000000000F2",
+        "title": "Old exam",
+        "excerpt": "",
+        "folder": null,
+        "updated": {
+          "value": "2026-12-02T09:00:00Z",
+          "label": "2 Dec"
+        },
+        "checklist": null,
+        "conflict": false,
+        "actions": [
+          "edit",
+          "delete",
+          "move_workspace"
+        ],
+        "body": "# Old exam\n",
+        "blocks": [
+          {
+            "type": "heading",
+            "level": 1,
+            "content": [
+              {
+                "type": "text",
+                "text": "Old exam"
+              }
+            ]
+          }
+        ],
+        "plain": "Old exam",
+        "created": {
+          "value": "2026-12-02T09:00:00Z",
+          "label": "2 Dec"
+        }
+      }
+    }
+  ]
+}

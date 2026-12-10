@@ -99,6 +99,7 @@ reported as an issue, and written back unchanged unless the field itself is bein
 | `priority` | todos | `low`, `medium` or `high` | written when a todo is created or its priority set; absent or invalid means `medium` |
 | `order` | todos | manual-order rank, see [Manual order](#manual-order) | no |
 | `snoozed_until` | todos | local date-time `YYYY-MM-DDTHH:MM` | no |
+| `folder` | notes | folder path, see [Folders](#folders); absent means the workspace itself | no |
 | `created` | all | RFC 3339 timestamp, written in UTC with second precision (`2026-12-07T09:00:00Z`) | written by the core |
 | `updated` | all | same format as `created` | written by the core |
 
@@ -205,11 +206,28 @@ attributes it to the item named before the first `.sync-conflict-`.
   example one that synced in during typing, first copies the current file to a conflict copy with device
   `LOCAL00`, then writes the edit. Both versions stay, and resolving works as for any other conflict.
 
+## Folders
+
+Notes can be sorted into folders inside their workspace. A folder path is one or more folder names joined by `/`
+(`Uni/Verification`); every name follows the [workspace name rules](#workspace-names). Folder names are case
+sensitive, but two folders whose paths differ only in case cannot be created or renamed into each other.
+
+- A note's `folder` field puts it in a folder. Readers treat an invalid path as absent and report it as an issue.
+- The folder list is the body of the workspace's `settings.md`: one `- <path>` line per folder, in display order.
+  It records folders that have no notes yet and the order of folders. Other lines are ignored.
+- The folders of a workspace are the listed paths, every `folder` used by its notes, and all their ancestors.
+  Siblings are shown in list order; folders that are not listed follow, by name (case-insensitive).
+- Moving a note into or out of a folder changes only its `folder` field and does not change `updated`.
+- Renaming a folder renames it and everything below it, in the list and in every note. A folder cannot move into
+  itself.
+- Deleting a folder removes it and everything below it from the list; their notes move to the deleted folder's
+  parent (or out of any folder). Notes are never deleted with a folder.
+
 ## Settings
 
-Settings are synced like items, so every device sorts and reminds the same way. A settings file has only front
-matter, in the same format and with the same rules as items (unknown lines kept, known fields first). A missing
-file, field or invalid value means the default.
+Settings are synced like items, so every device sorts and reminds the same way. A settings file has front matter in
+the same format and with the same rules as items (unknown lines kept, known fields first). A missing file, field or
+invalid value means the default. The body of a workspace's settings file is its [folder list](#folders).
 
 | File | Field | Value | Default |
 |---|---|---|---|
@@ -218,9 +236,11 @@ file, field or invalid value means the default.
 
 Workspace settings live in the workspace directory, so they move along when a workspace is renamed.
 
-Settings are not content: a conflict copy of a settings file (`settings.sync-conflict-*.md`) is ignored, and the
-core deletes the conflict copies next to a settings file whenever it writes that file. Syncthing keeps the most
-recently changed version as the current file, so the last change wins.
+Settings are not content: the fields of a conflict copy of a settings file (`settings.sync-conflict-*.md`) are
+ignored, and the core deletes the conflict copies next to a settings file whenever it writes that file. Syncthing
+keeps the most recently changed version as the current file, so the last change wins. Folder lists are the
+exception: the folders listed in conflict copies count as listed, and are added to the list before the copies are
+deleted, so a folder created on two devices at once is never lost.
 
 ## Deletion and history
 

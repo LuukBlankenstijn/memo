@@ -100,6 +100,26 @@ pub enum Request {
     AddNote {
         workspace: String,
         body: String,
+        #[serde(default)]
+        folder: Option<String>,
+    },
+    SetFolder {
+        workspace: String,
+        id: String,
+        folder: Option<String>,
+    },
+    CreateFolder {
+        workspace: String,
+        path: String,
+    },
+    RenameFolder {
+        workspace: String,
+        path: String,
+        new_path: String,
+    },
+    DeleteFolder {
+        workspace: String,
+        path: String,
     },
     EditNote {
         workspace: String,
@@ -234,6 +254,13 @@ impl Store {
                 workspace, &item, conflict, context,
             ))))
         };
+        let note_list = |workspace: &str| -> Result<Response> {
+            let loaded = self.load_all(workspace, Kind::Note)?;
+            let listed = self.folders(workspace)?;
+            Ok(Response::Notes(views::note_list(
+                workspace, loaded, &listed, context,
+            )))
+        };
         let workspaces = || -> Result<Response> {
             let summaries = self
                 .workspaces()?
@@ -329,17 +356,41 @@ impl Store {
                 self.move_todo(&workspace, &id, position as usize)?;
                 todo_list(&workspace)
             }
-            Request::Notes { workspace } => {
-                let loaded = self.load_all(&workspace, Kind::Note)?;
-                Ok(Response::Notes(views::note_list(
-                    &workspace, loaded, context,
-                )))
-            }
+            Request::Notes { workspace } => note_list(&workspace),
             Request::Note { workspace, id } => {
                 note(&workspace, self.load(&workspace, Kind::Note, &id)?)
             }
-            Request::AddNote { workspace, body } => {
-                note(&workspace, self.add_note(&workspace, &body)?)
+            Request::AddNote {
+                workspace,
+                body,
+                folder,
+            } => note(
+                &workspace,
+                self.add_note(&workspace, &body, folder.as_deref())?,
+            ),
+            Request::SetFolder {
+                workspace,
+                id,
+                folder,
+            } => note(
+                &workspace,
+                self.set_folder(&workspace, &id, folder.as_deref())?,
+            ),
+            Request::CreateFolder { workspace, path } => {
+                self.create_folder(&workspace, &path)?;
+                note_list(&workspace)
+            }
+            Request::RenameFolder {
+                workspace,
+                path,
+                new_path,
+            } => {
+                self.rename_folder(&workspace, &path, &new_path)?;
+                note_list(&workspace)
+            }
+            Request::DeleteFolder { workspace, path } => {
+                self.delete_folder(&workspace, &path)?;
+                note_list(&workspace)
             }
             Request::EditNote {
                 workspace,

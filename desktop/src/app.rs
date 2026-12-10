@@ -193,7 +193,7 @@ impl MemoApp {
     fn new_note(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.flush(cx);
         let Some(workspace) = self.current.clone() else { return };
-        match self.store.handle(Request::AddNote { workspace, body: String::new() }) {
+        match self.store.handle(Request::AddNote { workspace, body: String::new(), folder: None }) {
             Ok(Response::Note(note)) => {
                 self.load_notes();
                 self.open_note(note.row.id.clone(), window, cx);

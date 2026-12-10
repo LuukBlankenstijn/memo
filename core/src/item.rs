@@ -7,7 +7,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::frontmatter::{self, FrontMatter};
-use crate::rank;
+use crate::{folders, rank};
 
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -37,7 +37,7 @@ impl Kind {
                 "created",
                 "updated",
             ],
-            Kind::Note => &["id", "created", "updated"],
+            Kind::Note => &["id", "folder", "created", "updated"],
         }
     }
 }
@@ -143,6 +143,7 @@ pub struct Item {
     pub priority: Option<Priority>,
     pub order: Option<String>,
     pub snoozed_until: Option<DateTime>,
+    pub folder: Option<String>,
     pub created: Option<Timestamp>,
     pub updated: Option<Timestamp>,
     pub issues: Vec<String>,
@@ -188,6 +189,8 @@ impl Item {
             field("priority", &|v| parse_priority(v).map(drop));
             field("order", &|v| rank::normalize(v).map(drop));
             field("snoozed_until", &|v| parse_local(v).ok().map(drop));
+        } else {
+            field("folder", &|v| folders::is_valid(v).then_some(()));
         }
         let get = |key: &str| if todo { front.get(key) } else { None };
         Item {
@@ -198,6 +201,10 @@ impl Item {
             priority: get("priority").and_then(|v| parse_priority(&v)),
             order: get("order").and_then(|v| rank::normalize(&v).map(str::to_string)),
             snoozed_until: get("snoozed_until").and_then(|v| parse_local(&v).ok()),
+            folder: (!todo)
+                .then(|| front.get("folder"))
+                .flatten()
+                .filter(|v| folders::is_valid(v)),
             created: front.get("created").and_then(|v| v.parse().ok()),
             updated: front.get("updated").and_then(|v| v.parse().ok()),
             issues,
@@ -279,6 +286,14 @@ impl Item {
     pub fn set_snoozed_until(&mut self, until: Option<DateTime>) {
         self.snoozed_until = until;
         self.front.set("snoozed_until", until.map(format_local));
+    }
+
+    pub fn set_folder(&mut self, folder: Option<String>) {
+        match &folder {
+            Some(path) => self.front.set_text("folder", path),
+            None => self.front.set("folder", None),
+        }
+        self.folder = folder;
     }
 
     fn set_created(&mut self, now: Timestamp) {

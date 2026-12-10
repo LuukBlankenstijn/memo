@@ -662,6 +662,7 @@
         "id": "01JF00000000000000000000N1",
         "title": "Packing",
         "excerpt": "☐ socks ☑ charger",
+        "folder": null,
         "updated": {
           "value": "2026-12-07T09:05:00Z",
           "label": "10:05"
@@ -782,6 +783,7 @@
         "id": "01JF00000000000000000000N9",
         "title": "Fresh",
         "excerpt": "New note.",
+        "folder": null,
         "updated": {
           "value": "2026-12-07T09:05:00Z",
           "label": "10:05"
@@ -837,6 +839,7 @@
         "id": "01JF00000000000000000000N9",
         "title": "Fresh",
         "excerpt": "Edited.",
+        "folder": null,
         "updated": {
           "value": "2026-12-07T09:05:00Z",
           "label": "10:05"

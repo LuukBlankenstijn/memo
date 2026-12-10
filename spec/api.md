@@ -136,7 +136,11 @@ requests never carry them except to change them.
 | `move_todo` | `workspace`, `id`, `position` (0-based index among open todos in manual order) | TodoList |
 | `notes` | `workspace` | NoteList |
 | `note` | `workspace`, `id` | NoteDetail |
-| `add_note` | `workspace`, `body` | NoteDetail |
+| `add_note` | `workspace`, `body`, `folder` (optional) | NoteDetail |
+| `set_folder` | `workspace`, `id`, `folder` (`null`: out of any folder) | NoteDetail |
+| `create_folder` | `workspace`, `path` (missing ancestors are created too) | NoteList |
+| `rename_folder` | `workspace`, `path`, `new_path` (may move it under another folder) | NoteList |
+| `delete_folder` | `workspace`, `path` (its notes move to its parent) | NoteList |
 | `edit_note` | `workspace`, `id`, `body`, `base` (optional: the body the edit started from) | NoteDetail |
 | `set_check` | `workspace`, `id`, `index`, `checked` | NoteDetail |
 | `delete` | `workspace`, `kind`, `id` | `{"ok": true}` |
@@ -252,16 +256,23 @@ A TodoRow plus:
 ### NoteList, NoteRow, NoteDetail
 
 ```json
-{"workspace": "work", "notes": [NoteRow]}
+{"workspace": "work", "folders": [Folder], "notes": [NoteRow]}
 ```
 
-Notes are sorted by `updated`, newest first.
+Notes are sorted by `updated`, newest first. Folders come in display order, a parent before its children:
+
+```json
+{"path": "Uni/Verification", "name": "Verification", "depth": 1, "notes": 3}
+```
+
+`depth` is 0 for a top-level folder; `notes` counts the notes directly in the folder.
 
 ```json
 {
   "id": "01JF00000000000000000000N1",
   "title": "Shopping list",
   "excerpt": "For the weekend. ☐ milk ☑ bread ☐ cheese",
+  "folder": "Uni/Verification",
   "updated": Moment,
   "checklist": {"done": 1, "total": 3},
   "conflict": false,

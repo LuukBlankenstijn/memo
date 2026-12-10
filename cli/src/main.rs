@@ -548,7 +548,11 @@ fn run(store: &Store, command: Command) -> Result<(Response, String)> {
         Command::Note(NoteCommand::Add { workspace, text }) => {
             let body = note_body(text)?;
             note_done(
-                store.handle(Request::AddNote { workspace, body })?,
+                store.handle(Request::AddNote {
+                    workspace,
+                    body,
+                    folder: None,
+                })?,
                 "added ",
             )
         }

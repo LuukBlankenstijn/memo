@@ -68,7 +68,7 @@ fun NoteScreen(model: MemoViewModel, screen: Screen.Note) {
     fun save() {
         val text = body
         if (noteId == null) {
-            model.send(Request.AddNote(screen.workspace, text)) { response ->
+            model.send(Request.AddNote(screen.workspace, text, null)) { response ->
                 id = (response as? Response.Note)?.v1?.row?.id
                 editing = false
             }

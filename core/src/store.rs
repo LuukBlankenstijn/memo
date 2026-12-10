@@ -9,11 +9,10 @@ use crate::env::Environment;
 use crate::error::{Error, Result};
 use crate::item::{Due, Item, Kind, Priority};
 use crate::views::{self, Sort};
-use crate::{markdown, rank, settings};
+use crate::{folders, markdown, rank, settings};
 
 const CONFLICT_MARK: &str = ".sync-conflict-";
 const STALE_EDIT_DEVICE: &str = "LOCAL00";
-const MAX_NAME_LENGTH: usize = 64;
 const README: &str = include_str!("README.md");
 
 pub struct Store {
@@ -70,6 +69,113 @@ impl Store {
         settings::sort(&self.workspace_dir(workspace)?)
     }
 
+    pub fn folders(&self, workspace: &str) -> Result<Vec<String>> {
+        settings::folders(&self.workspace_dir(workspace)?)
+    }
+
+    pub fn create_folder(&self, workspace: &str, path: &str) -> Result<()> {
+        folders::check(path)?;
+        let mut list = self.folders(workspace)?;
+        let notes = self.load_all(workspace, Kind::Note)?;
+        let existing = folders::ordered(
+            &list,
+            notes.items.iter().filter_map(|item| item.folder.as_deref()),
+        );
+        if existing
+            .iter()
+            .any(|known| known.to_lowercase() == path.to_lowercase())
+        {
+            return Err(Error::AlreadyExists(format!("folder {path:?}")));
+        }
+        let mut ancestors = Vec::new();
+        let mut prefix = path;
+        while let Some(parent) = folders::parent(prefix) {
+            ancestors.push(parent.to_string());
+            prefix = parent;
+        }
+        ancestors.reverse();
+        ancestors.push(path.to_string());
+        folders::merge(&mut list, ancestors);
+        settings::set_folders(&self.workspace_dir(workspace)?, &list)
+    }
+
+    pub fn rename_folder(&self, workspace: &str, path: &str, new_path: &str) -> Result<()> {
+        folders::check(path)?;
+        folders::check(new_path)?;
+        if new_path != path && folders::is_within(new_path, path) {
+            return Err(Error::InvalidArgument(format!(
+                "folder {path:?} cannot move into itself"
+            )));
+        }
+        let list = self.folders(workspace)?;
+        let notes = self.load_all(workspace, Kind::Note)?;
+        let existing = folders::ordered(
+            &list,
+            notes.items.iter().filter_map(|item| item.folder.as_deref()),
+        );
+        if !existing.iter().any(|known| known == path) {
+            return Err(Error::NotFound(format!("folder {path:?}")));
+        }
+        let taken = existing.iter().any(|known| {
+            !folders::is_within(known, path) && known.to_lowercase() == new_path.to_lowercase()
+        });
+        if taken {
+            return Err(Error::AlreadyExists(format!("folder {new_path:?}")));
+        }
+        let list: Vec<String> = list
+            .into_iter()
+            .map(|known| {
+                if folders::is_within(&known, path) {
+                    folders::moved(&known, path, new_path)
+                } else {
+                    known
+                }
+            })
+            .collect();
+        settings::set_folders(&self.workspace_dir(workspace)?, &list)?;
+        for mut item in notes.items {
+            if let Some(folder) = item.folder.clone()
+                && folders::is_within(&folder, path)
+            {
+                item.set_folder(Some(folders::moved(&folder, path, new_path)));
+                self.save(workspace, &item)?;
+            }
+        }
+        Ok(())
+    }
+
+    pub fn delete_folder(&self, workspace: &str, path: &str) -> Result<()> {
+        folders::check(path)?;
+        let list: Vec<String> = self
+            .folders(workspace)?
+            .into_iter()
+            .filter(|known| !folders::is_within(known, path))
+            .collect();
+        settings::set_folders(&self.workspace_dir(workspace)?, &list)?;
+        let parent = folders::parent(path).map(str::to_string);
+        for mut item in self.load_all(workspace, Kind::Note)?.items {
+            if item
+                .folder
+                .as_deref()
+                .is_some_and(|folder| folders::is_within(folder, path))
+            {
+                item.set_folder(parent.clone());
+                self.save(workspace, &item)?;
+            }
+        }
+        Ok(())
+    }
+
+    pub fn set_folder(&self, workspace: &str, id: &str, folder: Option<&str>) -> Result<Item> {
+        if let Some(folder) = folder {
+            folders::check(folder)?;
+        }
+        let mut item = self.load(workspace, Kind::Note, id)?;
+        item.set_folder(folder.map(str::to_string));
+        self.save(workspace, &item)?;
+        Ok(item)
+    }
+
     pub fn set_sort(&self, workspace: &str, sort: Sort) -> Result<()> {
         settings::set_sort(&self.workspace_dir(workspace)?, sort)
     }
@@ -97,26 +203,10 @@ impl Store {
     }
 
     fn check_new_name(&self, name: &str, renaming: Option<&str>) -> Result<()> {
-        let invalid = |reason: &str| {
-            Err(Error::InvalidArgument(format!(
+        if let Some(reason) = folders::name_problem(name) {
+            return Err(Error::InvalidArgument(format!(
                 "workspace name {name:?} {reason}"
-            )))
-        };
-        let length = name.chars().count();
-        if length == 0 || length > MAX_NAME_LENGTH {
-            return invalid("must be 1 to 64 characters");
-        }
-        if name.trim() != name {
-            return invalid("has leading or trailing whitespace");
-        }
-        if name.starts_with(['.', '~']) {
-            return invalid("starts with . or ~");
-        }
-        if name
-            .chars()
-            .any(|c| c.is_control() || "/\\:*?\"<>|".contains(c))
-        {
-            return invalid("contains a character that is not allowed");
+            )));
         }
         let lower = name.to_lowercase();
         let taken = self.workspaces()?.into_iter().any(|existing| {
@@ -350,8 +440,14 @@ impl Store {
         Ok(())
     }
 
-    pub fn add_note(&self, workspace: &str, body: &str) -> Result<Item> {
-        self.create(workspace, Kind::Note, |item| item.set_note_body(body))
+    pub fn add_note(&self, workspace: &str, body: &str, folder: Option<&str>) -> Result<Item> {
+        if let Some(folder) = folder {
+            folders::check(folder)?;
+        }
+        self.create(workspace, Kind::Note, |item| {
+            item.set_note_body(body);
+            item.set_folder(folder.map(str::to_string));
+        })
     }
 
     pub fn edit_note(
@@ -629,7 +725,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path(), Box::new(crate::SystemEnvironment)).unwrap();
         store.create_workspace("w").unwrap();
-        let id = store.add_note("w", "first\n").unwrap().id;
+        let id = store.add_note("w", "first\n", None).unwrap().id;
         let conflicts = |store: &Store| match store.handle(crate::Request::Conflicts {
             workspace: "w".into(),
         }) {

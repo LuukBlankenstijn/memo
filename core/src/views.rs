@@ -6,6 +6,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::calendar::{self, DueStatus, SnoozeOption};
+use crate::folders;
 use crate::item::{Item, Kind, Priority, format_local, format_timestamp};
 use crate::markdown::{self, Block, Checklist};
 use crate::store::{ConflictCopy, Loaded};
@@ -168,7 +169,17 @@ pub struct TodoDetail {
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct NoteList {
     pub workspace: String,
+    pub folders: Vec<FolderView>,
     pub notes: Vec<NoteRow>,
+}
+
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+pub struct FolderView {
+    pub path: String,
+    pub name: String,
+    pub depth: u32,
+    pub notes: u32,
 }
 
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
@@ -177,6 +188,7 @@ pub struct NoteRow {
     pub id: String,
     pub title: String,
     pub excerpt: String,
+    pub folder: Option<String>,
     pub updated: Option<Moment>,
     pub checklist: Option<Checklist>,
     pub conflict: bool,
@@ -411,6 +423,7 @@ fn note_row(
         id: item.id.clone(),
         title: parsed.title(),
         excerpt: parsed.excerpt(),
+        folder: item.folder.clone(),
         updated: timestamp_moment(item.updated, context),
         checklist: (parsed.checklist.total > 0).then_some(parsed.checklist),
         conflict,
@@ -419,11 +432,32 @@ fn note_row(
     }
 }
 
-pub fn note_list(workspace: &str, loaded: Loaded, context: &Context) -> NoteList {
+pub fn note_list(
+    workspace: &str,
+    loaded: Loaded,
+    listed: &[String],
+    context: &Context,
+) -> NoteList {
     let mut items: Vec<&Item> = loaded.items.iter().collect();
     items.sort_by(|a, b| recently_updated_first(a, b));
+    let folders = folders::ordered(
+        listed,
+        items.iter().filter_map(|item| item.folder.as_deref()),
+    )
+    .into_iter()
+    .map(|path| FolderView {
+        name: folders::name(&path).to_string(),
+        depth: path.matches(folders::SEPARATOR).count() as u32,
+        notes: items
+            .iter()
+            .filter(|item| item.folder.as_deref() == Some(path.as_str()))
+            .count() as u32,
+        path,
+    })
+    .collect();
     NoteList {
         workspace: workspace.to_string(),
+        folders,
         notes: items
             .into_iter()
             .map(|item| {

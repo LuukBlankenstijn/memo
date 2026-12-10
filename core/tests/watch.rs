@@ -28,7 +28,7 @@ fn reports_item_and_workspace_changes() {
     store.create_workspace("ideas").unwrap();
     assert!(receiver.recv_timeout(WAIT).unwrap().workspaces);
 
-    store.add_note("ideas", "# Watched too").unwrap();
+    store.add_note("ideas", "# Watched too", None).unwrap();
     let changes = receiver.recv_timeout(WAIT).unwrap();
     assert_eq!(changes.changed, ["ideas"]);
 }

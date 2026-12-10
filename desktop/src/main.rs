@@ -37,7 +37,7 @@ fn main() {
             theme::init(cx);
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::centered(None, size(px(1180.), px(760.)), cx)),
-                app_id: Some("memo".into()),
+                app_id: Some("memo-desktop".into()),
                 ..Default::default()
             };
             gpui_kit::open_window(options, cx, move |window, cx| {

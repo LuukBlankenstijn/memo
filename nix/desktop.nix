@@ -25,7 +25,7 @@ let
     comment = "Notes and todos in workspaces, synced with Syncthing";
     exec = "memo-desktop";
     icon = "memo-desktop";
-    startupWMClass = "memo";
+    startupWMClass = "memo-desktop";
     categories = [
       "Office"
       "Utility"

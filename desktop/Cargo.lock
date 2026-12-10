@@ -3569,6 +3569,8 @@ checksum = "cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855"
 dependencies = [
  "equivalent",
  "hashbrown 0.17.2",
+ "serde",
+ "serde_core",
 ]
 
 [[package]]
@@ -4173,9 +4175,19 @@ dependencies = [
  "gpui-kit-markdown-editor",
  "jiff 1.1.1",
  "memo-core",
+ "memo-tokens",
  "ratex-gpui",
  "ratex-layout",
  "ratex-parser",
+]
+
+[[package]]
+name = "memo-tokens"
+version = "0.1.12"
+dependencies = [
+ "indexmap",
+ "serde",
+ "toml 1.2.3+spec-1.1.0",
 ]
 
 [[package]]

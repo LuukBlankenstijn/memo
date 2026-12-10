@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -23,24 +23,41 @@ pub enum Layout {
     Switch,
 }
 
-fn layout_file() -> Option<std::path::PathBuf> {
+fn config_file(name: &str) -> Option<std::path::PathBuf> {
     let config = std::env::var_os("XDG_CONFIG_HOME")
         .map(std::path::PathBuf::from)
         .or_else(|| {
             std::env::var_os("HOME").map(|home| std::path::PathBuf::from(home).join(".config"))
         })?;
-    Some(config.join("memo").join("desktop-layout"))
+    Some(config.join("memo").join(name))
+}
+
+fn read_config(name: &str) -> Option<String> {
+    std::fs::read_to_string(config_file(name)?).ok()
+}
+
+fn write_config(name: &str, value: &str) -> Result<(), String> {
+    let path = config_file(name).ok_or("no config directory")?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
+    }
+    std::fs::write(&path, value).map_err(|error| error.to_string())
 }
 
 fn load_layout() -> Layout {
-    match layout_file()
-        .and_then(|path| std::fs::read_to_string(path).ok())
-        .as_deref()
-        .map(str::trim)
-    {
-        Some("switch") => Layout::Switch,
-        _ => Layout::Sidebar,
+    match read_config("desktop-layout").as_deref().map(str::trim) {
+        Some("sidebar") => Layout::Sidebar,
+        _ => Layout::Switch,
     }
+}
+
+fn load_collapsed() -> BTreeSet<(String, String)> {
+    read_config("desktop-collapsed")
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| line.split_once('\t'))
+        .map(|(workspace, path)| (workspace.to_string(), path.to_string()))
+        .collect()
 }
 
 #[derive(Clone, PartialEq)]
@@ -112,6 +129,7 @@ pub struct MemoApp {
     pub todos: Option<TodoList>,
     pub show_done: bool,
     pub layout: Layout,
+    pub collapsed: BTreeSet<(String, String)>,
     pub open_todo: Option<crate::todos::OpenTodo>,
     pub open: Option<OpenNote>,
     pub inline: Option<Inline>,
@@ -165,6 +183,7 @@ impl MemoApp {
             todos: None,
             show_done: false,
             layout: load_layout(),
+            collapsed: load_collapsed(),
             open_todo: None,
             open: None,
             inline: None,
@@ -655,18 +674,34 @@ impl MemoApp {
 
     pub fn set_layout(&mut self, layout: Layout, cx: &mut Context<Self>) {
         self.layout = layout;
-        if let Some(path) = layout_file() {
-            let value = if layout == Layout::Switch {
-                "switch\n"
-            } else {
-                "sidebar\n"
-            };
-            if let Some(dir) = path.parent() {
-                std::fs::create_dir_all(dir).ok();
-            }
-            if let Err(error) = std::fs::write(&path, value) {
-                self.error = Some(format!("Could not save the layout: {error}").into());
-            }
+        let value = if layout == Layout::Switch {
+            "switch\n"
+        } else {
+            "sidebar\n"
+        };
+        if let Err(error) = write_config("desktop-layout", value) {
+            self.error = Some(format!("Could not save the layout: {error}").into());
+        }
+        cx.notify();
+    }
+
+    pub fn is_collapsed(&self, workspace: &str, path: &str) -> bool {
+        self.collapsed
+            .contains(&(workspace.to_string(), path.to_string()))
+    }
+
+    pub fn toggle_folder(&mut self, workspace: &str, path: &str, cx: &mut Context<Self>) {
+        let key = (workspace.to_string(), path.to_string());
+        if !self.collapsed.remove(&key) {
+            self.collapsed.insert(key);
+        }
+        let value: String = self
+            .collapsed
+            .iter()
+            .map(|(workspace, path)| format!("{workspace}\t{path}\n"))
+            .collect();
+        if let Err(error) = write_config("desktop-collapsed", &value) {
+            self.error = Some(format!("Could not save the folder state: {error}").into());
         }
         cx.notify();
     }

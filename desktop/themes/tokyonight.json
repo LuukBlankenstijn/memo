@@ -41,7 +41,7 @@
         "base.green": "#9ece6a",
         "base.yellow": "#e0af68",
         "base.blue": "#7aa2f7",
-        "base.magenta": "#565f89",
+        "base.magenta": "#bb9af7",
         "base.cyan": "#7dcfff"
       },
       "highlight": {
@@ -315,7 +315,7 @@
         "base.green": "#c3e88d",
         "base.yellow": "#ffc777",
         "base.blue": "#82aaff",
-        "base.magenta": "#6e738d",
+        "base.magenta": "#c099ff",
         "base.cyan": "#86e1fc"
       },
       "highlight": {

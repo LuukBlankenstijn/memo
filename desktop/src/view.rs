@@ -14,6 +14,7 @@ use crate::app::{DraggedNote, Layout, MemoApp, Naming, Place, Section};
 const SIDEBAR_WIDTH: f32 = 230.;
 const LIST_WIDTH: f32 = 310.;
 const INDENT: f32 = 14.;
+const EXPANDER: f32 = 14.;
 
 fn icon_button(
     id: impl Into<ElementId>,
@@ -41,6 +42,7 @@ struct SidebarRow {
     count: Option<u32>,
     selected: bool,
     depth: u32,
+    expander: Option<AnyElement>,
 }
 
 fn sidebar_row(row: SidebarRow, cx: &App) -> Stateful<Div> {
@@ -52,11 +54,17 @@ fn sidebar_row(row: SidebarRow, cx: &App) -> Stateful<Div> {
         count,
         selected,
         depth,
+        expander,
     } = row;
+    let indent = 8. + depth as f32 * INDENT;
     h_flex()
         .id(id)
         .gap_2()
-        .pl(px(8. + depth as f32 * INDENT))
+        .pl(px(if expander.is_some() {
+            (indent - EXPANDER - 8.).max(2.)
+        } else {
+            indent
+        }))
         .pr_2()
         .py_1()
         .rounded_md()
@@ -68,6 +76,7 @@ fn sidebar_row(row: SidebarRow, cx: &App) -> Stateful<Div> {
         .when(!selected, |row| {
             row.hover(|row| row.bg(theme.sidebar_accent.opacity(0.5)))
         })
+        .children(expander)
         .child(Icon::new(icon).small().text_color(if selected {
             theme.primary
         } else {
@@ -104,10 +113,61 @@ impl MemoApp {
         matches!(&self.inline, Some(inline) if matches!(&inline.naming, Naming::RenameFolder { workspace: w, path: p } if w == workspace && p == path))
     }
 
+    fn mode_switch(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        let todos = self.is_todo_place();
+        let mut switch = h_flex()
+            .mx_3()
+            .mb_3()
+            .p(px(3.))
+            .gap(px(3.))
+            .rounded_lg()
+            .bg(theme.sidebar_accent.opacity(0.6));
+        for (label, icon, to_todos) in [
+            ("Notes", IconName::Notebook, false),
+            ("Todos", IconName::ListTodo, true),
+        ] {
+            let active = todos == to_todos;
+            switch = switch.child(
+                h_flex()
+                    .id(SharedString::from(format!("mode-{label}")))
+                    .flex_1()
+                    .justify_center()
+                    .gap_1p5()
+                    .py_1()
+                    .rounded_md()
+                    .text_sm()
+                    .when(active, |segment| {
+                        segment
+                            .bg(theme.background)
+                            .shadow_xs()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(theme.foreground)
+                    })
+                    .when(!active, |segment| {
+                        segment
+                            .text_color(theme.muted_foreground)
+                            .hover(|segment| segment.text_color(theme.sidebar_foreground))
+                    })
+                    .child(Icon::new(icon).small().text_color(if active {
+                        theme.primary
+                    } else {
+                        theme.muted_foreground
+                    }))
+                    .child(label)
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.switch_mode(to_todos, window, cx)
+                    })),
+            );
+        }
+        switch
+    }
+
     fn folder_row(
         &self,
         workspace: &str,
         folder: &FolderView,
+        children: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         if self.renaming(workspace, &folder.path) {
@@ -132,6 +192,34 @@ impl MemoApp {
         let (menu_workspace, menu_path) = (workspace.to_string(), folder.path.clone());
         let entity = cx.entity().downgrade();
         let drop_color = cx.theme().drop_target;
+        let collapsed = self.is_collapsed(workspace, &folder.path);
+        let (toggle_workspace, toggle_path) = (workspace.to_string(), folder.path.clone());
+        let expander = div()
+            .id(SharedString::from(format!(
+                "fold-{workspace}-{}",
+                folder.path
+            )))
+            .w(px(EXPANDER))
+            .flex()
+            .justify_center()
+            .when(children, |expander| {
+                expander
+                    .rounded_sm()
+                    .hover(|expander| expander.bg(cx.theme().list_hover))
+                    .child(
+                        Icon::new(if collapsed {
+                            IconName::ChevronRight
+                        } else {
+                            IconName::ChevronDown
+                        })
+                        .xsmall()
+                        .text_color(cx.theme().muted_foreground),
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        this.toggle_folder(&toggle_workspace, &toggle_path, cx);
+                    }))
+            });
         sidebar_row(
             SidebarRow {
                 id: format!("folder-{workspace}-{}", folder.path).into(),
@@ -140,6 +228,7 @@ impl MemoApp {
                 count: Some(folder.notes),
                 selected,
                 depth: folder.depth + 1,
+                expander: Some(expander.into_any_element()),
             },
             cx,
         )
@@ -229,6 +318,7 @@ impl MemoApp {
                         count: Some(workspace.open),
                         selected,
                         depth: 0,
+                        expander: None,
                     },
                     cx,
                 )
@@ -303,6 +393,7 @@ impl MemoApp {
                             count: all,
                             selected: selected_notes,
                             depth: 0,
+                            expander: None,
                         },
                         cx,
                     )
@@ -332,8 +423,19 @@ impl MemoApp {
             if self.naming_here(&name, None) {
                 section = section.children(self.naming_row(1));
             }
-            for folder in list.map(|list| list.folders.as_slice()).unwrap_or_default() {
-                section = section.child(self.folder_row(&name, folder, cx));
+            let folders = list.map(|list| list.folders.as_slice()).unwrap_or_default();
+            for (index, folder) in folders.iter().enumerate() {
+                let hidden = folder
+                    .path
+                    .match_indices('/')
+                    .any(|(end, _)| self.is_collapsed(&name, &folder.path[..end]));
+                if hidden {
+                    continue;
+                }
+                let children = folders
+                    .get(index + 1)
+                    .is_some_and(|next| next.path.starts_with(&format!("{}/", folder.path)));
+                section = section.child(self.folder_row(&name, folder, children, cx));
                 if self.naming_here(&name, Some(&folder.path)) {
                     section = section.children(self.naming_row(folder.depth + 2));
                 }
@@ -349,6 +451,7 @@ impl MemoApp {
                             count: Some(workspace.open),
                             selected: selected_todos,
                             depth: 0,
+                            expander: None,
                         },
                         cx,
                     )
@@ -364,6 +467,9 @@ impl MemoApp {
         } else {
             sections
         };
+        let body = v_flex()
+            .when(switch, |body| body.child(self.mode_switch(cx)))
+            .child(body);
         let layout = self.layout;
         let entity = cx.entity().downgrade();
         let creating_workspace =
@@ -761,12 +867,7 @@ impl MemoApp {
 impl Render for MemoApp {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        let (background, foreground, danger, border) = (
-            theme.background,
-            theme.foreground,
-            theme.danger,
-            theme.border,
-        );
+        let (background, foreground, danger) = (theme.background, theme.foreground, theme.danger);
         let todos = self.is_todo_place() && self.results.is_none();
         let mut body = h_flex().flex_1().min_h_0().w_full().child(self.sidebar(cx));
         body = if todos {
@@ -775,35 +876,11 @@ impl Render for MemoApp {
         } else {
             body.child(self.note_list(cx)).child(self.editor(cx))
         };
-        let mut root = v_flex().size_full().bg(background).text_color(foreground);
-        if self.layout == Layout::Switch {
-            let mut switch = h_flex().gap_1();
-            for (label, icon, to_todos) in [
-                ("Notes", IconName::Notebook, false),
-                ("Todos", IconName::ListTodo, true),
-            ] {
-                switch = switch.child(
-                    Button::new(SharedString::from(format!("mode-{label}")))
-                        .small()
-                        .icon(Icon::new(icon))
-                        .label(label)
-                        .when(todos == to_todos, |button| button.primary())
-                        .when(todos != to_todos, |button| button.ghost())
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.switch_mode(to_todos, window, cx)
-                        })),
-                );
-            }
-            root = root.child(
-                h_flex()
-                    .px_3()
-                    .py_2()
-                    .border_b_1()
-                    .border_color(border)
-                    .child(switch),
-            );
-        }
-        let mut root = root.child(body);
+        let mut root = v_flex()
+            .size_full()
+            .bg(background)
+            .text_color(foreground)
+            .child(body);
         if let Some(error) = &self.error {
             root = root.child(
                 div()

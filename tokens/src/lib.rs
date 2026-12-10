@@ -41,6 +41,12 @@ pub struct Tokens {
 #[serde(try_from = "String")]
 pub struct Role(String);
 
+impl Role {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 impl TryFrom<String> for Role {
     type Error = String;
 

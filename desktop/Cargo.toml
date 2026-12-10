@@ -18,6 +18,7 @@ ratex-gpui = { version = "0.4", default-features = false }
 ratex-layout = "0.1"
 ratex-parser = "0.1"
 memo-core = { path = "../core" }
+memo-tokens = { path = "../tokens" }
 
 [patch.crates-io]
 gpui-kit-markdown-editor = { path = "vendor/gpui-kit-markdown-editor" }

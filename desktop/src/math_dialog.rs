@@ -46,7 +46,7 @@ impl MathDialog {
         Some(if self.display {
             format!("$$\n{source}\n$$")
         } else {
-            format!("${source}$")
+            format!("${source}$ ")
         })
     }
 }

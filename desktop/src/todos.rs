@@ -1,3 +1,4 @@
+use std::sync::LazyLock;
 use std::time::Duration;
 
 use gpui_kit::assets::IconName;
@@ -56,24 +57,73 @@ impl Render for DraggedTodo {
     }
 }
 
+static TOKENS: LazyLock<memo_tokens::Tokens> = LazyLock::new(|| {
+    memo_tokens::parse(include_str!("../../tokens/tokens.toml")).expect("bundled tokens parse")
+});
+
+fn token_color(group: &str, name: &str, cx: &App) -> Hsla {
+    let theme = cx.theme();
+    let role = TOKENS
+        .color
+        .get(group)
+        .and_then(|roles| roles.get(name))
+        .map(memo_tokens::Role::as_str);
+    match role {
+        Some("error") => theme.red,
+        Some("primary") => theme.blue,
+        Some("tertiary") => theme.magenta,
+        Some("on_surface_variant") => theme.foreground.opacity(0.7),
+        Some("outline_variant") => theme.muted_foreground,
+        _ => theme.foreground,
+    }
+}
+
 pub fn priority_color(priority: Priority, cx: &App) -> Hsla {
-    match priority {
-        Priority::High => cx.theme().red,
-        Priority::Medium => cx.theme().magenta,
-        Priority::Low => cx.theme().blue,
+    let name = match priority {
+        Priority::High => "high",
+        Priority::Medium => "medium",
+        Priority::Low => "low",
+    };
+    token_color("priority", name, cx)
+}
+
+fn done_color(cx: &App) -> Hsla {
+    token_color("text", "done", cx)
+}
+
+fn status_color(status: Option<DueStatus>, cx: &App) -> Hsla {
+    let name = match status {
+        Some(DueStatus::Overdue) => "overdue",
+        Some(DueStatus::Today) => "today",
+        Some(DueStatus::Tomorrow) => "tomorrow",
+        Some(DueStatus::Upcoming) => "upcoming",
+        Some(DueStatus::Later) => "later",
+        None => return done_color(cx),
+    };
+    token_color("status", name, cx)
+}
+
+fn due_pill(
+    label: impl Into<SharedString>,
+    status: Option<DueStatus>,
+    done: bool,
+    cx: &App,
+) -> Div {
+    let urgent = matches!(
+        status,
+        Some(DueStatus::Overdue | DueStatus::Today | DueStatus::Tomorrow)
+    );
+    match (done, urgent) {
+        (false, true) => {
+            let color = status_color(status, cx);
+            pill(label, color, color.opacity(0.15))
+        }
+        (false, false) => pill(label, status_color(status, cx), cx.theme().secondary),
+        (true, _) => pill(label, done_color(cx), cx.theme().secondary.opacity(0.5)),
     }
 }
 
-pub fn status_color(status: Option<DueStatus>, cx: &App) -> Hsla {
-    match status {
-        Some(DueStatus::Overdue) => cx.theme().red,
-        Some(DueStatus::Today) => cx.theme().blue,
-        Some(DueStatus::Tomorrow) => cx.theme().magenta,
-        _ => cx.theme().muted_foreground,
-    }
-}
-
-pub fn pill(text: impl Into<SharedString>, color: Hsla) -> Div {
+fn pill(text: impl Into<SharedString>, color: Hsla, background: Hsla) -> Div {
     div()
         .px_2()
         .py_0p5()
@@ -81,27 +131,33 @@ pub fn pill(text: impl Into<SharedString>, color: Hsla) -> Div {
         .text_xs()
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(color)
-        .bg(color.opacity(0.15))
+        .bg(background)
         .child(text.into())
 }
 
-fn chip(id: impl Into<ElementId>, selected: bool, cx: &App) -> Stateful<Div> {
+fn chip(id: impl Into<ElementId>, selected: bool, tint: Option<Hsla>, cx: &App) -> Stateful<Div> {
     let theme = cx.theme();
-    h_flex()
+    let chip = h_flex()
         .id(id)
         .gap_1p5()
         .px_3()
         .py_1()
         .rounded_full()
-        .text_sm()
-        .when(selected, |chip| {
-            chip.bg(theme.secondary_active)
-                .font_weight(FontWeight::SEMIBOLD)
-        })
-        .when(!selected, |chip| {
-            chip.bg(theme.secondary)
-                .hover(|chip| chip.bg(theme.secondary_hover))
-        })
+        .text_sm();
+    match (selected, tint) {
+        (true, Some(tint)) => chip
+            .bg(tint.opacity(0.18))
+            .text_color(tint)
+            .font_weight(FontWeight::SEMIBOLD),
+        (true, None) => chip
+            .bg(theme.primary.opacity(0.18))
+            .text_color(theme.primary)
+            .font_weight(FontWeight::SEMIBOLD),
+        (false, _) => chip
+            .bg(theme.secondary)
+            .text_color(theme.foreground.opacity(0.7))
+            .hover(|chip| chip.bg(theme.secondary_hover).text_color(theme.foreground)),
+    }
 }
 
 fn section_label(text: &'static str, cx: &App) -> Div {
@@ -366,7 +422,7 @@ impl MemoApp {
             IconName::Square
         };
         let check_color = if row.done {
-            theme.muted_foreground
+            done_color(cx)
         } else {
             priority_color(row.priority, cx)
         };
@@ -433,7 +489,7 @@ impl MemoApp {
                     .truncate()
                     .text_sm()
                     .when(row.done, |text| {
-                        text.line_through().text_color(theme.muted_foreground)
+                        text.line_through().text_color(done_color(cx))
                     })
                     .child(row.text.clone())
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -455,14 +511,7 @@ impl MemoApp {
                     .snoozed_until
                     .as_ref()
                     .map_or(due.label.clone(), |snoozed| snoozed.label.clone());
-                item.child(pill(
-                    label,
-                    if row.done {
-                        theme.muted_foreground
-                    } else {
-                        status_color(due.status, cx)
-                    },
-                ))
+                item.child(due_pill(label, due.status, row.done, cx))
             })
             .context_menu(move |menu, _, _| {
                 let mut menu = menu;
@@ -547,6 +596,7 @@ impl MemoApp {
                 chip(
                     SharedString::from(format!("sort-{label}")),
                     sort == choice,
+                    None,
                     cx,
                 )
                 .text_xs()
@@ -705,7 +755,11 @@ impl MemoApp {
 
         let header = h_flex()
             .gap_2()
-            .child(pill(open.workspace.clone(), theme.muted_foreground))
+            .child(pill(
+                open.workspace.clone(),
+                theme.foreground.opacity(0.7),
+                theme.secondary,
+            ))
             .child(div().flex_1())
             .when(!targets.is_empty(), |header| {
                 let (workspace, id, entity) = (workspace.clone(), id.clone(), entity.clone());
@@ -785,12 +839,13 @@ impl MemoApp {
                 chip(
                     SharedString::from(format!("priority-{label}")),
                     row.priority == priority,
+                    Some(priority_color(priority, cx)),
                     cx,
                 )
                 .child(
                     div()
-                        .size_2p5()
-                        .rounded_sm()
+                        .size_2()
+                        .rounded_full()
                         .bg(priority_color(priority, cx)),
                 )
                 .child(label)
@@ -847,41 +902,49 @@ impl MemoApp {
                 )
             });
 
-        let mut parts =
-            v_flex()
-                .gap_4()
-                .child(header)
-                .child(Input::new(&open.text).large().appearance(false).text_xl())
-                .child(
-                    v_flex()
-                        .gap_1p5()
-                        .child(section_label("Details", cx))
-                        .child(
-                            div().min_h(px(96.)).rounded_lg().bg(theme.secondary).child(
-                                BlockEditor::new(&open.details).min_h(px(96.)).px_3().py_2(),
-                            ),
-                        ),
-                )
-                .child(
-                    v_flex()
-                        .gap_1p5()
-                        .child(section_label("Priority", cx))
-                        .child(priorities),
-                )
-                .child(
-                    v_flex()
-                        .gap_1p5()
-                        .child(section_label("Due", cx))
-                        .child(due_row)
-                        .when_some(row.due.as_ref(), |section, due| {
-                            section.child(
-                                div()
-                                    .text_xs()
-                                    .text_color(status_color(due.status, cx))
-                                    .child(due.label.clone()),
-                            )
-                        }),
-                );
+        let mut parts = v_flex()
+            .gap_4()
+            .child(header)
+            .child(Input::new(&open.text).large().appearance(false).text_xl())
+            .child(
+                v_flex()
+                    .gap_1p5()
+                    .child(section_label("Details", cx))
+                    .child(
+                        div()
+                            .min_h(px(96.))
+                            .rounded_lg()
+                            .border_1()
+                            .border_color(theme.border)
+                            .bg(theme.secondary.opacity(0.5))
+                            .child(BlockEditor::new(&open.details).min_h(px(96.)).px_3().py_2()),
+                    ),
+            )
+            .child(
+                v_flex()
+                    .gap_1p5()
+                    .child(section_label("Priority", cx))
+                    .child(priorities),
+            )
+            .child(
+                v_flex()
+                    .gap_1p5()
+                    .child(section_label("Due", cx))
+                    .child(due_row)
+                    .when_some(row.due.as_ref(), |section, due| {
+                        section.child(
+                            div()
+                                .text_xs()
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(if row.done {
+                                    done_color(cx)
+                                } else {
+                                    status_color(due.status, cx)
+                                })
+                                .child(due.label.clone()),
+                        )
+                    }),
+            );
 
         if !row.done && row.due.is_some() && !detail.snooze_options.is_empty() {
             let title = row
@@ -897,9 +960,14 @@ impl MemoApp {
                     chip(
                         SharedString::from(format!("snooze-{}", option.label)),
                         false,
+                        None,
                         cx,
                     )
-                    .child(Icon::new(IconName::AlarmClock).xsmall())
+                    .child(
+                        Icon::new(IconName::AlarmClock)
+                            .xsmall()
+                            .text_color(theme.primary),
+                    )
                     .child(option.label.clone())
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.todo_request(

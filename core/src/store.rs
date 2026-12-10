@@ -374,11 +374,28 @@ impl Store {
 
     fn keep_conflict_copy(&self, workspace: &str, kind: Kind, id: &str) -> Result<()> {
         let path = self.item_path(workspace, kind, id)?;
+        let content = fs::read(&path).map_err(Error::io(&path))?;
         let stamp = self.env.now().datetime().strftime("%Y%m%d-%H%M%S");
-        let copy =
-            path.with_file_name(format!("{id}{CONFLICT_MARK}{stamp}-{STALE_EDIT_DEVICE}.md"));
-        fs::copy(&path, &copy).map_err(Error::io(&copy))?;
-        Ok(())
+        let mut attempt = 1;
+        loop {
+            let suffix = if attempt == 1 {
+                String::new()
+            } else {
+                format!("-{attempt}")
+            };
+            let copy = path.with_file_name(format!(
+                "{id}{CONFLICT_MARK}{stamp}-{STALE_EDIT_DEVICE}{suffix}.md"
+            ));
+            match fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&copy)
+            {
+                Ok(mut file) => return file.write_all(&content).map_err(Error::io(&copy)),
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => attempt += 1,
+                Err(error) => return Err(Error::io(&copy)(error)),
+            }
+        }
     }
 
     pub fn set_check(
@@ -635,6 +652,13 @@ mod tests {
         assert_eq!(found[0].copies.len(), 1);
         assert_eq!(found[0].copies[0].device, STALE_EDIT_DEVICE);
         assert_eq!(found[0].copies[0].version.body, "from the phone\n");
+        store
+            .edit_note("w", &id, "desktop again\n", Some("first\n"))
+            .unwrap();
+        store
+            .edit_note("w", &id, "and again\n", Some("first\n"))
+            .unwrap();
+        assert_eq!(conflicts(&store)[0].copies.len(), 3);
     }
 
     #[test]

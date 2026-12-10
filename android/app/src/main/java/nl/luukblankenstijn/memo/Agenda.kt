@@ -24,7 +24,7 @@ import memo.core.TodoRow
 object Agenda {
     private const val ACCOUNT = CalendarAccount.NAME
     private const val ACCOUNT_TYPE = CalendarAccount.TYPE
-    private const val TIMED_MINUTES = 15L
+    private const val TIMED_MINUTES = 1L
     private val colors = listOf(0xFF4E70C2, 0xFFE55561, 0xFF4C663B, 0xFF85539C, 0xFFD08A2E, 0xFF2E8C8C).map { it.toInt() }
 
     var enabled by mutableStateOf(false)

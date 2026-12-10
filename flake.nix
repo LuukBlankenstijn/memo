@@ -186,6 +186,33 @@
               dbus
             ];
           };
+          desktop =
+            let
+              rust =
+                (import nixpkgs {
+                  inherit (pkgs.stdenv.hostPlatform) system;
+                  overlays = [ rust-overlay.overlays.default ];
+                }).rust-bin.beta.latest.default;
+              libraries = with pkgs; [
+                wayland
+                libxkbcommon
+                vulkan-loader
+                libxcb
+                libx11
+                fontconfig
+                freetype
+              ];
+            in
+            pkgs.mkShell {
+              packages = with pkgs; [
+                rust
+                pkg-config
+                xvfb-run
+                mesa
+              ];
+              buildInputs = libraries;
+              LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath libraries;
+            };
         }
         // pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
           android = (android pkgs).shell;

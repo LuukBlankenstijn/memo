@@ -23,7 +23,7 @@ struct Typeset {
     ascent: f32,
 }
 
-type Key = (String, u32, u32, bool);
+type Key = (String, u32, u32, [u32; 4]);
 
 static CACHE: LazyLock<Mutex<HashMap<Key, Option<Typeset>>>> = LazyLock::new(Mutex::default);
 
@@ -32,7 +32,7 @@ fn typeset(source: &str, font_size: f32, dpr: f32, color: Hsla) -> Option<Typese
         source.to_string(),
         font_size.to_bits(),
         dpr.to_bits(),
-        color.l > 0.5,
+        [color.h, color.s, color.l, color.a].map(f32::to_bits),
     );
     if let Some(found) = CACHE.lock().ok()?.get(&key) {
         return found.clone();

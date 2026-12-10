@@ -23,7 +23,7 @@ pub enum Layout {
     Switch,
 }
 
-fn config_file(name: &str) -> Option<std::path::PathBuf> {
+pub fn config_file(name: &str) -> Option<std::path::PathBuf> {
     let config = std::env::var_os("XDG_CONFIG_HOME")
         .map(std::path::PathBuf::from)
         .or_else(|| {

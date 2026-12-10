@@ -68,6 +68,10 @@ fn token_color(group: &str, name: &str, cx: &App) -> Hsla {
         .get(group)
         .and_then(|roles| roles.get(name))
         .map(memo_tokens::Role::as_str);
+    if let Some(color) = role.and_then(|role| cx.try_global::<crate::theme::Palette>()?.color(role))
+    {
+        return color;
+    }
     match role {
         Some("error") => theme.red,
         Some("primary") => theme.blue,

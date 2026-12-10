@@ -48,8 +48,7 @@ struct Reveal {
     block: BlockId,
     span: Range<usize>,
     inline: bool,
-    original: Option<String>,
-    origin: Option<BlockId>,
+    formula: Option<String>,
     text: String,
     revision: u64,
 }
@@ -230,8 +229,7 @@ impl MathEditing {
                 block: head.block,
                 span: 0..text.len(),
                 inline: false,
-                original: None,
-                origin: None,
+                formula: Some(format!("$$\n{}\n$$", text.trim_end_matches('\n'))),
                 text,
                 revision,
             });
@@ -247,10 +245,9 @@ impl MathEditing {
         if let Some(span) = span {
             self.reveal = Some(Reveal {
                 block: head.block,
+                formula: text.get(span.clone()).map(str::to_string),
                 span,
                 inline: true,
-                original: None,
-                origin: None,
                 text,
                 revision,
             });
@@ -412,8 +409,7 @@ impl MathEditing {
             block,
             span,
             inline: true,
-            original: Some(source),
-            origin: None,
+            formula: Some(source),
             text,
             revision: self.editor.read(cx).revision(),
         });
@@ -446,8 +442,7 @@ impl MathEditing {
             block: code,
             span: 0..body.len(),
             inline: false,
-            original: Some(body.clone()),
-            origin: Some(block),
+            formula: Some(source.to_string()),
             text: body,
             revision: self.editor.read(cx).revision(),
         });
@@ -477,13 +472,17 @@ impl MathEditing {
             return;
         };
         let pristine = self.editor.read(cx).revision() == reveal.revision;
+        let restored = pristine
+            && reveal
+                .formula
+                .as_deref()
+                .is_some_and(|formula| self.undo_to(&reveal, formula, cx));
         if reveal.inline {
             let Some(raw) = text.get(reveal.span.clone()).map(str::to_string) else {
                 return;
             };
             let start = reveal.span.start;
-            let new_len = if pristine && reveal.original.as_deref() == Some(raw.as_str()) {
-                self.editor.update(cx, |editor, cx| editor.undo(cx));
+            let new_len = if restored {
                 ATOM_LEN
             } else {
                 self.select(Self::text_range(reveal.block, reveal.span.clone()), cx);
@@ -514,15 +513,7 @@ impl MathEditing {
             self.select(restored, cx);
         } else {
             let body = text.trim_end_matches('\n');
-            if pristine && reveal.original.as_deref() == Some(body) {
-                let origin = reveal.origin;
-                for _ in 0..2 {
-                    self.editor.update(cx, |editor, cx| editor.undo(cx));
-                    if origin.is_some_and(|block| self.custom(block, 0, cx).is_some()) {
-                        break;
-                    }
-                }
-            } else {
+            if !restored {
                 self.select(
                     BlockSelection::Blocks {
                         anchor: reveal.block,
@@ -544,6 +535,27 @@ impl MathEditing {
             }
             self.select(selection, cx);
         }
+    }
+
+    fn undo_to(&self, reveal: &Reveal, formula: &str, cx: &mut App) -> bool {
+        let before = self.editor.read(cx).revision();
+        self.editor.update(cx, |editor, cx| editor.undo(cx));
+        if self.editor.read(cx).revision() == before {
+            return false;
+        }
+        let back = if reveal.inline {
+            self.custom(reveal.block, reveal.span.start, cx).as_deref() == Some(formula)
+        } else {
+            self.leaf(reveal.block, cx).is_none()
+                && self
+                    .leaves(cx)
+                    .into_iter()
+                    .any(|block| self.custom(block, 0, cx).as_deref() == Some(formula))
+        };
+        if !back {
+            self.editor.update(cx, |editor, cx| editor.redo(cx));
+        }
+        back
     }
 
     fn typed(&mut self, cx: &mut App) {
@@ -684,8 +696,7 @@ impl MathEditing {
             block: code,
             span: 0..0,
             inline: false,
-            original: None,
-            origin: None,
+            formula: None,
             text: String::new(),
             revision: self.editor.read(cx).revision(),
         });

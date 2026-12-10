@@ -2433,7 +2433,11 @@ impl BlockEditorState {
         } else {
             CopyKind::Inline
         };
+        self.model.break_coalescing();
+        self.model.history.begin_transaction();
         self.paste_text(markdown, false, copy, cx);
+        self.model.history.commit_transaction();
+        self.model.break_coalescing();
     }
 
     fn paste_text(&mut self, text: &str, plain: bool, copy: CopyKind, cx: &mut Context<Self>) {

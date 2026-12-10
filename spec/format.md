@@ -201,6 +201,9 @@ attributes it to the item named before the first `.sync-conflict-`.
   replaces the current file, its `id` field set to the item id, then all copies are deleted). Merging by hand is
   editing the current version and then keeping it.
 - Deleting an item deletes its conflict copies; moving an item to another workspace moves them along.
+- An edit that names the body it started from (`edit_note` with `base`) while the file holds a different body, for
+  example one that synced in during typing, first copies the current file to a conflict copy with device
+  `LOCAL00`, then writes the edit. Both versions stay, and resolving works as for any other conflict.
 
 ## Settings
 

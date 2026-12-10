@@ -12,6 +12,7 @@ use crate::views::{self, Sort};
 use crate::{markdown, rank, settings};
 
 const CONFLICT_MARK: &str = ".sync-conflict-";
+const STALE_EDIT_DEVICE: &str = "LOCAL00";
 const MAX_NAME_LENGTH: usize = 64;
 const README: &str = include_str!("README.md");
 
@@ -353,11 +354,31 @@ impl Store {
         self.create(workspace, Kind::Note, |item| item.set_note_body(body))
     }
 
-    pub fn edit_note(&self, workspace: &str, id: &str, body: &str) -> Result<Item> {
+    pub fn edit_note(
+        &self,
+        workspace: &str,
+        id: &str,
+        body: &str,
+        base: Option<&str>,
+    ) -> Result<Item> {
+        if let Some(base) = base
+            && self.load(workspace, Kind::Note, id)?.body.trim_end() != base.trim_end()
+        {
+            self.keep_conflict_copy(workspace, Kind::Note, id)?;
+        }
         self.update(workspace, Kind::Note, id, |item| {
             item.set_note_body(body);
             Ok(())
         })
+    }
+
+    fn keep_conflict_copy(&self, workspace: &str, kind: Kind, id: &str) -> Result<()> {
+        let path = self.item_path(workspace, kind, id)?;
+        let stamp = self.env.now().datetime().strftime("%Y%m%d-%H%M%S");
+        let copy =
+            path.with_file_name(format!("{id}{CONFLICT_MARK}{stamp}-{STALE_EDIT_DEVICE}.md"));
+        fs::copy(&path, &copy).map_err(Error::io(&copy))?;
+        Ok(())
     }
 
     pub fn set_check(
@@ -584,6 +605,36 @@ mod tests {
         let store = Store::open(dir.path(), Box::new(crate::SystemEnvironment)).unwrap();
         assert_eq!(fs::read_to_string(&readme).unwrap(), "edited");
         assert!(store.workspaces().unwrap().is_empty());
+    }
+
+    #[test]
+    fn an_edit_on_a_stale_base_keeps_the_current_version_as_a_conflict_copy() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path(), Box::new(crate::SystemEnvironment)).unwrap();
+        store.create_workspace("w").unwrap();
+        let id = store.add_note("w", "first\n").unwrap().id;
+        let conflicts = |store: &Store| match store.handle(crate::Request::Conflicts {
+            workspace: "w".into(),
+        }) {
+            Ok(crate::Response::Conflicts(list)) => list.conflicts,
+            other => panic!("unexpected reply {other:?}"),
+        };
+        store
+            .edit_note("w", &id, "from the phone\n", Some("first\n"))
+            .unwrap();
+        assert!(conflicts(&store).is_empty());
+        store
+            .edit_note("w", &id, "from the desktop\n", Some("first\n"))
+            .unwrap();
+        let found = conflicts(&store);
+        assert_eq!(found.len(), 1);
+        assert_eq!(
+            found[0].current.as_ref().unwrap().body,
+            "from the desktop\n"
+        );
+        assert_eq!(found[0].copies.len(), 1);
+        assert_eq!(found[0].copies[0].device, STALE_EDIT_DEVICE);
+        assert_eq!(found[0].copies[0].version.body, "from the phone\n");
     }
 
     #[test]

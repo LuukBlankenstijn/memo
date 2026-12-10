@@ -568,6 +568,7 @@ fn run(store: &Store, command: Command) -> Result<(Response, String)> {
                         workspace,
                         id,
                         body,
+                        base: None,
                     })?,
                     "",
                 )

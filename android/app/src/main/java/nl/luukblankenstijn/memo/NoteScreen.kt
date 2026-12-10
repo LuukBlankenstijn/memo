@@ -60,6 +60,7 @@ fun NoteScreen(model: MemoViewModel, screen: Screen.Note) {
     val detail = rememberResponse<Response.Note>(model, noteId?.let { Request.Note(screen.workspace, it) })?.v1
     var editing by remember { mutableStateOf(screen.id == null) }
     var body by remember { mutableStateOf(screen.draft) }
+    var base by remember { mutableStateOf<String?>(null) }
     var deleting by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
@@ -72,7 +73,7 @@ fun NoteScreen(model: MemoViewModel, screen: Screen.Note) {
                 editing = false
             }
         } else {
-            model.send(Request.EditNote(screen.workspace, noteId, text)) { editing = false }
+            model.send(Request.EditNote(screen.workspace, noteId, text, base)) { editing = false }
         }
     }
 
@@ -90,6 +91,7 @@ fun NoteScreen(model: MemoViewModel, screen: Screen.Note) {
                 } else if (detail != null) {
                     MemoIconButton(Tokens.Icon.Action.edit, "Edit") {
                         body = detail.body
+                        base = detail.body
                         editing = true
                     }
                     MemoIconButton(Tokens.Icon.Action.moveWorkspace, "Move to workspace") { moving = true }

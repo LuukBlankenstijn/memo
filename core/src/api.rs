@@ -105,6 +105,8 @@ pub enum Request {
         workspace: String,
         id: String,
         body: String,
+        #[serde(default)]
+        base: Option<String>,
     },
     SetCheck {
         workspace: String,
@@ -343,7 +345,11 @@ impl Store {
                 workspace,
                 id,
                 body,
-            } => note(&workspace, self.edit_note(&workspace, &id, &body)?),
+                base,
+            } => note(
+                &workspace,
+                self.edit_note(&workspace, &id, &body, base.as_deref())?,
+            ),
             Request::SetCheck {
                 workspace,
                 id,

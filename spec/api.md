@@ -137,7 +137,7 @@ requests never carry them except to change them.
 | `notes` | `workspace` | NoteList |
 | `note` | `workspace`, `id` | NoteDetail |
 | `add_note` | `workspace`, `body` | NoteDetail |
-| `edit_note` | `workspace`, `id`, `body` | NoteDetail |
+| `edit_note` | `workspace`, `id`, `body`, `base` (optional: the body the edit started from) | NoteDetail |
 | `set_check` | `workspace`, `id`, `index`, `checked` | NoteDetail |
 | `delete` | `workspace`, `kind`, `id` | `{"ok": true}` |
 | `move_to_workspace` | `workspace`, `kind`, `id`, `to` | TodoDetail or NoteDetail in the target workspace |

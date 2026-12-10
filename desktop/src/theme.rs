@@ -9,12 +9,51 @@ const THEMES: &str = include_str!("../themes/tokyonight.json");
 const FALLBACK: &str = "Tokyo Night";
 const ROLE_THEME: &str = "memo";
 const WATCH: Duration = Duration::from_secs(1);
+const FC_MATCH: &str = match option_env!("MEMO_FC_MATCH") {
+    Some(path) => path,
+    None => "fc-match",
+};
+const BAD_MONO_METRICS: &[&str] = &["DejaVu Sans Mono"];
 const MONO_FONTS: &[&str] = &[
     "JetBrainsMono Nerd Font Mono",
     "JetBrains Mono",
     "Fira Code",
     "Source Code Pro",
 ];
+
+struct SystemFonts {
+    ui: Option<SharedString>,
+    mono: Option<SharedString>,
+}
+
+impl Global for SystemFonts {}
+
+fn fontconfig_family(pattern: &str) -> Option<String> {
+    let output = std::process::Command::new(FC_MATCH)
+        .args(["-f", "%{family[0]}", pattern])
+        .output()
+        .ok()?;
+    let family = String::from_utf8(output.stdout).ok()?.trim().to_string();
+    (output.status.success() && !family.is_empty()).then_some(family)
+}
+
+fn system_fonts(cx: &App) -> SystemFonts {
+    let installed = cx.text_system().all_font_names();
+    let usable = |family: &String| installed.iter().any(|name| name == family);
+    let ui = fontconfig_family("sans-serif").filter(usable);
+    let mono = fontconfig_family("monospace")
+        .filter(|family| usable(family) && !BAD_MONO_METRICS.contains(&family.as_str()))
+        .or_else(|| {
+            MONO_FONTS
+                .iter()
+                .map(|family| family.to_string())
+                .find(usable)
+        });
+    SystemFonts {
+        ui: ui.map(Into::into),
+        mono: mono.map(Into::into),
+    }
+}
 
 const ROLES: &[(&str, &str, &str)] = &[
     ("background", "background", ""),
@@ -170,19 +209,24 @@ fn apply(source: Option<&str>, cx: &mut App) {
         });
     }
     cx.set_global(palette);
-    let installed = cx.text_system().all_font_names();
-    if let Some(family) = MONO_FONTS
-        .iter()
-        .find(|family| installed.iter().any(|name| name == *family))
-    {
-        Theme::update(cx, |theme| theme.mono_font_family = (*family).into());
-    }
+    let fonts = cx.global::<SystemFonts>();
+    let (ui, mono) = (fonts.ui.clone(), fonts.mono.clone());
+    Theme::update(cx, |theme| {
+        if let Some(ui) = ui {
+            theme.font_family = ui;
+        }
+        if let Some(mono) = mono {
+            theme.mono_font_family = mono;
+        }
+    });
 }
 
 pub fn init(cx: &mut App) {
     ThemeRegistry::global_mut(cx)
         .load_themes_from_str(THEMES)
         .expect("bundled theme parses");
+    let fonts = system_fonts(cx);
+    cx.set_global(fonts);
     let colors = read_colors();
     apply(colors.as_deref(), cx);
     cx.spawn(async move |cx| {

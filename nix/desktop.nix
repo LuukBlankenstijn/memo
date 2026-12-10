@@ -41,6 +41,7 @@ in
     cargoLock.lockFile = ../desktop/Cargo.lock;
     nativeBuildInputs = [ pkgs.pkg-config ];
     buildInputs = libraries;
+    MEMO_FC_MATCH = "${pkgs.fontconfig.bin}/bin/fc-match";
     doCheck = false;
     postInstall = ''
       install -Dm644 ${desktopItem}/share/applications/memo-desktop.desktop -t $out/share/applications

@@ -85,10 +85,20 @@ in
       defaultText = lib.literalMD "memo-agent from this flake";
       description = "The memo agent.";
     };
+
+    desktop = {
+      enable = lib.mkEnableOption "the memo desktop app, with a launcher entry";
+      package = lib.mkOption {
+        type = lib.types.package;
+        default = defaults.memo-desktop;
+        defaultText = lib.literalMD "memo-desktop from this flake";
+        description = "The memo desktop app.";
+      };
+    };
   };
 
   config = lib.mkIf cfg.enable {
-    home.packages = [ cfg.package ];
+    home.packages = [ cfg.package ] ++ lib.optional cfg.desktop.enable cfg.desktop.package;
 
     services.syncthing = {
       enable = true;

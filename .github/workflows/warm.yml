@@ -52,7 +52,7 @@ jobs:
           server-url: https://cache.luukblankenstijn.nl
           skip-push: true
       - name: Build
-        run: nix build --no-link --print-out-paths .#registry-image .#agent-image .#memo .#memo-agent .#noctalia-plugin > "$RUNNER_TEMP/outputs"
+        run: nix build --no-link --print-out-paths .#registry-image .#agent-image .#memo .#memo-agent .#memo-desktop .#noctalia-plugin > "$RUNNER_TEMP/outputs"
       - name: Push to the binary cache
         run: |
           xargs "${{ steps.niks3.outputs.binary-dir }}/niks3" push \

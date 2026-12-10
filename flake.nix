@@ -71,6 +71,25 @@
           }
           // extra
         );
+      desktop =
+        pkgs:
+        import ./nix/desktop.nix {
+          inherit pkgs version;
+          rust =
+            (import nixpkgs {
+              inherit (pkgs.stdenv.hostPlatform) system;
+              overlays = [ rust-overlay.overlays.default ];
+            }).rust-bin.beta.latest.default;
+          src = nixpkgs.lib.fileset.toSource {
+            root = ./.;
+            fileset = nixpkgs.lib.fileset.unions [
+              ./Cargo.toml
+              ./core
+              ./tokens
+              ./desktop
+            ];
+          };
+        };
       android =
         pkgs:
         import ./nix/android.nix {
@@ -91,6 +110,7 @@
           memo = crate pkgs "memo-cli" "memo" { };
           memo-registry = registry;
           memo-agent = agent;
+          memo-desktop = (desktop pkgs).package;
           memo-ffi = crate pkgs "memo-ffi" "uniffi-bindgen" {
             cargoBuildFlags = [
               "-p"
@@ -186,33 +206,7 @@
               dbus
             ];
           };
-          desktop =
-            let
-              rust =
-                (import nixpkgs {
-                  inherit (pkgs.stdenv.hostPlatform) system;
-                  overlays = [ rust-overlay.overlays.default ];
-                }).rust-bin.beta.latest.default;
-              libraries = with pkgs; [
-                wayland
-                libxkbcommon
-                vulkan-loader
-                libxcb
-                libx11
-                fontconfig
-                freetype
-              ];
-            in
-            pkgs.mkShell {
-              packages = with pkgs; [
-                rust
-                pkg-config
-                xvfb-run
-                mesa
-              ];
-              buildInputs = libraries;
-              LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath libraries;
-            };
+          desktop = (desktop pkgs).shell;
         }
         // pkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
           android = (android pkgs).shell;

@@ -1,47 +1,19 @@
 use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
-use gpui_kit::component::menu::ContextMenuExt as _;
+use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, tooltip::Tooltip, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use markdown_editor::BlockEditor;
-use memo_core::views::{FolderView, TodoRow};
-use memo_core::{DueStatus, Hit, Kind, Priority, Request};
+use memo_core::views::FolderView;
+use memo_core::{Hit, Kind};
 
-use crate::app::{DraggedNote, MemoApp, Naming, Place, Section};
+use crate::app::{DraggedNote, Layout, MemoApp, Naming, Place, Section};
 
 const SIDEBAR_WIDTH: f32 = 230.;
 const LIST_WIDTH: f32 = 310.;
 const INDENT: f32 = 14.;
-
-fn priority_color(priority: Priority, cx: &App) -> Hsla {
-    match priority {
-        Priority::High => cx.theme().red,
-        Priority::Medium => cx.theme().magenta,
-        Priority::Low => cx.theme().blue,
-    }
-}
-
-fn status_color(status: Option<DueStatus>, cx: &App) -> Hsla {
-    match status {
-        Some(DueStatus::Overdue) => cx.theme().red,
-        Some(DueStatus::Today) => cx.theme().blue,
-        Some(DueStatus::Tomorrow) => cx.theme().magenta,
-        _ => cx.theme().muted_foreground,
-    }
-}
-
-fn pill(text: impl Into<SharedString>, color: Hsla) -> Div {
-    div()
-        .px_2()
-        .py_0p5()
-        .rounded_md()
-        .text_xs()
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(color)
-        .bg(color.opacity(0.15))
-        .child(text.into())
-}
 
 fn icon_button(
     id: impl Into<ElementId>,
@@ -195,58 +167,82 @@ impl MemoApp {
             let (del_w, del_p) = (menu_workspace.clone(), menu_path.clone());
             let (new_e, ren_e, del_e) = (entity.clone(), entity.clone(), entity.clone());
             menu.item(
-                gpui_kit::component::menu::PopupMenuItem::new("New folder inside").on_click(
-                    move |_, window, cx| {
-                        new_e
-                            .update(cx, |this, cx| {
-                                this.start_naming(
-                                    Naming::NewFolder {
-                                        workspace: new_w.clone(),
-                                        parent: Some(new_p.clone()),
-                                    },
-                                    window,
-                                    cx,
-                                )
-                            })
-                            .ok();
-                    },
-                ),
+                PopupMenuItem::new("New folder inside").on_click(move |_, window, cx| {
+                    new_e
+                        .update(cx, |this, cx| {
+                            this.start_naming(
+                                Naming::NewFolder {
+                                    workspace: new_w.clone(),
+                                    parent: Some(new_p.clone()),
+                                },
+                                window,
+                                cx,
+                            )
+                        })
+                        .ok();
+                }),
             )
-            .item(
-                gpui_kit::component::menu::PopupMenuItem::new("Rename").on_click(
-                    move |_, window, cx| {
-                        ren_e
-                            .update(cx, |this, cx| {
-                                this.start_naming(
-                                    Naming::RenameFolder {
-                                        workspace: ren_w.clone(),
-                                        path: ren_p.clone(),
-                                    },
-                                    window,
-                                    cx,
-                                )
-                            })
-                            .ok();
-                    },
-                ),
-            )
+            .item(PopupMenuItem::new("Rename").on_click(move |_, window, cx| {
+                ren_e
+                    .update(cx, |this, cx| {
+                        this.start_naming(
+                            Naming::RenameFolder {
+                                workspace: ren_w.clone(),
+                                path: ren_p.clone(),
+                            },
+                            window,
+                            cx,
+                        )
+                    })
+                    .ok();
+            }))
             .separator()
             .item(
-                gpui_kit::component::menu::PopupMenuItem::new("Delete folder (keeps its notes)")
-                    .on_click(move |_, window, cx| {
+                PopupMenuItem::new("Delete folder (keeps its notes)").on_click(
+                    move |_, window, cx| {
                         del_e
                             .update(cx, |this, cx| {
                                 this.delete_folder(del_w.clone(), del_p.clone(), window, cx)
                             })
                             .ok();
-                    }),
+                    },
+                ),
             )
         })
         .into_any_element()
     }
 
+    fn todo_workspaces(&self, cx: &mut Context<Self>) -> Div {
+        let mut rows = v_flex().gap_0p5().px_2().pb_4();
+        for workspace in &self.workspaces {
+            let place = Place {
+                workspace: workspace.name.clone(),
+                section: Section::Todos,
+            };
+            let selected = self.place.as_ref() == Some(&place);
+            rows = rows.child(
+                sidebar_row(
+                    SidebarRow {
+                        id: format!("todo-workspace-{}", workspace.name).into(),
+                        icon: IconName::ListTodo,
+                        label: workspace.name.clone().into(),
+                        count: Some(workspace.open),
+                        selected,
+                        depth: 0,
+                    },
+                    cx,
+                )
+                .on_click(
+                    cx.listener(move |this, _, window, cx| this.go(place.clone(), window, cx)),
+                ),
+            );
+        }
+        rows
+    }
+
     fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
+        let switch = self.layout == Layout::Switch;
         let mut sections = v_flex().gap_3().px_2().pb_4();
         for workspace in &self.workspaces {
             let name = workspace.name.clone();
@@ -342,9 +338,9 @@ impl MemoApp {
                     section = section.children(self.naming_row(folder.depth + 2));
                 }
             }
-            let selected_todos = self.place.as_ref() == Some(&todos_place);
-            section =
-                section.child(
+            if !switch {
+                let selected_todos = self.place.as_ref() == Some(&todos_place);
+                section = section.child(
                     sidebar_row(
                         SidebarRow {
                             id: format!("todos-{name}").into(),
@@ -360,8 +356,16 @@ impl MemoApp {
                         this.go(todos_place.clone(), window, cx)
                     })),
                 );
+            }
             sections = sections.child(section);
         }
+        let body = if switch && self.is_todo_place() {
+            self.todo_workspaces(cx)
+        } else {
+            sections
+        };
+        let layout = self.layout;
+        let entity = cx.entity().downgrade();
         let creating_workspace =
             matches!(&self.inline, Some(inline) if matches!(inline.naming, Naming::NewWorkspace));
         v_flex()
@@ -378,7 +382,7 @@ impl MemoApp {
                     .flex_1()
                     .overflow_y_scroll()
                     .pt_4()
-                    .child(sections),
+                    .child(body),
             )
             .when(creating_workspace, |sidebar| {
                 sidebar.children(self.naming_row(0))
@@ -387,6 +391,7 @@ impl MemoApp {
                 h_flex()
                     .px_3()
                     .py_2()
+                    .gap_1()
                     .border_t_1()
                     .border_color(theme.sidebar_border)
                     .child(
@@ -395,6 +400,40 @@ impl MemoApp {
                                 this.start_naming(Naming::NewWorkspace, window, cx)
                             }),
                         ),
+                    )
+                    .child(div().flex_1())
+                    .child(
+                        Button::new("settings")
+                            .ghost()
+                            .xsmall()
+                            .icon(Icon::new(IconName::Settings))
+                            .dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, _, _| {
+                                let (sidebar_entity, switch_entity) =
+                                    (entity.clone(), entity.clone());
+                                menu.label("Todos")
+                                    .item(
+                                        PopupMenuItem::new("In the sidebar, per workspace")
+                                            .checked(layout == Layout::Sidebar)
+                                            .on_click(move |_, _, cx| {
+                                                sidebar_entity
+                                                    .update(cx, |this, cx| {
+                                                        this.set_layout(Layout::Sidebar, cx)
+                                                    })
+                                                    .ok();
+                                            }),
+                                    )
+                                    .item(
+                                        PopupMenuItem::new("Notes / Todos switch at the top")
+                                            .checked(layout == Layout::Switch)
+                                            .on_click(move |_, _, cx| {
+                                                switch_entity
+                                                    .update(cx, |this, cx| {
+                                                        this.set_layout(Layout::Switch, cx)
+                                                    })
+                                                    .ok();
+                                            }),
+                                    )
+                            }),
                     ),
             )
     }
@@ -535,29 +574,27 @@ impl MemoApp {
                                     target.clone().unwrap_or_else(|| "No folder".to_string());
                                 let (entity, workspace, id) =
                                     (move_entity.clone(), workspace.clone(), id.clone());
-                                submenu = submenu.item(
-                                    gpui_kit::component::menu::PopupMenuItem::new(label).on_click(
-                                        move |_, _, cx| {
-                                            entity
-                                                .update(cx, |this, cx| {
-                                                    this.move_note(
-                                                        workspace.clone(),
-                                                        id.clone(),
-                                                        target.clone(),
-                                                        cx,
-                                                    )
-                                                })
-                                                .ok();
-                                        },
-                                    ),
-                                );
+                                submenu = submenu.item(PopupMenuItem::new(label).on_click(
+                                    move |_, _, cx| {
+                                        entity
+                                            .update(cx, |this, cx| {
+                                                this.move_note(
+                                                    workspace.clone(),
+                                                    id.clone(),
+                                                    target.clone(),
+                                                    cx,
+                                                )
+                                            })
+                                            .ok();
+                                    },
+                                ));
                             }
                             submenu
                         });
                         let (entity, workspace, id) =
                             (menu_entity.clone(), menu_workspace.clone(), menu_id.clone());
-                        menu.separator().item(
-                            gpui_kit::component::menu::PopupMenuItem::new("Delete note").on_click(
+                        menu.separator()
+                            .item(PopupMenuItem::new("Delete note").on_click(
                                 move |_, window, cx| {
                                     entity
                                         .update(cx, |this, cx| {
@@ -570,8 +607,7 @@ impl MemoApp {
                                         })
                                         .ok();
                                 },
-                            ),
-                        )
+                            ))
                     }),
             );
         }
@@ -701,236 +737,54 @@ impl MemoApp {
             )
             .into_any_element()
     }
-
-    fn todo_row(&self, workspace: &str, row: &TodoRow, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme().clone();
-        let (toggle_workspace, toggle_id, done) = (workspace.to_string(), row.id.clone(), row.done);
-        let check = if row.done {
-            IconName::SquareCheck
-        } else {
-            IconName::Square
-        };
-        let check_color = if row.done {
-            theme.muted_foreground
-        } else {
-            priority_color(row.priority, cx)
-        };
-        let entity = cx.entity().downgrade();
-        let (menu_workspace, menu_id) = (workspace.to_string(), row.id.clone());
-        h_flex()
-            .id(SharedString::from(format!("todo-{}", row.id)))
-            .gap_3()
-            .px_3()
-            .py_2()
-            .rounded_md()
-            .hover(|item| item.bg(theme.list_hover))
-            .child(
-                div()
-                    .id(SharedString::from(format!("check-{}", row.id)))
-                    .child(Icon::new(check).text_color(check_color))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        let (workspace, id) = (toggle_workspace.clone(), toggle_id.clone());
-                        let request = if done {
-                            Request::Reopen { workspace, id }
-                        } else {
-                            Request::Complete { workspace, id }
-                        };
-                        this.todo_action(request, cx);
-                    })),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .truncate()
-                    .text_sm()
-                    .when(row.done, |text| {
-                        text.line_through().text_color(theme.muted_foreground)
-                    })
-                    .child(row.text.clone()),
-            )
-            .when(row.has_details, |item| {
-                item.child(
-                    Icon::new(IconName::TextAlignStart)
-                        .xsmall()
-                        .text_color(theme.muted_foreground),
-                )
-            })
-            .when_some(row.due.as_ref(), |item, due| {
-                let label = row
-                    .snoozed_until
-                    .as_ref()
-                    .map_or(due.label.clone(), |snoozed| snoozed.label.clone());
-                item.child(pill(
-                    label,
-                    if row.done {
-                        theme.muted_foreground
-                    } else {
-                        status_color(due.status, cx)
-                    },
-                ))
-            })
-            .context_menu(move |menu, _, _| {
-                let mut menu = menu;
-                for (label, priority) in [
-                    ("High priority", Priority::High),
-                    ("Medium priority", Priority::Medium),
-                    ("Low priority", Priority::Low),
-                ] {
-                    let (entity, workspace, id) =
-                        (entity.clone(), menu_workspace.clone(), menu_id.clone());
-                    menu = menu.item(
-                        gpui_kit::component::menu::PopupMenuItem::new(label).on_click(
-                            move |_, _, cx| {
-                                entity
-                                    .update(cx, |this, cx| {
-                                        this.todo_action(
-                                            Request::SetPriority {
-                                                workspace: workspace.clone(),
-                                                id: id.clone(),
-                                                priority,
-                                            },
-                                            cx,
-                                        )
-                                    })
-                                    .ok();
-                            },
-                        ),
-                    );
-                }
-                let (entity, workspace, id) =
-                    (entity.clone(), menu_workspace.clone(), menu_id.clone());
-                menu.separator().item(
-                    gpui_kit::component::menu::PopupMenuItem::new("Delete todo").on_click(
-                        move |_, _, cx| {
-                            entity
-                                .update(cx, |this, cx| {
-                                    this.todo_action(
-                                        Request::Delete {
-                                            workspace: workspace.clone(),
-                                            kind: Kind::Todo,
-                                            id: id.clone(),
-                                        },
-                                        cx,
-                                    )
-                                })
-                                .ok();
-                        },
-                    ),
-                )
-            })
-    }
-
-    fn todo_panel(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme().clone();
-        let workspace = self
-            .place
-            .as_ref()
-            .map(|place| place.workspace.clone())
-            .unwrap_or_default();
-        let mut content = v_flex()
-            .w_full()
-            .max_w(px(720.))
-            .gap_3()
-            .px_10()
-            .py_8()
-            .child(
-                h_flex()
-                    .gap_2()
-                    .child(
-                        div()
-                            .text_2xl()
-                            .font_weight(FontWeight::BOLD)
-                            .child("Todos"),
-                    )
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(theme.muted_foreground)
-                            .child(workspace.clone()),
-                    ),
-            );
-        content =
-            content.child(Input::new(&self.new_todo).prefix(Icon::new(IconName::Plus).small()));
-        if let Some(list) = &self.todos {
-            let mut open = v_flex().gap_0p5();
-            for row in &list.open {
-                open = open.child(self.todo_row(&workspace, row, cx));
-            }
-            if list.open.is_empty() {
-                open = open.child(
-                    div()
-                        .p_3()
-                        .text_sm()
-                        .text_color(theme.muted_foreground)
-                        .child("Nothing to do."),
-                );
-            }
-            content = content.child(open);
-            if !list.done.is_empty() {
-                let expanded = self.show_done;
-                content = content.child(
-                    h_flex()
-                        .id("done-toggle")
-                        .gap_1()
-                        .px_3()
-                        .pt_2()
-                        .text_xs()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(theme.muted_foreground)
-                        .child(format!("Done ({})", list.done.len()))
-                        .child(
-                            Icon::new(if expanded {
-                                IconName::ChevronUp
-                            } else {
-                                IconName::ChevronDown
-                            })
-                            .xsmall(),
-                        )
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.show_done = !this.show_done;
-                            cx.notify();
-                        })),
-                );
-                if expanded {
-                    let mut done = v_flex().gap_0p5();
-                    for row in &list.done {
-                        done = done.child(self.todo_row(&workspace, row, cx));
-                    }
-                    content = content.child(done);
-                }
-            }
-        }
-        div()
-            .id("todo-scroll")
-            .flex_1()
-            .min_w_0()
-            .h_full()
-            .overflow_y_scroll()
-            .child(content)
-    }
 }
 
 impl Render for MemoApp {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        let (background, foreground, danger) = (theme.background, theme.foreground, theme.danger);
-        let todos = matches!(
-            &self.place,
-            Some(Place {
-                section: Section::Todos,
-                ..
-            })
-        ) && self.results.is_none();
-        let mut root = h_flex()
-            .size_full()
-            .bg(background)
-            .text_color(foreground)
-            .child(self.sidebar(cx));
-        root = if todos {
-            root.child(self.todo_panel(cx))
+        let (background, foreground, danger, border) = (
+            theme.background,
+            theme.foreground,
+            theme.danger,
+            theme.border,
+        );
+        let todos = self.is_todo_place() && self.results.is_none();
+        let mut body = h_flex().flex_1().min_h_0().w_full().child(self.sidebar(cx));
+        body = if todos {
+            body.child(self.todo_list_panel(cx))
+                .children(self.todo_detail_panel(cx))
         } else {
-            root.child(self.note_list(cx)).child(self.editor(cx))
+            body.child(self.note_list(cx)).child(self.editor(cx))
         };
+        let mut root = v_flex().size_full().bg(background).text_color(foreground);
+        if self.layout == Layout::Switch {
+            let mut switch = h_flex().gap_1();
+            for (label, icon, to_todos) in [
+                ("Notes", IconName::Notebook, false),
+                ("Todos", IconName::ListTodo, true),
+            ] {
+                switch = switch.child(
+                    Button::new(SharedString::from(format!("mode-{label}")))
+                        .small()
+                        .icon(Icon::new(icon))
+                        .label(label)
+                        .when(todos == to_todos, |button| button.primary())
+                        .when(todos != to_todos, |button| button.ghost())
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.switch_mode(to_todos, window, cx)
+                        })),
+                );
+            }
+            root = root.child(
+                h_flex()
+                    .px_3()
+                    .py_2()
+                    .border_b_1()
+                    .border_color(border)
+                    .child(switch),
+            );
+        }
+        let mut root = root.child(body);
         if let Some(error) = &self.error {
             root = root.child(
                 div()

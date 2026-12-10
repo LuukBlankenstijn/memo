@@ -1,6 +1,7 @@
 mod app;
 mod assets;
 mod roundtrip;
+mod todos;
 mod view;
 
 use std::path::PathBuf;
@@ -11,7 +12,12 @@ use memo_core::{Store, SystemEnvironment};
 
 const THEMES: &str = include_str!("../themes/tokyonight.json");
 const THEME: &str = "Tokyo Night";
-const MONO_FONTS: &[&str] = &["JetBrainsMono Nerd Font Mono", "JetBrains Mono", "Fira Code", "Source Code Pro"];
+const MONO_FONTS: &[&str] = &[
+    "JetBrainsMono Nerd Font Mono",
+    "JetBrains Mono",
+    "Fira Code",
+    "Source Code Pro",
+];
 
 fn data_dir() -> PathBuf {
     std::env::var_os("MEMO_DATA")
@@ -35,7 +41,10 @@ fn apply_theme(cx: &mut App) {
         .expect("bundled theme exists");
     Theme::update(cx, |theme| theme.apply_config(&config));
     let installed = cx.text_system().all_font_names();
-    if let Some(family) = MONO_FONTS.iter().find(|family| installed.iter().any(|name| name == *family)) {
+    if let Some(family) = MONO_FONTS
+        .iter()
+        .find(|family| installed.iter().any(|name| name == *family))
+    {
         Theme::update(cx, |theme| theme.mono_font_family = (*family).into());
     }
 }

@@ -13,4 +13,5 @@ path = "src/main.rs"
 [dependencies]
 gpui-kit = "0.13"
 gpui-kit-markdown-editor = "0.6.0"
+jiff = "1.1"
 memo-core = { path = "../core" }

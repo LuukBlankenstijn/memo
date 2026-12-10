@@ -13,7 +13,15 @@ icon_assets!(
         Square,
         SquareCheck,
         SquarePen,
-        TextAlignStart
+        TextAlignStart,
+        Trash,
+        GripVertical,
+        FolderInput,
+        AlarmClock,
+        Undo2,
+        X,
+        ChevronDown,
+        ChevronUp
     ]
 );
 

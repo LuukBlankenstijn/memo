@@ -17,6 +17,32 @@ const SAVE_DELAY: Duration = Duration::from_millis(600);
 const POLL: Duration = Duration::from_millis(500);
 const SEARCH_LIMIT: u32 = 50;
 
+#[derive(Clone, Copy, PartialEq)]
+pub enum Layout {
+    Sidebar,
+    Switch,
+}
+
+fn layout_file() -> Option<std::path::PathBuf> {
+    let config = std::env::var_os("XDG_CONFIG_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME").map(|home| std::path::PathBuf::from(home).join(".config"))
+        })?;
+    Some(config.join("memo").join("desktop-layout"))
+}
+
+fn load_layout() -> Layout {
+    match layout_file()
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .as_deref()
+        .map(str::trim)
+    {
+        Some("switch") => Layout::Switch,
+        _ => Layout::Sidebar,
+    }
+}
+
 #[derive(Clone, PartialEq)]
 pub enum Section {
     Notes(Option<String>),
@@ -85,6 +111,8 @@ pub struct MemoApp {
     pub place: Option<Place>,
     pub todos: Option<TodoList>,
     pub show_done: bool,
+    pub layout: Layout,
+    pub open_todo: Option<crate::todos::OpenTodo>,
     pub open: Option<OpenNote>,
     pub inline: Option<Inline>,
     pub search: Entity<InputState>,
@@ -136,6 +164,8 @@ impl MemoApp {
             place: None,
             todos: None,
             show_done: false,
+            layout: load_layout(),
+            open_todo: None,
             open: None,
             inline: None,
             search,
@@ -228,6 +258,16 @@ impl MemoApp {
 
     fn reload_from_disk(&mut self, cx: &mut Context<Self>) {
         self.reload();
+        if let Some(open) = &self.open_todo {
+            let (workspace, id) = (open.workspace.clone(), open.id.clone());
+            if let Ok(Response::Todo(detail)) = self.store.handle(Request::Todo { workspace, id }) {
+                if let Some(open) = &mut self.open_todo {
+                    open.detail = *detail;
+                }
+            } else {
+                self.open_todo = None;
+            }
+        }
         if let Some(open) = &self.open
             && open.pending.is_none()
             && let Ok(Response::Note(note)) = self.store.handle(Request::Note {
@@ -251,6 +291,10 @@ impl MemoApp {
 
     pub fn go(&mut self, place: Place, window: &mut Window, cx: &mut Context<Self>) {
         self.flush(cx);
+        self.flush_todo(cx);
+        if self.place.as_ref() != Some(&place) {
+            self.open_todo = None;
+        }
         let workspace_changed = self
             .place
             .as_ref()
@@ -607,9 +651,40 @@ impl MemoApp {
         cx.notify();
     }
 
-    pub fn todo_action(&mut self, request: Request, cx: &mut Context<Self>) {
-        self.report(self.store.handle(request));
-        self.reload();
+    pub fn set_layout(&mut self, layout: Layout, cx: &mut Context<Self>) {
+        self.layout = layout;
+        if let Some(path) = layout_file() {
+            let value = if layout == Layout::Switch {
+                "switch\n"
+            } else {
+                "sidebar\n"
+            };
+            if let Some(dir) = path.parent() {
+                std::fs::create_dir_all(dir).ok();
+            }
+            if let Err(error) = std::fs::write(&path, value) {
+                self.error = Some(format!("Could not save the layout: {error}").into());
+            }
+        }
         cx.notify();
+    }
+
+    pub fn switch_mode(&mut self, todos: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let workspace = self
+            .place
+            .as_ref()
+            .map(|place| place.workspace.clone())
+            .or_else(|| {
+                self.workspaces
+                    .first()
+                    .map(|workspace| workspace.name.clone())
+            });
+        let Some(workspace) = workspace else { return };
+        let section = if todos {
+            Section::Todos
+        } else {
+            Section::Notes(None)
+        };
+        self.go(Place { workspace, section }, window, cx);
     }
 }

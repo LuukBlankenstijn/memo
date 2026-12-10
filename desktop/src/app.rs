@@ -1,39 +1,99 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use gpui_kit::assets::IconName;
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, tooltip::Tooltip, v_flex};
-use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::h_flex;
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
-use markdown_editor::{BlockEditor, BlockEditorEvent, BlockEditorState};
-use memo_core::views::{NoteRow, WorkspaceSummary};
-use memo_core::{Request, Response, Store, Watch};
+use markdown_editor::{BlockEditorEvent, BlockEditorState};
+use memo_core::views::{NoteList, NoteRow, TodoList, WorkspaceSummary};
+use memo_core::{Hit, Kind, Priority, Request, Response, Store, Watch};
 
 use crate::roundtrip;
 
 const SAVE_DELAY: Duration = Duration::from_millis(600);
 const POLL: Duration = Duration::from_millis(500);
+const SEARCH_LIMIT: u32 = 50;
 
-struct OpenNote {
-    workspace: String,
-    id: String,
-    saved: String,
-    editor: Entity<BlockEditorState>,
-    scroll: ScrollHandle,
-    pending: Option<Task<()>>,
+#[derive(Clone, PartialEq)]
+pub enum Section {
+    Notes(Option<String>),
+    Todos,
+}
+
+#[derive(Clone, PartialEq)]
+pub struct Place {
+    pub workspace: String,
+    pub section: Section,
+}
+
+pub enum Naming {
+    NewFolder {
+        workspace: String,
+        parent: Option<String>,
+    },
+    RenameFolder {
+        workspace: String,
+        path: String,
+    },
+    NewWorkspace,
+}
+
+pub struct Inline {
+    pub naming: Naming,
+    pub input: Entity<InputState>,
+    _events: Subscription,
+}
+
+pub struct OpenNote {
+    pub workspace: String,
+    pub id: String,
+    pub saved: String,
+    pub editor: Entity<BlockEditorState>,
+    pub scroll: ScrollHandle,
+    pub pending: Option<Task<()>>,
     _changes: Subscription,
 }
 
+#[derive(Clone)]
+pub struct DraggedNote {
+    pub workspace: String,
+    pub id: String,
+    pub title: SharedString,
+}
+
+impl Render for DraggedNote {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        h_flex()
+            .px_3()
+            .py_1p5()
+            .rounded_md()
+            .bg(cx.theme().popover)
+            .border_1()
+            .border_color(cx.theme().border)
+            .text_sm()
+            .child(self.title.clone())
+    }
+}
+
 pub struct MemoApp {
-    store: Store,
-    workspaces: Vec<WorkspaceSummary>,
-    current: Option<String>,
-    notes: Vec<NoteRow>,
-    open: Option<OpenNote>,
-    error: Option<SharedString>,
+    pub store: Store,
+    pub workspaces: Vec<WorkspaceSummary>,
+    pub lists: HashMap<String, NoteList>,
+    pub place: Option<Place>,
+    pub todos: Option<TodoList>,
+    pub show_done: bool,
+    pub open: Option<OpenNote>,
+    pub inline: Option<Inline>,
+    pub search: Entity<InputState>,
+    pub results: Option<Vec<Hit>>,
+    pub new_todo: Entity<InputState>,
+    pub error: Option<SharedString>,
     _watch: Option<Watch>,
     _poll: Task<()>,
+    _subscriptions: Vec<Subscription>,
 }
 
 impl MemoApp {
@@ -47,85 +107,177 @@ impl MemoApp {
             loop {
                 cx.background_executor().timer(POLL).await;
                 if changed.swap(false, Ordering::Relaxed)
-                    && this.update(cx, |this, cx| this.reload_from_disk(cx)).is_err()
+                    && this
+                        .update(cx, |this, cx| this.reload_from_disk(cx))
+                        .is_err()
                 {
                     break;
                 }
             }
         });
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search everything"));
+        let new_todo = cx.new(|cx| InputState::new(window, cx).placeholder("Add a todo"));
+        let subscriptions = vec![
+            cx.subscribe_in(&search, window, |this, _, event, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.run_search(cx);
+                }
+            }),
+            cx.subscribe_in(&new_todo, window, |this, _, event, window, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.add_todo(window, cx);
+                }
+            }),
+        ];
         let mut app = Self {
             store,
             workspaces: Vec::new(),
-            current: None,
-            notes: Vec::new(),
+            lists: HashMap::new(),
+            place: None,
+            todos: None,
+            show_done: false,
             open: None,
+            inline: None,
+            search,
+            results: None,
+            new_todo,
             error: None,
             _watch: watch,
             _poll: poll,
+            _subscriptions: subscriptions,
         };
-        app.load_workspaces();
-        if let Some(first) = app.notes.first().map(|row| row.id.clone()) {
+        app.reload();
+        if let Some(first) = app.visible_notes().first().map(|row| row.id.clone()) {
             app.open_note(first, window, cx);
         }
         app
     }
 
-    fn load_workspaces(&mut self) {
-        match self.store.handle(Request::Workspaces) {
-            Ok(Response::Workspaces(list)) => self.workspaces = list.workspaces,
-            Ok(_) => {}
-            Err(error) => self.error = Some(error.to_string().into()),
+    fn report<T>(&mut self, result: memo_core::Result<T>) -> Option<T> {
+        match result {
+            Ok(value) => Some(value),
+            Err(error) => {
+                self.error = Some(error.to_string().into());
+                None
+            }
         }
-        if self.current.as_ref().is_none_or(|name| !self.workspaces.iter().any(|w| &w.name == name)) {
-            self.current = self.workspaces.first().map(|workspace| workspace.name.clone());
-        }
-        self.load_notes();
     }
 
-    fn load_notes(&mut self) {
-        self.notes = match &self.current {
-            Some(workspace) => match self.store.handle(Request::Notes { workspace: workspace.clone() }) {
-                Ok(Response::Notes(list)) => list.notes,
-                _ => Vec::new(),
-            },
-            None => Vec::new(),
+    pub fn reload(&mut self) {
+        if let Some(Response::Workspaces(list)) =
+            self.report(self.store.handle(Request::Workspaces))
+        {
+            self.workspaces = list.workspaces;
+        }
+        self.lists.clear();
+        for workspace in &self.workspaces {
+            if let Ok(Response::Notes(list)) = self.store.handle(Request::Notes {
+                workspace: workspace.name.clone(),
+            }) {
+                self.lists.insert(workspace.name.clone(), list);
+            }
+        }
+        let valid = self.place.as_ref().is_some_and(|place| {
+            self.lists
+                .get(&place.workspace)
+                .is_some_and(|list| match &place.section {
+                    Section::Notes(Some(path)) => {
+                        list.folders.iter().any(|folder| &folder.path == path)
+                    }
+                    _ => true,
+                })
+        });
+        if !valid {
+            self.place = self.workspaces.first().map(|workspace| Place {
+                workspace: workspace.name.clone(),
+                section: Section::Notes(None),
+            });
+        }
+        self.todos = match &self.place {
+            Some(Place {
+                workspace,
+                section: Section::Todos,
+            }) => {
+                match self.store.handle(Request::Todos {
+                    workspace: workspace.clone(),
+                }) {
+                    Ok(Response::Todos(list)) => Some(list),
+                    _ => None,
+                }
+            }
+            _ => None,
         };
     }
 
+    pub fn visible_notes(&self) -> Vec<&NoteRow> {
+        let Some(Place {
+            workspace,
+            section: Section::Notes(folder),
+        }) = &self.place
+        else {
+            return Vec::new();
+        };
+        let Some(list) = self.lists.get(workspace) else {
+            return Vec::new();
+        };
+        list.notes
+            .iter()
+            .filter(|row| folder.is_none() || row.folder == *folder)
+            .collect()
+    }
+
     fn reload_from_disk(&mut self, cx: &mut Context<Self>) {
-        self.load_workspaces();
+        self.reload();
         if let Some(open) = &self.open
             && open.pending.is_none()
-            && let Ok(Response::Note(note)) = self
-                .store
-                .handle(Request::Note { workspace: open.workspace.clone(), id: open.id.clone() })
+            && let Ok(Response::Note(note)) = self.store.handle(Request::Note {
+                workspace: open.workspace.clone(),
+                id: open.id.clone(),
+            })
             && !roundtrip::unchanged(&note.body, &open.saved)
         {
             let body = note.body.clone();
-            open.editor.update(cx, |editor, cx| editor.set_source(&body, cx).ok());
+            open.editor
+                .update(cx, |editor, cx| editor.set_source(&body, cx).ok());
             if let Some(open) = &mut self.open {
                 open.saved = body;
+            }
+        }
+        if self.results.is_some() {
+            self.run_search(cx);
+        }
+        cx.notify();
+    }
+
+    pub fn go(&mut self, place: Place, window: &mut Window, cx: &mut Context<Self>) {
+        self.flush(cx);
+        let workspace_changed = self
+            .place
+            .as_ref()
+            .is_none_or(|old| old.workspace != place.workspace);
+        self.place = Some(place);
+        self.reload();
+        let keep = self.open.as_ref().is_some_and(|open| {
+            !workspace_changed && self.visible_notes().iter().any(|row| row.id == open.id)
+        });
+        if !keep {
+            self.open = None;
+            if let Some(first) = self.visible_notes().first().map(|row| row.id.clone()) {
+                self.open_note(first, window, cx);
             }
         }
         cx.notify();
     }
 
-    fn select_workspace(&mut self, name: String, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn open_note(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
         self.flush(cx);
-        self.current = Some(name);
-        self.open = None;
-        self.load_notes();
-        if let Some(first) = self.notes.first().map(|row| row.id.clone()) {
-            self.open_note(first, window, cx);
-        }
-        cx.notify();
-    }
-
-    fn open_note(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
-        self.flush(cx);
-        let Some(workspace) = self.current.clone() else { return };
-        let Ok(Response::Note(note)) = self.store.handle(Request::Note { workspace: workspace.clone(), id: id.clone() })
-        else {
+        let Some(workspace) = self.place.as_ref().map(|place| place.workspace.clone()) else {
+            return;
+        };
+        let Ok(Response::Note(note)) = self.store.handle(Request::Note {
+            workspace: workspace.clone(),
+            id: id.clone(),
+        }) else {
             return;
         };
         let scroll = ScrollHandle::new();
@@ -159,7 +311,7 @@ impl MemoApp {
         }));
     }
 
-    fn flush(&mut self, cx: &mut Context<Self>) {
+    pub fn flush(&mut self, cx: &mut Context<Self>) {
         let Some(open) = &mut self.open else { return };
         if open.pending.take().is_none() {
             return;
@@ -174,185 +326,290 @@ impl MemoApp {
             body,
             base: Some(open.saved.clone()),
         };
-        match self.store.handle(request) {
-            Ok(Response::Note(note)) => {
-                if note.row.conflict {
-                    self.error = Some("This note also changed elsewhere; both versions are kept as a conflict.".into());
-                }
-                if let Some(open) = &mut self.open {
-                    open.saved = note.body.clone();
-                }
-                self.load_notes();
+        if let Some(Response::Note(note)) = self.report(self.store.handle(request)) {
+            if note.row.conflict {
+                self.error = Some(
+                    "This note also changed elsewhere; both versions are kept as a conflict."
+                        .into(),
+                );
             }
-            Ok(_) => {}
-            Err(error) => self.error = Some(error.to_string().into()),
+            if let Some(open) = &mut self.open {
+                open.saved = note.body.clone();
+            }
+            self.reload();
         }
         cx.notify();
     }
 
-    fn new_note(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn new_note(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.flush(cx);
-        let Some(workspace) = self.current.clone() else { return };
-        match self.store.handle(Request::AddNote { workspace, body: String::new(), folder: None }) {
-            Ok(Response::Note(note)) => {
-                self.load_notes();
-                self.open_note(note.row.id.clone(), window, cx);
-                if let Some(open) = &self.open {
-                    open.editor.read(cx).focus_handle(cx).focus(window, cx);
+        let Some(Place {
+            workspace,
+            section: Section::Notes(folder),
+        }) = self.place.clone()
+        else {
+            return;
+        };
+        let request = Request::AddNote {
+            workspace,
+            body: String::new(),
+            folder,
+        };
+        if let Some(Response::Note(note)) = self.report(self.store.handle(request)) {
+            self.reload();
+            self.open_note(note.row.id.clone(), window, cx);
+            if let Some(open) = &self.open {
+                open.editor.read(cx).focus_handle(cx).focus(window, cx);
+            }
+        }
+        cx.notify();
+    }
+
+    pub fn delete_note(
+        &mut self,
+        workspace: String,
+        id: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.open.as_ref().is_some_and(|open| open.id == id) {
+            if let Some(open) = &mut self.open {
+                open.pending = None;
+            }
+            self.open = None;
+        }
+        self.report(self.store.handle(Request::Delete {
+            workspace,
+            kind: Kind::Note,
+            id,
+        }));
+        self.reload();
+        if self.open.is_none()
+            && let Some(first) = self.visible_notes().first().map(|row| row.id.clone())
+        {
+            self.open_note(first, window, cx);
+        }
+        cx.notify();
+    }
+
+    pub fn move_note(
+        &mut self,
+        workspace: String,
+        id: String,
+        folder: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        self.flush(cx);
+        self.report(self.store.handle(Request::SetFolder {
+            workspace,
+            id,
+            folder,
+        }));
+        self.reload();
+        cx.notify();
+    }
+
+    pub fn start_naming(&mut self, naming: Naming, window: &mut Window, cx: &mut Context<Self>) {
+        let initial = match &naming {
+            Naming::RenameFolder { path, .. } => memo_core::folders::name(path).to_string(),
+            _ => String::new(),
+        };
+        let placeholder = match &naming {
+            Naming::NewWorkspace => "Workspace name",
+            _ => "Folder name",
+        };
+        let input = cx.new(|cx| {
+            let mut state = InputState::new(window, cx).placeholder(placeholder);
+            state.set_value(initial, window, cx);
+            state
+        });
+        let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
+            InputEvent::PressEnter { .. } => this.finish_naming(window, cx),
+            InputEvent::Blur => {
+                this.inline = None;
+                cx.notify();
+            }
+            _ => {}
+        });
+        input.read(cx).focus_handle(cx).focus(window, cx);
+        self.inline = Some(Inline {
+            naming,
+            input,
+            _events: events,
+        });
+        cx.notify();
+    }
+
+    fn finish_naming(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(inline) = self.inline.take() else {
+            return;
+        };
+        let name = inline.input.read(cx).value().trim().to_string();
+        if name.is_empty() {
+            cx.notify();
+            return;
+        }
+        match inline.naming {
+            Naming::NewFolder { workspace, parent } => {
+                let path = parent.map_or(name.clone(), |parent| format!("{parent}/{name}"));
+                if self
+                    .report(self.store.handle(Request::CreateFolder {
+                        workspace: workspace.clone(),
+                        path: path.clone(),
+                    }))
+                    .is_some()
+                {
+                    self.go(
+                        Place {
+                            workspace,
+                            section: Section::Notes(Some(path)),
+                        },
+                        window,
+                        cx,
+                    );
                 }
             }
-            Ok(_) => {}
-            Err(error) => self.error = Some(error.to_string().into()),
-        }
-    }
-
-    fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let mut items = v_flex().gap_0p5().px_2();
-        for workspace in &self.workspaces {
-            let selected = self.current.as_deref() == Some(workspace.name.as_str());
-            let name = workspace.name.clone();
-            items = items.child(
-                h_flex()
-                    .id(SharedString::from(format!("workspace-{}", workspace.name)))
-                    .gap_2()
-                    .px_2()
-                    .py_1p5()
-                    .rounded_md()
-                    .text_sm()
-                    .when(selected, |row| row.bg(theme.sidebar_accent).text_color(theme.sidebar_accent_foreground))
-                    .when(!selected, |row| row.hover(|row| row.bg(theme.sidebar_accent.opacity(0.5))))
-                    .child(Icon::new(IconName::Folder).small().text_color(theme.primary))
-                    .child(div().flex_1().truncate().child(workspace.name.clone()))
-                    .child(div().text_xs().text_color(theme.muted_foreground).child(workspace.notes.to_string()))
-                    .on_click(cx.listener(move |this, _, window, cx| this.select_workspace(name.clone(), window, cx))),
-            );
-        }
-        v_flex()
-            .w(px(220.))
-            .h_full()
-            .flex_none()
-            .bg(theme.sidebar)
-            .border_r_1()
-            .border_color(theme.sidebar_border)
-            .text_color(theme.sidebar_foreground)
-            .child(
-                div()
-                    .px_4()
-                    .pt_4()
-                    .pb_2()
-                    .text_xs()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme.muted_foreground)
-                    .child("WORKSPACES"),
-            )
-            .child(items)
-    }
-
-    fn note_list(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let title = self.current.clone().unwrap_or_default();
-        let mut rows = v_flex().gap_0p5().px_2().pb_2();
-        for row in &self.notes {
-            let selected = self.open.as_ref().is_some_and(|open| open.id == row.id);
-            let id = row.id.clone();
-            let updated = row.updated.as_ref().map(|moment| moment.label.clone()).unwrap_or_default();
-            let mut meta = h_flex().gap_2().text_xs().text_color(theme.muted_foreground).child(updated);
-            if let Some(checklist) = &row.checklist {
-                meta = meta.child(format!("☑ {}/{}", checklist.done, checklist.total));
+            Naming::RenameFolder { workspace, path } => {
+                let new_path = memo_core::folders::parent(&path)
+                    .map_or(name.clone(), |parent| format!("{parent}/{name}"));
+                let request = Request::RenameFolder {
+                    workspace: workspace.clone(),
+                    path: path.clone(),
+                    new_path: new_path.clone(),
+                };
+                if self.report(self.store.handle(request)).is_some()
+                    && self
+                        .place
+                        .as_ref()
+                        .is_some_and(|place| place.section == Section::Notes(Some(path.clone())))
+                {
+                    self.place = Some(Place {
+                        workspace,
+                        section: Section::Notes(Some(new_path)),
+                    });
+                }
+                self.reload();
             }
-            meta = meta.child(div().flex_1().truncate().child(row.excerpt.clone()));
-            rows = rows.child(
-                v_flex()
-                    .id(SharedString::from(format!("note-{}", row.id)))
-                    .gap_1()
-                    .px_3()
-                    .py_2()
-                    .rounded_md()
-                    .when(selected, |item| item.bg(theme.list_active))
-                    .when(!selected, |item| item.hover(|item| item.bg(theme.list_hover)))
-                    .child(
-                        div()
-                            .text_sm()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .truncate()
-                            .child(if row.title.is_empty() { "Untitled".to_string() } else { row.title.clone() }),
+            Naming::NewWorkspace => {
+                if self
+                    .report(
+                        self.store
+                            .handle(Request::CreateWorkspace { name: name.clone() }),
                     )
-                    .child(meta)
-                    .on_click(cx.listener(move |this, _, window, cx| this.open_note(id.clone(), window, cx))),
-            );
+                    .is_some()
+                {
+                    self.reload();
+                    self.go(
+                        Place {
+                            workspace: name,
+                            section: Section::Notes(None),
+                        },
+                        window,
+                        cx,
+                    );
+                }
+            }
         }
-        v_flex()
-            .w(px(300.))
-            .h_full()
-            .flex_none()
-            .border_r_1()
-            .border_color(theme.border)
-            .child(
-                h_flex()
-                    .px_4()
-                    .pt_3()
-                    .pb_2()
-                    .justify_between()
-                    .child(div().text_base().font_weight(FontWeight::BOLD).child(title))
-                    .child(
-                        div()
-                            .id("new-note")
-                            .p_1()
-                            .rounded_md()
-                            .hover(|button| button.bg(theme.list_hover))
-                            .child(Icon::new(IconName::SquarePen).text_color(theme.muted_foreground))
-                            .tooltip(|window, cx| Tooltip::new("New note").build(window, cx))
-                            .on_click(cx.listener(|this, _, window, cx| this.new_note(window, cx))),
-                    ),
-            )
-            .child(div().id("note-list").flex_1().overflow_y_scroll().child(rows))
+        cx.notify();
     }
 
-    fn editor(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let Some(open) = &self.open else {
-            return div()
-                .flex_1()
-                .h_full()
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_color(theme.muted_foreground)
-                .child("No note selected")
-                .into_any_element();
+    pub fn delete_folder(
+        &mut self,
+        workspace: String,
+        path: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.flush(cx);
+        self.report(self.store.handle(Request::DeleteFolder {
+            workspace: workspace.clone(),
+            path: path.clone(),
+        }));
+        let parent = memo_core::folders::parent(&path).map(str::to_string);
+        self.go(
+            Place {
+                workspace,
+                section: Section::Notes(parent),
+            },
+            window,
+            cx,
+        );
+    }
+
+    fn run_search(&mut self, cx: &mut Context<Self>) {
+        let query = self.search.read(cx).value().trim().to_string();
+        self.results = if query.is_empty() {
+            None
+        } else {
+            match self.store.handle(Request::Search {
+                query,
+                workspace: None,
+                limit: Some(SEARCH_LIMIT),
+            }) {
+                Ok(Response::Search(found)) => Some(found.results),
+                _ => Some(Vec::new()),
+            }
         };
-        div()
-            .id("editor-scroll")
-            .flex_1()
-            .h_full()
-            .overflow_y_scroll()
-            .track_scroll(&open.scroll)
-            .child(
-                div()
-                    .w_full()
-                    .max_w(px(760.))
-                    .min_h_full()
-                    .child(BlockEditor::new(&open.editor).min_h_full().px_10().py_8()),
-            )
-            .into_any_element()
+        cx.notify();
     }
-}
 
-impl Render for MemoApp {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let (background, foreground, danger) = (theme.background, theme.foreground, theme.danger);
-        let mut root = h_flex()
-            .size_full()
-            .bg(background)
-            .text_color(foreground)
-            .child(self.sidebar(cx))
-            .child(self.note_list(cx))
-            .child(self.editor(cx));
-        if let Some(error) = &self.error {
-            root = root.child(div().absolute().bottom_2().right_2().text_xs().text_color(danger).child(error.clone()));
+    pub fn open_hit(&mut self, hit: Hit, window: &mut Window, cx: &mut Context<Self>) {
+        self.search
+            .update(cx, |search, cx| search.set_value("", window, cx));
+        self.results = None;
+        match hit.kind {
+            Kind::Note => {
+                self.go(
+                    Place {
+                        workspace: hit.workspace,
+                        section: Section::Notes(None),
+                    },
+                    window,
+                    cx,
+                );
+                self.open_note(hit.id, window, cx);
+            }
+            Kind::Todo => self.go(
+                Place {
+                    workspace: hit.workspace,
+                    section: Section::Todos,
+                },
+                window,
+                cx,
+            ),
         }
-        root
+    }
+
+    fn add_todo(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let text = self.new_todo.read(cx).value().trim().to_string();
+        let Some(Place {
+            workspace,
+            section: Section::Todos,
+        }) = self.place.clone()
+        else {
+            return;
+        };
+        if text.is_empty() {
+            return;
+        }
+        let request = Request::AddTodo {
+            workspace,
+            text,
+            details: String::new(),
+            due: None,
+            priority: Priority::Medium,
+        };
+        if self.report(self.store.handle(request)).is_some() {
+            self.new_todo
+                .update(cx, |input, cx| input.set_value("", window, cx));
+            self.reload();
+        }
+        cx.notify();
+    }
+
+    pub fn todo_action(&mut self, request: Request, cx: &mut Context<Self>) {
+        self.report(self.store.handle(request));
+        self.reload();
+        cx.notify();
     }
 }

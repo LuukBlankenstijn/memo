@@ -19,12 +19,16 @@ pub fn report(store: &Store) -> i32 {
     };
     let (mut total, mut changed) = (0, 0);
     for workspace in list.workspaces {
-        let Ok(Response::Notes(notes)) = store.handle(Request::Notes { workspace: workspace.name.clone() }) else {
+        let Ok(Response::Notes(notes)) = store.handle(Request::Notes {
+            workspace: workspace.name.clone(),
+        }) else {
             continue;
         };
         for row in notes.notes {
-            let Ok(Response::Note(note)) = store.handle(Request::Note { workspace: workspace.name.clone(), id: row.id.clone() })
-            else {
+            let Ok(Response::Note(note)) = store.handle(Request::Note {
+                workspace: workspace.name.clone(),
+                id: row.id.clone(),
+            }) else {
                 continue;
             };
             total += 1;
@@ -33,7 +37,12 @@ pub fn report(store: &Store) -> i32 {
                 Some(output) => {
                     changed += 1;
                     println!("--- {}/{} ({})", workspace.name, row.id, row.title);
-                    for (before, after) in note.body.lines().zip(output.lines()).filter(|(before, after)| before != after) {
+                    for (before, after) in note
+                        .body
+                        .lines()
+                        .zip(output.lines())
+                        .filter(|(before, after)| before != after)
+                    {
                         println!("- {before}\n+ {after}");
                     }
                     let (before, after) = (note.body.lines().count(), output.lines().count());
@@ -43,7 +52,10 @@ pub fn report(store: &Store) -> i32 {
                 }
                 None => {
                     changed += 1;
-                    println!("--- {}/{} ({}): the editor cannot parse it", workspace.name, row.id, row.title);
+                    println!(
+                        "--- {}/{} ({}): the editor cannot parse it",
+                        workspace.name, row.id, row.title
+                    );
                 }
             }
         }

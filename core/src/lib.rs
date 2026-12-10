@@ -5,7 +5,7 @@ mod api;
 mod calendar;
 mod env;
 mod error;
-mod folders;
+pub mod folders;
 mod frontmatter;
 mod item;
 mod markdown;

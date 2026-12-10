@@ -50,6 +50,7 @@ pub(crate) struct EditorDocument {
     /// re-projects a top-level block only when its revision changes.
     pub(crate) block_revisions: HashMap<BlockId, u64>,
     pub(crate) raw_span: Option<(BlockId, std::ops::Range<usize>)>,
+    pub(crate) dollar_math: std::collections::HashSet<BlockId>,
     edit_counter: u64,
 }
 
@@ -84,6 +85,7 @@ impl EditorDocument {
             extensions,
             block_revisions: HashMap::new(),
             raw_span: None,
+            dollar_math: std::collections::HashSet::new(),
             edit_counter: 0,
         };
         doc.refresh_order();

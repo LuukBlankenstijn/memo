@@ -98,7 +98,7 @@ fn block(doc: &EditorDocument, id: BlockId) -> String {
         }
         (BlockKindData::ListItem { .. }, _) => list_item(doc, id, "- "),
         (BlockKindData::CodeBlock { lang, .. }, BlockContent::Plain(code))
-            if lang.as_deref() == Some("math") =>
+            if lang.as_deref() == Some("math") && doc.dollar_math.contains(&id) =>
         {
             format!("$$\n{}\n$$", code.trim_end_matches('\n'))
         }

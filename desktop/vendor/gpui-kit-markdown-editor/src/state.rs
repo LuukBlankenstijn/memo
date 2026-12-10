@@ -2018,6 +2018,9 @@ impl BlockEditorState {
             && caret.offset == 2
         {
             self.fence_to_code_block(caret.block, "math".to_string(), cx);
+            if let Some(caret) = self.model.caret() {
+                self.model.doc.dollar_math.insert(caret.block);
+            }
             return;
         }
         // "```lang" then Enter: a code block.
@@ -2757,7 +2760,7 @@ impl BlockEditorState {
             BlockSelection::Text { anchor, head } if anchor == head => {
                 let caret = *head;
                 if self.model.doc.inline(caret.block).is_some() {
-                    self.reveal_inline(caret, previous);
+                    self.reveal_inline(caret, previous, false);
                 } else {
                     self.reveal_block(caret.block, previous);
                 }
@@ -2774,7 +2777,7 @@ impl BlockEditorState {
                         .is_some_and(|picked| picked == super::inline::ATOM_CHAR.to_string()) =>
             {
                 let caret = BlockPosition::new(anchor.block, anchor.offset.min(head.offset));
-                self.reveal_inline(caret, None);
+                self.reveal_inline(caret, None, true);
             }
             BlockSelection::Blocks { anchor, head } if anchor == head => {
                 let block = *head;
@@ -2784,7 +2787,7 @@ impl BlockEditorState {
         }
     }
 
-    fn reveal_inline(&mut self, caret: BlockPosition, previous: Option<BlockPosition>) {
+    fn reveal_inline(&mut self, caret: BlockPosition, previous: Option<BlockPosition>, exact: bool) {
         use super::kind::BlockKindData;
         if !matches!(
             self.model.doc.kind(caret.block),
@@ -2797,7 +2800,7 @@ impl BlockEditorState {
         };
         let found = inline.pieces().find_map(|(range, _, atom)| match atom {
             Some(super::inline::InlineAtom::Custom(node))
-                if range.start == caret.offset || range.end == caret.offset =>
+                if range.start == caret.offset || (!exact && range.end == caret.offset) =>
             {
                 let source = super::serialize::custom_markdown(node);
                 source.starts_with('$').then_some((range, source))
@@ -2881,6 +2884,7 @@ impl BlockEditorState {
             BlockContent::Plain(body.clone()),
         );
         let id = code.id;
+        self.model.doc.dollar_math.insert(id);
         let offset = if from_below { body.len() } else { 0 };
         let depth = self.model.history.undo_len();
         self.model.break_coalescing();

@@ -81,6 +81,8 @@ fun TodoDetailContent(model: MemoViewModel, detail: TodoDetail) {
     var details by remember(row.id) { mutableStateOf(detail.details) }
     LaunchedEffect(row.text) { text = row.text }
     LaunchedEffect(detail.details) { details = detail.details }
+    var editingDetails by remember(row.id) { mutableStateOf(false) }
+    val showEditor = editingDetails || detail.details.isEmpty()
     val edited = text.trim() != row.text || details != detail.details
     var pickingDue by remember { mutableStateOf(false) }
     var pickedDay by remember { mutableStateOf<String?>(null) }
@@ -113,33 +115,44 @@ fun TodoDetailContent(model: MemoViewModel, detail: TodoDetail) {
         )
         Box(
             Modifier.fillMaxWidth().heightIn(min = 96.dp).clip(RoundedCornerShape(16.dp))
-                .background(scheme.surfaceContainer).padding(space.md.dp),
+                .background(scheme.surfaceContainer)
+                .clickable(enabled = !showEditor) { editingDetails = true }
+                .padding(space.md.dp),
         ) {
-            if (details.isEmpty()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(space.sm.dp), verticalAlignment = Alignment.CenterVertically) {
-                    MemoIcon(Tokens.Icon.Item.details, null, size = 16.dp)
-                    Text("Add details", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+            if (showEditor) {
+                if (details.isEmpty()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(space.sm.dp), verticalAlignment = Alignment.CenterVertically) {
+                        MemoIcon(Tokens.Icon.Item.details, null, size = 16.dp)
+                        Text("Add details (Markdown)", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+                BasicTextField(
+                    value = details,
+                    onValueChange = { details = it },
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
+                    cursorBrush = SolidColor(scheme.primary),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(space.sm.dp)) {
+                    Blocks(detail.detailsBlocks) { index, checked ->
+                        model.send(Request.SetCheck(workspace, Kind.TODO, row.id, index, checked))
+                    }
                 }
             }
-            BasicTextField(
-                value = details,
-                onValueChange = { details = it },
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
-                cursorBrush = SolidColor(scheme.primary),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
-        if (edited) {
+        if (edited || editingDetails) {
             Row(horizontalArrangement = Arrangement.spacedBy(space.sm.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(
                     enabled = text.isNotBlank(),
-                    onClick = { model.send(Request.EditTodo(workspace, row.id, text.trim(), details)) },
+                    onClick = { model.send(Request.EditTodo(workspace, row.id, text.trim(), details)) { editingDetails = false } },
                 ) { Text("Save") }
                 Box(
                     Modifier.size(40.dp).clip(CircleShape).background(scheme.surfaceContainerHigh).clickable {
                         text = row.text
                         details = detail.details
+                        editingDetails = false
                     },
                     contentAlignment = Alignment.Center,
                 ) { MemoIcon(Tokens.Icon.Ui.close, "Cancel", size = 18.dp) }

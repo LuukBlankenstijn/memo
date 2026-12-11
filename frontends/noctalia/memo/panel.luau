@@ -188,6 +188,9 @@ local function loadScreen()
                 return
             end
             screen.detail = reply
+            if not screen.editingDetails then
+                screen.details = reply.details
+            end
             render()
         end)
     elseif screen.kind == "conflicts" then
@@ -1014,16 +1017,55 @@ local function section(key, title, children)
     })
 end
 
+local function todoDetailsView(detail, workspace, id)
+    if screen.editingDetails or detail.details == "" then
+        return textArea({
+            key = "todo-details-" .. id .. "-" .. screen.rev,
+            value = screen.details,
+            placeholder = "Add details (Markdown)",
+            height = 160,
+            onChange = function(value)
+                screen.details = value
+                screen.editingDetails = true
+                render()
+            end,
+            onSubmit = "onTodoSave",
+        })
+    end
+    local padding = tokens.size.space.md
+    return ui.column({
+        key = "todo-details-view-" .. id,
+        height = 160,
+        padding = padding,
+        radius = tokens.size.radius.md,
+        fill = "surface_container",
+        border = "outline_variant",
+        borderWidth = 1,
+    }, {
+        ui.scroll({ key = "todo-details-blocks-" .. id, flexGrow = 1, gap = 8 }, blocks.render(detail.details_blocks, CONTENT_W - 2 * (padding + 1), function(index, checked)
+            act({ op = "set_check", workspace = workspace, kind = "todo", id = id, index = index, checked = checked })
+        end)),
+    })
+end
+
 local function todoView()
     local detail = screen.detail
     local workspace, id = screen.workspace, screen.id
+    local extra = {}
+    if not screen.editingDetails and detail.details ~= "" then
+        table.insert(extra, glyphButton("todo-details-edit", tokens.icon.action.edit, "Edit details", function()
+            screen.editingDetails = true
+            screen.details = detail.details
+            screen.rev += 1
+            render()
+        end))
+    end
+    table.insert(extra, glyphButton("todo-delete", tokens.icon.action.delete, "Delete", function()
+        screen = nil
+        act({ op = "delete", workspace = workspace, kind = "todo", id = id })
+    end, "destructive"))
     local parts = {
-        backHeader("Todo", {
-            glyphButton("todo-delete", tokens.icon.action.delete, "Delete", function()
-                screen = nil
-                act({ op = "delete", workspace = workspace, kind = "todo", id = id })
-            end, "destructive"),
-        }),
+        backHeader("Todo", extra),
         ui.input({
             key = "todo-text-" .. id .. "-" .. screen.rev,
             value = screen.text,
@@ -1034,22 +1076,12 @@ local function todoView()
                 render()
             end,
         }),
-        textArea({
-            key = "todo-details-" .. id .. "-" .. screen.rev,
-            value = screen.details,
-            placeholder = "Add details (Markdown)",
-            height = 160,
-            onChange = function(value)
-                screen.details = value
-                render()
-            end,
-            onSubmit = "onTodoSave",
-        }),
+        todoDetailsView(detail, workspace, id),
     }
-    if noctalia.string.trim(screen.text) ~= detail.text or screen.details ~= detail.details then
+    if screen.editingDetails or noctalia.string.trim(screen.text) ~= detail.text or screen.details ~= detail.details then
         table.insert(parts, ui.row({ key = "todo-edit-buttons", gap = ROW_GAP }, {
             ui.button({ key = "todo-save", text = "Save", variant = "primary", tooltip = "Ctrl+Enter", onClick = "onTodoSave" }),
-            ui.button({ key = "todo-revert", text = "Undo changes", variant = "ghost", onClick = "onTodoRevert" }),
+            ui.button({ key = "todo-revert", text = "Cancel", variant = "ghost", onClick = "onTodoRevert" }),
         }))
     end
 
@@ -1185,7 +1217,7 @@ local function noteView()
     end))
     local workspace, id = screen.workspace, note.id
     local body = blocks.render(note.blocks, CONTENT_W, function(index, checked)
-        act({ op = "set_check", workspace = workspace, id = id, index = index, checked = checked })
+        act({ op = "set_check", workspace = workspace, kind = "note", id = id, index = index, checked = checked })
     end)
     return {
         backHeader(note.title ~= "" and note.title or "Untitled", extra),
@@ -1685,12 +1717,17 @@ function onTodoSave()
     end
     local workspace, id, details = screen.workspace, screen.id, screen.details
     screen.text = text
-    act({ op = "edit_todo", workspace = workspace, id = id, text = text, details = details })
+    act({ op = "edit_todo", workspace = workspace, id = id, text = text, details = details }, nil, function()
+        if screen ~= nil and screen.kind == "todo" and screen.id == id then
+            screen.editingDetails = false
+        end
+    end)
 end
 
 function onTodoRevert()
     screen.text = screen.detail.text
     screen.details = screen.detail.details
+    screen.editingDetails = false
     screen.rev += 1
     render()
 end

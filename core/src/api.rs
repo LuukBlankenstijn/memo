@@ -130,6 +130,7 @@ pub enum Request {
     },
     SetCheck {
         workspace: String,
+        kind: Kind,
         id: String,
         index: u32,
         checked: bool,
@@ -403,13 +404,17 @@ impl Store {
             ),
             Request::SetCheck {
                 workspace,
+                kind,
                 id,
                 index,
                 checked,
-            } => note(
-                &workspace,
-                self.set_check(&workspace, &id, index as usize, checked)?,
-            ),
+            } => {
+                let item = self.set_check(&workspace, kind, &id, index as usize, checked)?;
+                match kind {
+                    Kind::Todo => todo(&workspace, item),
+                    Kind::Note => note(&workspace, item),
+                }
+            }
             Request::Delete {
                 workspace,
                 kind,

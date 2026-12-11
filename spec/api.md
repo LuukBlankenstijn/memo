@@ -142,7 +142,7 @@ requests never carry them except to change them.
 | `rename_folder` | `workspace`, `path`, `new_path` (may move it under another folder) | NoteList |
 | `delete_folder` | `workspace`, `path` (its notes move to its parent) | NoteList |
 | `edit_note` | `workspace`, `id`, `body`, `base` (optional: the body the edit started from) | NoteDetail |
-| `set_check` | `workspace`, `id`, `index`, `checked` | NoteDetail |
+| `set_check` | `workspace`, `kind`, `id`, `index`, `checked` | TodoDetail or NoteDetail |
 | `delete` | `workspace`, `kind`, `id` | `{"ok": true}` |
 | `move_to_workspace` | `workspace`, `kind`, `id`, `to` | TodoDetail or NoteDetail in the target workspace |
 | `conflicts` | `workspace` | ConflictList |
@@ -156,7 +156,8 @@ Notes:
 
 - `add_todo` and `edit_todo` take the todo text as one non-empty line; surrounding whitespace is trimmed.
 - `set_due` also clears `snoozed_until`.
-- `set_check` sets a checklist item to `checked` rather than toggling it, so a repeated request is harmless.
+- `set_check` sets a checklist item to `checked` rather than toggling it, so a repeated request is harmless. On a
+  todo it counts only the checklist items in its details.
 - `move_todo` on a done todo is `invalid_argument`. `position` past the end moves to the end.
 
 ## View models
@@ -308,7 +309,7 @@ The fixed Markdown structure every frontend renders. Anything else in the source
 | `link` | `url`, `content` [Inline] (images become links with their alt text) |
 | `break` | — (hard line break) |
 
-`check.index` is the checklist index to pass to `set_check`.
+`check.index` is the checklist index to pass to `set_check`, in a note's `blocks` or a todo's `details_blocks`.
 
 Plain text: one line per paragraph or heading; list items prefixed `• `, `1. `, `☐ ` or `☑ `, nested items
 indented; code as is; rules as `———`.

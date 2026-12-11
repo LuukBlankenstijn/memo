@@ -653,6 +653,7 @@
       "request": {
         "op": "set_check",
         "workspace": "work",
+        "kind": "note",
         "id": "01JF00000000000000000000N1",
         "index": 1,
         "checked": true
@@ -745,8 +746,255 @@
       "request": {
         "op": "set_check",
         "workspace": "work",
+        "kind": "note",
         "id": "01JF00000000000000000000N1",
         "index": 5,
+        "checked": true
+      },
+      "response": {
+        "error": {
+          "code": "not_found"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "edit_todo",
+        "workspace": "work",
+        "id": "01JF00000000000000000000T2",
+        "text": "- [ ] Shopping",
+        "details": "Groceries:\n\n- [ ] milk\n- [ ] eggs"
+      },
+      "response": {
+        "workspace": "work",
+        "id": "01JF00000000000000000000T2",
+        "text": "- [ ] Shopping",
+        "done": false,
+        "priority": "medium",
+        "due": {
+          "value": "2026-12-08T09:15",
+          "label": "Tomorrow 09:15",
+          "status": "tomorrow"
+        },
+        "snoozed_until": null,
+        "has_details": true,
+        "conflict": false,
+        "actions": [
+          "complete",
+          "edit",
+          "delete",
+          "set_due",
+          "set_priority",
+          "snooze",
+          "move_workspace"
+        ],
+        "details": "Groceries:\n\n- [ ] milk\n- [ ] eggs",
+        "details_blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Groceries:"
+              }
+            ]
+          },
+          {
+            "type": "list",
+            "ordered": false,
+            "start": null,
+            "items": [
+              {
+                "check": {
+                  "index": 0,
+                  "checked": false
+                },
+                "blocks": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "milk"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "check": {
+                  "index": 1,
+                  "checked": false
+                },
+                "blocks": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "eggs"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "created": {
+          "value": "2026-12-01T08:01:00Z",
+          "label": "1 Dec"
+        },
+        "updated": {
+          "value": "2026-12-07T09:05:00Z",
+          "label": "10:05"
+        },
+        "snooze_options": [
+          {
+            "label": "In 1 hour",
+            "until": "2026-12-07T11:05"
+          },
+          {
+            "label": "This evening",
+            "until": "2026-12-07T18:00"
+          },
+          {
+            "label": "Tomorrow",
+            "until": "2026-12-08T09:00"
+          },
+          {
+            "label": "Next week",
+            "until": "2026-12-14T09:00"
+          }
+        ]
+      },
+      "files": {
+        "work/todo/01JF00000000000000000000T2.md": "---\nid: 01JF00000000000000000000T2\ndone: false\ndue: 2026-12-08T09:15\norder: k\ncreated: 2026-12-01T08:01:00Z\nupdated: 2026-12-07T09:05:00Z\n---\n- [ ] Shopping\n\nGroceries:\n\n- [ ] milk\n- [ ] eggs\n"
+      }
+    },
+    {
+      "request": {
+        "op": "set_check",
+        "workspace": "work",
+        "kind": "todo",
+        "id": "01JF00000000000000000000T2",
+        "index": 1,
+        "checked": true
+      },
+      "response": {
+        "workspace": "work",
+        "id": "01JF00000000000000000000T2",
+        "text": "- [ ] Shopping",
+        "done": false,
+        "priority": "medium",
+        "due": {
+          "value": "2026-12-08T09:15",
+          "label": "Tomorrow 09:15",
+          "status": "tomorrow"
+        },
+        "snoozed_until": null,
+        "has_details": true,
+        "conflict": false,
+        "actions": [
+          "complete",
+          "edit",
+          "delete",
+          "set_due",
+          "set_priority",
+          "snooze",
+          "move_workspace"
+        ],
+        "details": "Groceries:\n\n- [ ] milk\n- [x] eggs",
+        "details_blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Groceries:"
+              }
+            ]
+          },
+          {
+            "type": "list",
+            "ordered": false,
+            "start": null,
+            "items": [
+              {
+                "check": {
+                  "index": 0,
+                  "checked": false
+                },
+                "blocks": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "milk"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "check": {
+                  "index": 1,
+                  "checked": true
+                },
+                "blocks": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "eggs"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "created": {
+          "value": "2026-12-01T08:01:00Z",
+          "label": "1 Dec"
+        },
+        "updated": {
+          "value": "2026-12-07T09:05:00Z",
+          "label": "10:05"
+        },
+        "snooze_options": [
+          {
+            "label": "In 1 hour",
+            "until": "2026-12-07T11:05"
+          },
+          {
+            "label": "This evening",
+            "until": "2026-12-07T18:00"
+          },
+          {
+            "label": "Tomorrow",
+            "until": "2026-12-08T09:00"
+          },
+          {
+            "label": "Next week",
+            "until": "2026-12-14T09:00"
+          }
+        ]
+      },
+      "files": {
+        "work/todo/01JF00000000000000000000T2.md": "---\nid: 01JF00000000000000000000T2\ndone: false\ndue: 2026-12-08T09:15\norder: k\ncreated: 2026-12-01T08:01:00Z\nupdated: 2026-12-07T09:05:00Z\n---\n- [ ] Shopping\n\nGroceries:\n\n- [ ] milk\n- [x] eggs\n"
+      }
+    },
+    {
+      "request": {
+        "op": "set_check",
+        "workspace": "work",
+        "kind": "todo",
+        "id": "01JF00000000000000000000N1",
+        "index": 0,
         "checked": true
       },
       "response": {
@@ -1169,7 +1417,7 @@
             "key": "01JF00000000000000000000T2@2026-12-08T09:15",
             "workspace": "work",
             "id": "01JF00000000000000000000T2",
-            "text": "Second, edited",
+            "text": "- [ ] Shopping",
             "at": "2026-12-08T09:15",
             "due": {
               "value": "2026-12-08T09:15",

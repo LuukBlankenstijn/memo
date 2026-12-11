@@ -508,12 +508,20 @@ impl Store {
     pub fn set_check(
         &self,
         workspace: &str,
+        kind: Kind,
         id: &str,
         index: usize,
         checked: bool,
     ) -> Result<Item> {
-        self.update(workspace, Kind::Note, id, |item| {
-            item.body = markdown::set_check(&item.body, index, checked)?;
+        self.update(workspace, kind, id, |item| {
+            match kind {
+                Kind::Note => item.body = markdown::set_check(&item.body, index, checked)?,
+                Kind::Todo => {
+                    let details = markdown::set_check(item.details(), index, checked)?;
+                    let text = item.text().to_string();
+                    item.set_todo_body(&text, &details);
+                }
+            }
             Ok(())
         })
     }

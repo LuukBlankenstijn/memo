@@ -589,6 +589,7 @@ fn run(store: &Store, command: Command) -> Result<(Response, String)> {
             let index = find_check(&detail, &item)?;
             let response = store.handle(Request::SetCheck {
                 workspace,
+                kind: Kind::Note,
                 id,
                 index,
                 checked: !off,

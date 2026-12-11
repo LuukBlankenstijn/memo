@@ -130,7 +130,7 @@ fun NoteScreen(model: MemoViewModel, screen: Screen.Note) {
                             verticalArrangement = Arrangement.spacedBy(Tokens.Size.Space.md.dp),
                         ) {
                             Blocks(detail.blocks) { index, checked ->
-                                model.send(Request.SetCheck(screen.workspace, detail.row.id, index, checked))
+                                model.send(Request.SetCheck(screen.workspace, Kind.NOTE, detail.row.id, index, checked))
                             }
                         }
                     }

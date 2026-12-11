@@ -4,4 +4,4 @@ members = ["core", "cli", "tokens", "registry", "agent", "device-id", "bindings/
 exclude = ["desktop"]
 
 [workspace.package]
-version = "0.1.17"
+version = "0.1.18"

@@ -853,7 +853,7 @@
           {
             "id": "01JF00000000000000000000N2",
             "title": "Remember that the boiler pressure should be 1.5 bar.",
-            "excerpt": "",
+            "excerpt": "At $p = 1.5$ bar the gas law holds: $$p V = n R T$$",
             "folder": null,
             "updated": {
               "value": "2026-12-05T10:00:00Z",
@@ -1030,6 +1030,82 @@
         "created": {
           "value": "2026-11-30T12:00:00Z",
           "label": "30 Nov"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "note",
+        "workspace": "work",
+        "id": "01JF00000000000000000000N2"
+      },
+      "response": {
+        "workspace": "work",
+        "id": "01JF00000000000000000000N2",
+        "title": "Remember that the boiler pressure should be 1.5 bar.",
+        "excerpt": "At $p = 1.5$ bar the gas law holds: $$p V = n R T$$",
+        "folder": null,
+        "updated": {
+          "value": "2026-12-05T10:00:00Z",
+          "label": "5 Dec"
+        },
+        "checklist": null,
+        "conflict": false,
+        "actions": [
+          "edit",
+          "delete",
+          "move_workspace"
+        ],
+        "body": "Remember that the **boiler** pressure should be 1.5 bar.\n\nAt $p = 1.5$ bar the gas law holds:\n\n$$p V = n R T$$\n",
+        "blocks": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Remember that the "
+              },
+              {
+                "type": "strong",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "boiler"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " pressure should be 1.5 bar."
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "At "
+              },
+              {
+                "type": "math",
+                "text": "p = 1.5"
+              },
+              {
+                "type": "text",
+                "text": " bar the gas law holds:"
+              }
+            ]
+          },
+          {
+            "type": "math",
+            "text": "p V = n R T"
+          }
+        ],
+        "plain": "Remember that the boiler pressure should be 1.5 bar.\nAt $p = 1.5$ bar the gas law holds:\n$$p V = n R T$$",
+        "created": {
+          "value": "2026-12-05T10:00:00Z",
+          "label": "5 Dec"
         }
       }
     },

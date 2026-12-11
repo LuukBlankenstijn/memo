@@ -1,6 +1,7 @@
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::sync::{Arc, Mutex};
 
+use memo_core::math::Formula;
 use memo_core::{Changes, Error, ErrorCode, Request, Response, Store, SystemEnvironment, Watch};
 
 mod sync;
@@ -74,6 +75,11 @@ impl Memo {
             watch: Mutex::new(Some(watch)),
         }))
     }
+}
+
+#[uniffi::export]
+pub fn render_formula(latex: String, font_size: f32, scale: f32, color: String) -> Option<Formula> {
+    memo_core::math::render(&latex, font_size, scale, &color)
 }
 
 fn reply_json(store: &Store, request: &str) -> String {

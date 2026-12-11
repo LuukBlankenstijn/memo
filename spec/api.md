@@ -300,6 +300,7 @@ The fixed Markdown structure every frontend renders. Anything else in the source
 | `code` | `lang` (or `null`), `text` |
 | `quote` | `blocks` [Block] |
 | `rule` | — |
+| `math` | `text` (LaTeX): a ` ```math ` fence, or a paragraph that is only one `$$…$$` |
 
 | Inline `type` | Fields |
 |---|---|
@@ -308,11 +309,20 @@ The fixed Markdown structure every frontend renders. Anything else in the source
 | `code` | `text` |
 | `link` | `url`, `content` [Inline] (images become links with their alt text) |
 | `break` | — (hard line break) |
+| `math` | `text` (LaTeX): `$…$`, or `$$…$$` inside other text |
 
 `check.index` is the checklist index to pass to `set_check`, in a note's `blocks` or a todo's `details_blocks`.
 
+`$` opens inline math only when followed by a non-space and closes only after one, so `$5 and $6` stays text
+(`$5-$6` does not: it is the formula `5-` followed by `6`).
+
 Plain text: one line per paragraph or heading; list items prefixed `• `, `1. `, `☐ ` or `☑ `, nested items
-indented; code as is; rules as `———`.
+indented; code as is; rules as `———`; math as its source between `$` (inline) or `$$` (block).
+
+Formulas are typeset with RaTeX in the frontend: Android calls `render_formula(latex, font_size, scale, color)`
+in the bindings; the CLI command `memo formulas --size N --scale N --color '#RRGGBB' LATEX…` writes PNGs to
+`$XDG_CACHE_HOME/memo/formulas` and prints `[{"path", "width", "height", "baseline"} or null]`, one per formula,
+in logical pixels (`baseline` from the top). `null` means the LaTeX does not parse; show its source instead.
 
 ### ConflictList
 

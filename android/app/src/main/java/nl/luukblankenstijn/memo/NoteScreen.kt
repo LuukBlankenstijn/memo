@@ -25,6 +25,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.runtime.Composable
@@ -162,15 +168,15 @@ fun Blocks(blocks: List<Block>, onCheck: (UInt, Boolean) -> Unit) {
 fun BlockView(block: Block, onCheck: (UInt, Boolean) -> Unit) {
     val typography = MaterialTheme.typography
     when (block) {
-        is Block.Heading -> Text(
-            inlines(block.content),
-            style = when (block.level.toInt()) {
+        is Block.Heading -> RichText(
+            block.content,
+            when (block.level.toInt()) {
                 1 -> typography.headlineSmall
                 2 -> typography.titleLarge
                 else -> typography.titleMedium
             },
         )
-        is Block.Paragraph -> Text(inlines(block.content), style = typography.bodyLarge)
+        is Block.Paragraph -> RichText(block.content, typography.bodyLarge)
         is Block.ListBlock -> Column(verticalArrangement = Arrangement.spacedBy(Tokens.Size.Space.xs.dp)) {
             block.items.forEachIndexed { index, item ->
                 Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Tokens.Size.Space.xs.dp)) {
@@ -208,13 +214,18 @@ fun BlockView(block: Block, onCheck: (UInt, Boolean) -> Unit) {
             Column(Modifier.padding(start = Tokens.Size.Space.md.dp)) { Blocks(block.blocks, onCheck) }
         }
         Block.Rule -> HorizontalDivider()
+        is Block.Math -> FormulaBlock(block.text)
     }
 }
 
 @Composable
-fun inlines(content: List<Inline>): AnnotatedString {
+fun RichText(content: List<Inline>, style: TextStyle) {
+    val density = LocalDensity.current
+    val color = style.color.takeOrElse { LocalContentColor.current }
     val link = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline))
     val code = SpanStyle(fontFamily = FontFamily.Monospace, background = MaterialTheme.colorScheme.surfaceContainer)
+    val broken = code.copy(color = MaterialTheme.colorScheme.error)
+    val formulas = mutableMapOf<String, InlineTextContent>()
     fun AnnotatedString.Builder.add(items: List<Inline>) {
         items.forEach { inline ->
             when (inline) {
@@ -225,8 +236,18 @@ fun inlines(content: List<Inline>): AnnotatedString {
                 is Inline.Code -> withStyle(code) { append(inline.text) }
                 is Inline.Link -> withLink(LinkAnnotation.Url(inline.url, link)) { add(inline.content) }
                 Inline.Break -> append("\n")
+                is Inline.Math -> {
+                    val formula = typeset(inline.text, style.fontSize * 1.21f, density, color)
+                    if (formula == null) {
+                        withStyle(broken) { append("$${inline.text}$") }
+                    } else {
+                        val id = "math-${formulas.size}"
+                        formulas[id] = inlineFormula(formula, density)
+                        appendInlineContent(id, "$${inline.text}$")
+                    }
+                }
             }
         }
     }
-    return buildAnnotatedString { add(content) }
+    Text(buildAnnotatedString { add(content) }, style = style, inlineContent = formulas)
 }

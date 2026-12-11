@@ -62,6 +62,23 @@ function cli.sequence(requests, onDone)
     step(nil)
 end
 
+function cli.formulas(latex, size, scale, color, onReply)
+    local argv = baseArgv()
+    for _, word in ipairs({ "formulas", "--size", tostring(size), "--scale", tostring(scale), "--color", color, "--" }) do
+        table.insert(argv, word)
+    end
+    for _, source in ipairs(latex) do
+        table.insert(argv, source)
+    end
+    local started = noctalia.runAsync(argv, function(result)
+        local reply = noctalia.json.decode(result.stdout or "")
+        onReply(type(reply) == "table" and reply or {})
+    end)
+    if not started then
+        onReply({})
+    end
+end
+
 function cli.watchCommand()
     local words = {}
     for _, word in ipairs(baseArgv()) do

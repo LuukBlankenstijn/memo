@@ -28,6 +28,9 @@ pub enum Block {
         blocks: Vec<Block>,
     },
     Rule,
+    Math {
+        text: String,
+    },
 }
 
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
@@ -55,6 +58,7 @@ pub enum Inline {
     Code { text: String },
     Link { url: String, content: Vec<Inline> },
     Break,
+    Math { text: String },
 }
 
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
@@ -76,7 +80,7 @@ const EXCERPT_LENGTH: usize = 140;
 fn parser(text: &str) -> OffsetIter<'_> {
     Parser::new_ext(
         text,
-        Options::ENABLE_TASKLISTS | Options::ENABLE_STRIKETHROUGH,
+        Options::ENABLE_TASKLISTS | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_MATH,
     )
     .into_offset_iter()
 }
@@ -86,6 +90,7 @@ pub fn parse(text: &str) -> Markdown {
         events: parser(text),
         open_items: Vec::new(),
         checklist: Checklist::default(),
+        display_math: 0,
     };
     let blocks = builder.blocks();
     Markdown {
@@ -160,6 +165,7 @@ struct Builder<'a> {
     events: OffsetIter<'a>,
     open_items: Vec<Option<Check>>,
     checklist: Checklist,
+    display_math: usize,
 }
 
 impl<'a> Builder<'a> {
@@ -191,9 +197,16 @@ impl<'a> Builder<'a> {
 
     fn block(&mut self, tag: Tag<'_>) -> Option<Block> {
         Some(match tag {
-            Tag::Paragraph => Block::Paragraph {
-                content: self.inlines(),
-            },
+            Tag::Paragraph => {
+                let before = self.display_math;
+                let content = self.inlines();
+                match content.as_slice() {
+                    [Inline::Math { text }] if self.display_math == before + 1 => {
+                        Block::Math { text: text.clone() }
+                    }
+                    _ => Block::Paragraph { content },
+                }
+            }
             Tag::Heading { level, .. } => Block::Heading {
                 level: level as u8,
                 content: self.inlines(),
@@ -201,15 +214,22 @@ impl<'a> Builder<'a> {
             Tag::BlockQuote(_) => Block::Quote {
                 blocks: self.blocks(),
             },
-            Tag::CodeBlock(kind) => Block::Code {
-                lang: match kind {
+            Tag::CodeBlock(kind) => {
+                let lang = match kind {
                     CodeBlockKind::Fenced(info) => {
                         info.split_whitespace().next().map(str::to_string)
                     }
                     CodeBlockKind::Indented => None,
-                },
-                text: self.text(),
-            },
+                };
+                let text = self.text();
+                if lang.as_deref() == Some("math") {
+                    Block::Math {
+                        text: text.trim_end().to_string(),
+                    }
+                } else {
+                    Block::Code { lang, text }
+                }
+            }
             Tag::HtmlBlock => Block::Paragraph {
                 content: vec![Inline::Text {
                     text: self.text().trim_end().to_string(),
@@ -276,6 +296,15 @@ impl<'a> Builder<'a> {
             Event::Code(text) => out.push(Inline::Code {
                 text: text.to_string(),
             }),
+            Event::InlineMath(text) => out.push(Inline::Math {
+                text: text.to_string(),
+            }),
+            Event::DisplayMath(text) => {
+                self.display_math += 1;
+                out.push(Inline::Math {
+                    text: text.trim().to_string(),
+                })
+            }
             Event::TaskListMarker(checked) => {
                 if let Some(slot @ None) = self.open_items.last_mut() {
                     *slot = Some(Check {
@@ -360,6 +389,11 @@ pub fn plain_inlines(inlines: &[Inline]) -> String {
             | Inline::Strikethrough { content }
             | Inline::Link { content, .. } => out.push_str(&plain_inlines(content)),
             Inline::Break => out.push('\n'),
+            Inline::Math { text } => {
+                out.push('$');
+                out.push_str(text);
+                out.push('$');
+            }
         }
     }
     out
@@ -383,6 +417,7 @@ fn plain_blocks(blocks: &[Block], indent: &str) -> String {
             }
             Block::Quote { blocks } => lines.push(plain_blocks(blocks, indent)),
             Block::Rule => lines.push(format!("{indent}———")),
+            Block::Math { text } => lines.push(format!("{indent}$${text}$$")),
             Block::List { start, items, .. } => {
                 for (number, item) in items.iter().enumerate() {
                     let marker = match (item.check, start) {
@@ -477,5 +512,79 @@ mod tests {
         );
         assert_eq!(parse("").title(), "Untitled");
         assert_eq!(parse("## Sub\n\nbody").title(), "Sub");
+    }
+
+    fn math_blocks(source: &str) -> Vec<Block> {
+        parse(source).blocks
+    }
+
+    fn math(text: &str) -> Block {
+        Block::Math {
+            text: text.to_string(),
+        }
+    }
+
+    #[test]
+    fn display_math_alone_in_a_paragraph_is_a_block() {
+        for source in ["$$x^2$$", "$$\nx^2\n$$", "```math\nx^2\n```"] {
+            assert_eq!(math_blocks(source), vec![math("x^2")], "{source:?}");
+        }
+    }
+
+    #[test]
+    fn math_inside_text_stays_inline() {
+        let Block::Paragraph { content } = &math_blocks("Area $\\pi r^2$ and $$e$$ too")[0] else {
+            panic!("expected a paragraph");
+        };
+        assert_eq!(
+            content,
+            &vec![
+                Inline::Text {
+                    text: "Area ".to_string()
+                },
+                Inline::Math {
+                    text: "\\pi r^2".to_string()
+                },
+                Inline::Text {
+                    text: " and ".to_string()
+                },
+                Inline::Math {
+                    text: "e".to_string()
+                },
+                Inline::Text {
+                    text: " too".to_string()
+                },
+            ]
+        );
+        assert_eq!(
+            parse("Area $\\pi r^2$\n\n$$e$$").plain(),
+            "Area $\\pi r^2$\n$$e$$"
+        );
+    }
+
+    #[test]
+    fn prices_are_not_math() {
+        let source = "costs $5 and $6";
+        assert_eq!(
+            math_blocks(source),
+            vec![Block::Paragraph {
+                content: vec![Inline::Text {
+                    text: source.to_string()
+                }]
+            }]
+        );
+        assert_eq!(
+            math_blocks("$5-$6"),
+            vec![Block::Paragraph {
+                content: vec![
+                    Inline::Math {
+                        text: "5-".to_string()
+                    },
+                    Inline::Text {
+                        text: "6".to_string()
+                    }
+                ]
+            }]
+        );
     }
 }

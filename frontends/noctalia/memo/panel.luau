@@ -55,6 +55,47 @@ local ticks = 0
 local soundReady = false
 
 local render
+local formulas = {}
+local formulasWanted = {}
+local typesetting = false
+
+local function formulaColor()
+    return noctalia.getColor("on_surface") or "#000000"
+end
+
+local function formula(latex)
+    local entry = formulas[formulaColor() .. latex]
+    if entry == nil then
+        formulasWanted[latex] = true
+    end
+    return entry or nil
+end
+
+local function typesetFormulas()
+    if typesetting or next(formulasWanted) == nil then
+        return
+    end
+    local scale = 1
+    for _, output in ipairs(noctalia.outputs()) do
+        if output.focused then
+            scale = output.scaleFactor or output.scale or 1
+        end
+    end
+    local color = formulaColor()
+    local latex = {}
+    for source in formulasWanted do
+        table.insert(latex, source)
+    end
+    formulasWanted = {}
+    typesetting = true
+    cli.formulas(latex, blocks.FORMULA_SIZE, scale, color, function(reply)
+        typesetting = false
+        for index, source in ipairs(latex) do
+            formulas[color .. source] = reply[index] or false
+        end
+        render()
+    end)
+end
 
 local function persist()
     uistate.save({ workspace = current, view = view, hideDone = hideDone, showCount = showCount })
@@ -1044,7 +1085,7 @@ local function todoDetailsView(detail, workspace, id)
     }, {
         ui.scroll({ key = "todo-details-blocks-" .. id, flexGrow = 1, gap = 8 }, blocks.render(detail.details_blocks, CONTENT_W - 2 * (padding + 1), function(index, checked)
             act({ op = "set_check", workspace = workspace, kind = "todo", id = id, index = index, checked = checked })
-        end)),
+        end, formula)),
     })
 end
 
@@ -1218,7 +1259,7 @@ local function noteView()
     local workspace, id = screen.workspace, note.id
     local body = blocks.render(note.blocks, CONTENT_W, function(index, checked)
         act({ op = "set_check", workspace = workspace, kind = "note", id = id, index = index, checked = checked })
-    end)
+    end, formula)
     return {
         backHeader(note.title ~= "" and note.title or "Untitled", extra),
         ui.scroll({ key = "note-blocks-" .. id, flexGrow = 1, gap = 8 }, body),
@@ -1439,6 +1480,7 @@ render = function()
             table.insert(parts, 2, ui.label({ key = "error", text = errorText, color = "error" }))
         end
         panel.render(ui.column({ key = "view-" .. screen.kind, flexGrow = 1, gap = 12, align = "stretch" }, parts))
+        typesetFormulas()
         return
     end
 

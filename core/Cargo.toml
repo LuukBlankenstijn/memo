@@ -8,6 +8,10 @@ jiff = { version = "1.1.0", features = ["serde"] }
 notify-debouncer-mini = "0.8.0"
 nucleo-matcher = { version = "0.3.1", default-features = false, features = ["unicode-normalization", "unicode-casefold"] }
 pulldown-cmark = { version = "0.13.6", default-features = false }
+ratex-layout = { version = "0.1.16", optional = true }
+ratex-parser = { version = "0.1.16", optional = true }
+ratex-render = { version = "0.1.16", features = ["embed-fonts"], optional = true }
+ratex-types = { version = "0.1.16", optional = true }
 schemars = "1"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
@@ -17,7 +21,9 @@ uniffi = { version = "0.33.0", optional = true }
 
 [features]
 uniffi = ["dep:uniffi"]
+math = ["dep:ratex-layout", "dep:ratex-parser", "dep:ratex-render", "dep:ratex-types"]
 
 [dev-dependencies]
 jsonschema = { version = "0.64.1", default-features = false }
+png = "0.17"
 tempfile = "3.27.0"

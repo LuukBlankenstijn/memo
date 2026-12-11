@@ -9,6 +9,8 @@ pub mod folders;
 mod frontmatter;
 mod item;
 mod markdown;
+#[cfg(feature = "math")]
+pub mod math;
 mod rank;
 pub mod schema;
 mod search;

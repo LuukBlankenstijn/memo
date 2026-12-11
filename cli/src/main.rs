@@ -2,6 +2,7 @@ mod render;
 mod resolve;
 
 use std::fs;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{self, BufRead, IsTerminal, Read, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -136,6 +137,19 @@ enum Command {
     Json { request: Option<String> },
     #[command(about = "Print one JSON line per batch of changes in the data folder")]
     Watch,
+    #[command(
+        about = "Typeset LaTeX formulas to PNG files in the cache folder; prints a JSON array of {path, width, height, baseline} or null per formula"
+    )]
+    Formulas {
+        #[arg(long, help = "Font size in logical pixels")]
+        size: f32,
+        #[arg(long, default_value_t = 1.0, help = "Device pixel ratio")]
+        scale: f32,
+        #[arg(long, help = "Glyph colour as #RRGGBB")]
+        color: String,
+        #[arg(required = true, num_args = 1..)]
+        latex: Vec<String>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -269,6 +283,7 @@ fn inline_text(inlines: &[Inline]) -> String {
             | Inline::Strikethrough { content }
             | Inline::Link { content, .. } => inline_text(content),
             Inline::Break => " ".to_string(),
+            Inline::Math { text } => text.clone(),
         })
         .collect()
 }
@@ -658,7 +673,9 @@ fn run(store: &Store, command: Command) -> Result<(Response, String)> {
             let text = render::conflicts(expect!(&response, Response::Conflicts));
             (response, text)
         }
-        Command::Json { .. } | Command::Watch => unreachable!("handled before run"),
+        Command::Json { .. } | Command::Watch | Command::Formulas { .. } => {
+            unreachable!("handled before run")
+        }
     })
 }
 
@@ -670,6 +687,59 @@ fn default_data_dir() -> Option<PathBuf> {
             std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share"))
         })?;
     Some(data_home.join("memo"))
+}
+
+fn cache_dir() -> Option<PathBuf> {
+    std::env::var_os("XDG_CACHE_HOME")
+        .filter(|dir| !dir.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".cache")))
+        .map(|cache| cache.join("memo/formulas"))
+}
+
+#[derive(Serialize)]
+struct FormulaFile {
+    path: PathBuf,
+    width: f32,
+    height: f32,
+    baseline: f32,
+}
+
+fn formulas(size: f32, scale: f32, color: &str, latex: &[String]) -> ExitCode {
+    let Some(dir) = cache_dir() else {
+        eprintln!("memo: no cache folder, set HOME");
+        return ExitCode::from(2);
+    };
+    if let Err(error) = fs::create_dir_all(&dir) {
+        eprintln!("memo: {}: {error}", dir.display());
+        return ExitCode::FAILURE;
+    }
+    let mut files = Vec::with_capacity(latex.len());
+    for source in latex {
+        let Some(formula) = memo_core::math::render(source, size, scale, color) else {
+            files.push(None);
+            continue;
+        };
+        let mut hasher = DefaultHasher::new();
+        (source, size.to_bits(), scale.to_bits(), color).hash(&mut hasher);
+        let path = dir.join(format!("{:016x}.png", hasher.finish()));
+        if !path.exists()
+            && let Err(error) = fs::write(&path, &formula.png)
+        {
+            eprintln!("memo: {}: {error}", path.display());
+            return ExitCode::FAILURE;
+        }
+        files.push(Some(FormulaFile {
+            path,
+            width: formula.width,
+            height: formula.height,
+            baseline: formula.baseline,
+        }));
+    }
+    if print_line(&files).is_err() {
+        return ExitCode::FAILURE;
+    }
+    ExitCode::SUCCESS
 }
 
 fn print_line(value: &impl Serialize) -> io::Result<()> {
@@ -731,6 +801,15 @@ fn watch(store: &Store) -> ExitCode {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
+    if let Command::Formulas {
+        size,
+        scale,
+        color,
+        latex,
+    } = &cli.command
+    {
+        return formulas(*size, *scale, color, latex);
+    }
     let Some(data) = cli.data.or_else(default_data_dir) else {
         eprintln!("memo: no data folder, pass --data or set HOME");
         return ExitCode::from(2);

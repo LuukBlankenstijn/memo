@@ -9,7 +9,7 @@ crate-type = ["cdylib", "staticlib", "lib"]
 
 [dependencies]
 memo-agent = { path = "../../agent", default-features = false }
-memo-core = { path = "../../core", features = ["uniffi"] }
+memo-core = { path = "../../core", features = ["uniffi", "math"] }
 serde = "1.0.229"
 serde_json = "1.0.157"
 thiserror = "2.0.21"

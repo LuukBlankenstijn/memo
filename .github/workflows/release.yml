@@ -16,9 +16,6 @@ permissions:
 jobs:
   images:
     runs-on: home
-    concurrency:
-      group: nix-store-home
-      cancel-in-progress: false
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
@@ -31,7 +28,12 @@ jobs:
         run: |
           version="${TAG#v}"
           for image in registry agent; do
-            nix build ".#$image-image" -o "$image.tar.gz"
+            for attempt in 1 2 3; do
+              nix build ".#$image-image" -o "$image.tar.gz" && break
+              [ "$attempt" -lt 3 ] || exit 1
+              echo "::warning::nix build of $image-image failed (attempt $attempt), retrying in 2 minutes"
+              sleep 120
+            done
             nix run nixpkgs#skopeo -- --insecure-policy copy --dest-creds "${{ github.actor }}:$GH_TOKEN" \
               "docker-archive:$image.tar.gz" "docker://ghcr.io/luukblankenstijn/memo/$image:$version"
           done

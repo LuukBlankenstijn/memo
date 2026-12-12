@@ -43,9 +43,6 @@ jobs:
 
   packages:
     runs-on: home
-    concurrency:
-      group: nix-store-home
-      cancel-in-progress: false
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
@@ -55,7 +52,13 @@ jobs:
           server-url: https://cache.luukblankenstijn.nl
           skip-push: true
       - name: Build
-        run: nix build --no-link --print-out-paths .#registry-image .#agent-image .#memo .#memo-agent .#memo-desktop .#noctalia-plugin > "$RUNNER_TEMP/outputs"
+        run: |
+          for attempt in 1 2 3; do
+            nix build --no-link --print-out-paths .#registry-image .#agent-image .#memo .#memo-agent .#memo-desktop .#noctalia-plugin > "$RUNNER_TEMP/outputs" && exit 0
+            [ "$attempt" -lt 3 ] || exit 1
+            echo "::warning::nix build failed (attempt $attempt), retrying in 2 minutes"
+            sleep 120
+          done
       - name: Push to the binary cache
         run: |
           xargs "${{ steps.niks3.outputs.binary-dir }}/niks3" push \

@@ -20,6 +20,18 @@ pub struct Config {
     pub registry: RegistryConfig,
     pub syncthing: SyncthingConfig,
     pub reminders: bool,
+    pub calendar: Option<CalendarConfig>,
+}
+
+#[derive(Clone, Debug)]
+pub struct CalendarConfig {
+    pub url: String,
+    pub username: String,
+    pub password_file: PathBuf,
+    pub time_zone: jiff::tz::TimeZone,
+    pub timed_duration: Duration,
+    pub workspaces: Option<Vec<String>>,
+    pub name_prefix: String,
 }
 
 #[derive(Debug)]
@@ -79,6 +91,7 @@ struct RawConfig {
     syncthing_options: Option<SyncthingOptions>,
     #[serde(default)]
     reminders: RawReminders,
+    calendar: Option<RawCalendar>,
 }
 
 #[derive(Deserialize)]
@@ -109,6 +122,18 @@ struct RawFolder {
 #[serde(deny_unknown_fields)]
 struct RawReminders {
     enable: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawCalendar {
+    url: String,
+    username: String,
+    password_file: PathBuf,
+    time_zone: Option<String>,
+    timed_duration: Option<String>,
+    workspaces: Option<Vec<String>>,
+    name_prefix: Option<String>,
 }
 
 pub struct Paths {
@@ -239,6 +264,11 @@ impl Config {
             return Err("reminders.enable is only allowed on linux".to_string());
         }
 
+        let calendar = raw
+            .calendar
+            .map(|calendar| calendar_config(calendar, platform))
+            .transpose()?;
+
         let syncthing_url = raw
             .syncthing
             .url
@@ -287,8 +317,34 @@ impl Config {
                 api_key,
             },
             reminders,
+            calendar,
         })
     }
+}
+
+fn calendar_config(raw: RawCalendar, platform: Platform) -> Result<CalendarConfig, String> {
+    if platform != Platform::Server {
+        return Err("calendar is only allowed on a server agent".to_string());
+    }
+    if !raw.url.starts_with("https://") && !is_loopback_http(&raw.url) {
+        return Err("calendar.url must be an https URL".to_string());
+    }
+    let zone_name = raw.time_zone.as_deref().unwrap_or("Europe/Amsterdam");
+    let time_zone = jiff::tz::TimeZone::get(zone_name)
+        .map_err(|error| format!("calendar.time_zone {zone_name:?}: {error}"))?;
+    let timed_duration = match raw.timed_duration {
+        Some(text) => parse_duration(&text)?,
+        None => Duration::from_secs(60),
+    };
+    Ok(CalendarConfig {
+        url: raw.url,
+        username: raw.username,
+        password_file: raw.password_file,
+        time_zone,
+        timed_duration,
+        workspaces: raw.workspaces,
+        name_prefix: raw.name_prefix.unwrap_or_else(|| "memo · ".to_string()),
+    })
 }
 
 #[cfg(test)]
@@ -355,6 +411,18 @@ mod tests {
             (
                 "platform = \"server\"\n[folder]\npath = \"/d\"\n[reminders]\nenable = true\n",
                 "reminders",
+            ),
+            (
+                "platform = \"linux\"\n[calendar]\nurl = \"https://dav.example.org\"\nusername = \"u\"\npassword_file = \"/p\"\n",
+                "calendar",
+            ),
+            (
+                "platform = \"server\"\n[folder]\npath = \"/d\"\n[calendar]\nurl = \"http://dav.example.org\"\nusername = \"u\"\npassword_file = \"/p\"\n",
+                "https",
+            ),
+            (
+                "platform = \"server\"\n[folder]\npath = \"/d\"\n[calendar]\nurl = \"https://dav.example.org\"\nusername = \"u\"\npassword_file = \"/p\"\ntime_zone = \"Mars/Olympus\"\n",
+                "time_zone",
             ),
             ("platform = \"android\"\n", "folder.path"),
             (

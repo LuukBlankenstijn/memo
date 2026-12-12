@@ -481,3 +481,64 @@ fn registration_continues_while_syncthing_is_down() {
         [my_id.clone(), my_id]
     );
 }
+
+fn refusing_caldav_server() -> (String, std::sync::mpsc::Receiver<()>) {
+    use std::io::{Read, Write};
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let (sender, requests) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for mut stream in listener.incoming().flatten() {
+            let mut buffer = [0; 4096];
+            let _ = stream.read(&mut buffer);
+            let _ = stream.write_all(
+                b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            );
+            let _ = sender.send(());
+        }
+    });
+    (url, requests)
+}
+
+#[test]
+fn a_refused_calendar_export_leaves_the_syncthing_cycle_and_its_state_alone() {
+    let instance = start();
+    let (url, requests) = refusing_caldav_server();
+    let password = instance.dir.path().join("caldav-password");
+    fs::write(&password, "wrong").unwrap();
+    let config = instance.config(
+        Platform::Server,
+        &format!(
+            "[calendar]\nurl = \"{url}\"\nusername = \"luuk\"\npassword_file = \"{}\"\n",
+            password.display()
+        ),
+    );
+    let state_file = StateFile::new(config.state_file.clone());
+    let mut seeded = State::default();
+    seeded.calendar.home = Some(format!("{url}/dav/cal/luuk/"));
+    seeded.calendar.collections.insert(
+        "Uni".to_string(),
+        memo_agent::state::OwnedCollection {
+            href: format!("{url}/dav/cal/luuk/memo-uni/"),
+            added_at: "2026-12-12T10:30:00Z".to_string(),
+        },
+    );
+    {
+        let lock = state_file.lock().unwrap();
+        state_file.save(&lock, &seeded).unwrap();
+    }
+    fs::create_dir_all(instance.data()).unwrap();
+
+    memo_agent::calendar::spawn(
+        instance.data(),
+        StateFile::new(config.state_file.clone()),
+        config.calendar.clone().unwrap(),
+    );
+    requests.recv_timeout(Duration::from_secs(15)).unwrap();
+
+    let registry = FakeRegistry::with(&[(LINUX_PEER, Platform::Linux)]);
+    cycle(&instance, &config, &registry).unwrap();
+    let state = instance.state();
+    assert!(state.managed_devices.contains_key(LINUX_PEER));
+    assert_eq!(state.calendar, seeded.calendar);
+}

@@ -61,7 +61,7 @@ pub fn short_name(id: &str) -> &str {
     &id[..id.len().min(7)]
 }
 
-fn now() -> String {
+pub(crate) fn now() -> String {
     jiff::Timestamp::now()
         .round(jiff::Unit::Second)
         .unwrap()

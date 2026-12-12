@@ -7,9 +7,9 @@ use clap::Parser;
 use memo_agent::config::{Config, Paths};
 use memo_agent::https::HttpsRegistry;
 use memo_agent::reconcile::{CycleError, Reconciler};
-use memo_agent::reminders;
 use memo_agent::state::StateFile;
 use memo_agent::syncthing::Syncthing;
+use memo_agent::{calendar, reminders};
 
 const FIRST_BACKOFF: Duration = Duration::from_secs(1);
 
@@ -53,6 +53,13 @@ fn main() -> ExitCode {
             config.membership.folder.path.clone(),
             StateFile::new(config.state_file.clone()),
             zbus::blocking::Connection::session,
+        );
+    }
+    if let Some(calendar) = &config.calendar {
+        calendar::spawn(
+            config.membership.folder.path.clone(),
+            StateFile::new(config.state_file.clone()),
+            calendar.clone(),
         );
     }
 

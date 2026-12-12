@@ -66,7 +66,9 @@
             nativeCheckInputs = [
               pkgs.syncthing
               pkgs.dbus
+              pkgs.cacert
             ];
+            TZDIR = "${pkgs.tzdata}/share/zoneinfo";
             meta.mainProgram = bin;
           }
           // extra
@@ -160,6 +162,7 @@
             contents = [
               agent
               pkgs.cacert
+              pkgs.tzdata
             ];
             config = {
               Entrypoint = [ "${agent}/bin/memo-agent" ];
@@ -170,6 +173,7 @@
               Env = [
                 "XDG_STATE_HOME=/state"
                 "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
+                "TZDIR=${pkgs.tzdata}/share/zoneinfo"
               ];
               Volumes."/state" = { };
               User = "65534:65534";

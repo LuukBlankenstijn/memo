@@ -196,7 +196,6 @@ fun HomeScreen(model: MemoViewModel) {
                     }
                 }
                 Box(Modifier.padding(top = Tokens.Size.Space.sm.dp)) { ReminderSettingsSection(model) }
-                Box(Modifier.padding(top = Tokens.Size.Space.sm.dp)) { AgendaSettingsSection(model) }
                 Box(Modifier.padding(top = Tokens.Size.Space.sm.dp)) { HomeScreenSettingsSection(model) }
                 Box(Modifier.padding(top = Tokens.Size.Space.sm.dp)) { SyncSettingsSection() }
                 Box(Modifier.padding(top = Tokens.Size.Space.sm.dp)) { UpdateSettingsSection() }

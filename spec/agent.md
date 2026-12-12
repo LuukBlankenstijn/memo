@@ -1,7 +1,8 @@
 # Agent contract
 
 The agent keeps the local Syncthing's device list and memo folder in line with the registry
-(`spec/registry.openapi.yaml`). On desktop it also delivers reminders. Every implementation follows this document:
+(`spec/registry.openapi.yaml`). On desktop it also delivers reminders; on the server peer it can export due todos to a
+CalDAV calendar (`spec/calendar.md`). Every implementation follows this document:
 
 | Implementation | Platform value | Form | Trigger |
 |---|---|---|---|
@@ -42,8 +43,9 @@ same fields as a UniFFI record; the per-request certificate is supplied by a cal
 | `folder.versioning` | Syncthing versioning object | Folder versioning | server only: `{type = "staggered", params = {maxAge = "31536000"}}`; `linux` and `android`: none, must be unset |
 | `syncthing_options` | table, optional | Global Syncthing options the agent enforces (see Options) | linux: unset (home-manager sets them); Android and server: set |
 | `reminders.enable` | bool | Deliver reminders (see Reminders) | `true` on linux, must be `false` elsewhere |
+| `calendar` | table, optional | CalDAV export: `url`, `username`, `password_file`, `time_zone`, `timed_duration`, `workspaces`, `name_prefix` (see `spec/calendar.md`) | unset (off); server only, must be unset elsewhere |
 
-The API key, key file and state file must be readable by the agent's user only (`0600`, or `0640` with
+The API key, key file, CalDAV password file and state file must be readable by the agent's user only (`0600`, or `0640` with
 the device-cert group for the key).
 
 ## State file
@@ -82,6 +84,7 @@ devices recorded only in the lost file are from then on unmanaged and never touc
 | `managedShares` | list of device IDs | **Exactly the entries this agent added to the `memo` folder's `devices`.** Only these are ever changed or removed; includes unmanaged devices the agent shared the folder with |
 | `lastRegistrySync` | RFC 3339 UTC or absent | Last cycle with a successful `GET /devices` (diagnostics only) |
 | `notifications` | map reminder key → freedesktop notification ID | Desktop only: notifications currently shown, see Reminders |
+| `calendar` | object or absent | Server only: the cached calendar home, the collections the agent created (`collections`: workspace → `href`, `addedAt`) and the exported events (`events`: href → `etag`, `hash`); see `spec/calendar.md`. Only collections listed here are ever changed or deleted |
 
 ## Reconcile cycle
 

@@ -31,7 +31,6 @@ class MemoApplication : Application() {
                 scope.launch {
                     TodoWidget().updateAll(this@MemoApplication)
                     Reminders.refresh(this@MemoApplication)
-                    Agenda.sync(this@MemoApplication)
                 }
             }
 
@@ -40,11 +39,7 @@ class MemoApplication : Application() {
         sync = SyncController(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(sync)
         sync.schedule()
-        Agenda.load(this)
-        scope.launch {
-            Reminders.refresh(this@MemoApplication)
-            Agenda.sync(this@MemoApplication)
-        }
+        scope.launch { Reminders.refresh(this@MemoApplication) }
         if (!BuildConfig.DEBUG) scope.launch { Updater.daily(this@MemoApplication) }
     }
 }

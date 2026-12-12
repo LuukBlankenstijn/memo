@@ -11,7 +11,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -28,7 +27,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import memo.core.Request
 import memo.core.Response
@@ -98,48 +96,6 @@ fun UpdateSettingsSection() {
         Text("memo ${Updater.current}", style = MaterialTheme.typography.titleMedium)
         Updater.status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Tokens.Color.Text.secondary.color()) }
         Pill(false, { scope.launch { Updater.update(context) } }) { PillText("Check for updates", false) }
-    }
-}
-
-@Composable
-fun AgendaSettingsSection(model: MemoViewModel) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val workspaces = rememberResponse<Response.Workspaces>(model, Request.Workspaces)?.v1?.workspaces.orEmpty()
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        if (granted.values.all { it }) scope.launch(Dispatchers.IO) { Agenda.setEnabled(context, true) }
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(Tokens.Size.Space.sm.dp)) {
-        Text("Agenda", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "Show todos with a due date in your calendar app, one calendar per workspace.",
-            style = MaterialTheme.typography.bodySmall,
-            color = Tokens.Color.Text.secondary.color(),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Size.Space.sm.dp)) {
-            Pill(!Agenda.enabled, { scope.launch(Dispatchers.IO) { Agenda.setEnabled(context, false) } }) { PillText("Off", !Agenda.enabled) }
-            Pill(Agenda.enabled, {
-                if (Agenda.permitted(context)) {
-                    scope.launch(Dispatchers.IO) { Agenda.setEnabled(context, true) }
-                } else {
-                    permission.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
-                }
-            }) { PillText("On", Agenda.enabled) }
-        }
-        if (Agenda.enabled) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Tokens.Size.Space.sm.dp),
-                verticalArrangement = Arrangement.spacedBy(Tokens.Size.Space.sm.dp),
-            ) {
-                workspaces.forEach { workspace ->
-                    val shown = workspace.name !in Agenda.hidden
-                    Pill(shown, { scope.launch(Dispatchers.IO) { Agenda.setShown(context, workspace.name, !shown) } }) {
-                        if (shown) MemoIcon(Tokens.Icon.Action.complete, null, MaterialTheme.colorScheme.onSecondaryContainer, 16.dp)
-                        PillText(workspace.name, shown)
-                    }
-                }
-            }
-        }
     }
 }
 

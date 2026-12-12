@@ -31,6 +31,40 @@ pub struct State {
     pub last_registry_sync: Option<String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub notifications: BTreeMap<String, u32>,
+    #[serde(default, skip_serializing_if = "CalendarState::is_empty")]
+    pub calendar: CalendarState,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CalendarState {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub home: Option<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub collections: BTreeMap<String, OwnedCollection>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub events: BTreeMap<String, ExportedEvent>,
+}
+
+impl CalendarState {
+    pub fn is_empty(&self) -> bool {
+        *self == CalendarState::default()
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OwnedCollection {
+    pub href: String,
+    pub added_at: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportedEvent {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub etag: Option<String>,
+    pub hash: String,
 }
 
 impl Default for State {
@@ -42,6 +76,7 @@ impl Default for State {
             managed_shares: BTreeSet::new(),
             last_registry_sync: None,
             notifications: BTreeMap::new(),
+            calendar: CalendarState::default(),
         }
     }
 }

@@ -16,6 +16,9 @@ permissions:
 jobs:
   images:
     runs-on: home
+    concurrency:
+      group: nix-store-home
+      cancel-in-progress: false
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5

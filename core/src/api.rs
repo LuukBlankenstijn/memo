@@ -11,6 +11,7 @@ use crate::views::{self, Context, Sort};
 const DEFAULT_SEARCH_LIMIT: u32 = 50;
 const DUE_PATTERN: &str = r"^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2})?)?$";
 const LOCAL_PATTERN: &str = r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?$";
+const SHOW_FROM_PATTERN: &str = r"^([1-9]\d{0,2}(d|w|mo)|\d{4}-\d{2}-\d{2})$";
 const TIME_PATTERN: &str = r"^\d{2}:\d{2}$";
 
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
@@ -84,6 +85,12 @@ pub enum Request {
         id: String,
         #[schemars(regex(pattern = LOCAL_PATTERN))]
         until: String,
+    },
+    SetShowFrom {
+        workspace: String,
+        id: String,
+        #[schemars(regex(pattern = SHOW_FROM_PATTERN))]
+        show_from: Option<String>,
     },
     MoveTodo {
         workspace: String,
@@ -349,12 +356,22 @@ impl Store {
                 let until = parse_local(&until).map_err(Error::InvalidArgument)?;
                 todo(&workspace, self.snooze(&workspace, &id, until)?)
             }
+            Request::SetShowFrom {
+                workspace,
+                id,
+                show_from,
+            } => {
+                let show_from = show_from
+                    .map(|value| value.parse().map_err(Error::InvalidArgument))
+                    .transpose()?;
+                todo(&workspace, self.set_show_from(&workspace, &id, show_from)?)
+            }
             Request::MoveTodo {
                 workspace,
                 id,
                 position,
             } => {
-                self.move_todo(&workspace, &id, position as usize)?;
+                self.move_todo(&workspace, &id, position as usize, context)?;
                 todo_list(&workspace)
             }
             Request::Notes { workspace } => note_list(&workspace),

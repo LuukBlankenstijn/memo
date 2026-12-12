@@ -27,6 +27,7 @@
           "status": "upcoming"
         },
         "snoozed_until": null,
+        "show_from": null,
         "has_details": true,
         "conflict": false,
         "actions": [
@@ -36,6 +37,7 @@
           "set_due",
           "set_priority",
           "snooze",
+          "set_show_from",
           "move_workspace"
         ],
         "details": "Some *details*",
@@ -84,6 +86,24 @@
             "label": "Next week",
             "until": "2026-12-14T09:00"
           }
+        ],
+        "show_from_options": [
+          {
+            "value": "1w",
+            "label": "1 week before due"
+          },
+          {
+            "value": "2w",
+            "label": "2 weeks before due"
+          },
+          {
+            "value": "3w",
+            "label": "3 weeks before due"
+          },
+          {
+            "value": "1mo",
+            "label": "1 month before due"
+          }
         ]
       },
       "files": {
@@ -107,6 +127,7 @@
             "priority": "medium",
             "due": null,
             "snoozed_until": null,
+            "show_from": null,
             "has_details": false,
             "conflict": false,
             "actions": [
@@ -115,6 +136,7 @@
               "delete",
               "set_due",
               "set_priority",
+              "set_show_from",
               "move",
               "move_workspace"
             ]
@@ -130,6 +152,7 @@
               "status": "today"
             },
             "snoozed_until": null,
+            "show_from": null,
             "has_details": false,
             "conflict": false,
             "actions": [
@@ -139,6 +162,7 @@
               "set_due",
               "set_priority",
               "snooze",
+              "set_show_from",
               "move",
               "move_workspace"
             ]
@@ -154,6 +178,7 @@
               "status": "upcoming"
             },
             "snoozed_until": null,
+            "show_from": null,
             "has_details": true,
             "conflict": false,
             "actions": [
@@ -163,6 +188,7 @@
               "set_due",
               "set_priority",
               "snooze",
+              "set_show_from",
               "move",
               "move_workspace"
             ]
@@ -174,6 +200,7 @@
             "priority": "medium",
             "due": null,
             "snoozed_until": null,
+            "show_from": null,
             "has_details": false,
             "conflict": false,
             "actions": [
@@ -182,6 +209,7 @@
               "delete",
               "set_due",
               "set_priority",
+              "set_show_from",
               "move",
               "move_workspace"
             ]
@@ -193,6 +221,7 @@
             "priority": "medium",
             "due": null,
             "snoozed_until": null,
+            "show_from": null,
             "has_details": false,
             "conflict": false,
             "actions": [
@@ -201,14 +230,17 @@
               "delete",
               "set_due",
               "set_priority",
+              "set_show_from",
               "move",
               "move_workspace"
             ]
           }
         ],
+        "later": [],
         "done": [],
         "counts": {
           "open": 5,
+          "later": 0,
           "done": 0,
           "overdue": 0,
           "due_today": 1,
@@ -238,6 +270,7 @@
             "priority": "medium",
             "due": null,
             "snoozed_until": null,
+            "show_from": null,
             "has_details": false,
             "conflict": false,
             "actions": [
@@ -246,6 +279,7 @@
               "delete",
               "set_due",
               "set_priority",
+              "set_show_from",
               "move",
               "move_workspace"
             ]
@@ -257,6 +291,7 @@
             "priority": "medium",
             "due": null,
             "snoozed_until": null,
+            "show_from": null,
             "has_details": false,
             "conflict": false,
             "actions": [
@@ -265,6 +300,7 @@
               "delete",
               "set_due",
               "set_priority",
+              "set_show_from",
               "move",
               "move_workspace"
             ]
@@ -280,6 +316,7 @@
               "status": "today"
             },
             "snoozed_until": null,
+            "show_from": null,
             "has_details": false,
             "conflict": false,
             "actions": [
@@ -289,6 +326,7 @@
               "set_due",
               "set_priority",
               "snooze",
+              "set_show_from",
               "move",
               "move_workspace"
             ]
@@ -304,6 +342,7 @@
               "status": "upcoming"
             },
             "snoozed_until": null,
+            "show_from": null,
             "has_details": true,
             "conflict": false,
             "actions": [
@@ -313,6 +352,7 @@
               "set_due",
               "set_priority",
               "snooze",
+              "set_show_from",
               "move",
               "move_workspace"
             ]
@@ -324,6 +364,7 @@
             "priority": "medium",
             "due": null,
             "snoozed_until": null,
+            "show_from": null,
             "has_details": false,
             "conflict": false,
             "actions": [
@@ -332,14 +373,17 @@
               "delete",
               "set_due",
               "set_priority",
+              "set_show_from",
               "move",
               "move_workspace"
             ]
           }
         ],
+        "later": [],
         "done": [],
         "counts": {
           "open": 5,
+          "later": 0,
           "done": 0,
           "overdue": 0,
           "due_today": 1,
@@ -367,6 +411,7 @@
         "priority": "medium",
         "due": null,
         "snoozed_until": null,
+        "show_from": null,
         "has_details": false,
         "conflict": false,
         "actions": [
@@ -385,7 +430,8 @@
           "value": "2026-12-07T09:05:00Z",
           "label": "10:05"
         },
-        "snooze_options": []
+        "snooze_options": [],
+        "show_from_options": []
       },
       "files": {
         "work/todo/01JF00000000000000000000T1.md": "---\nid: 01JF00000000000000000000T1\ndone: true\norder: V\ncreated: 2026-12-01T08:00:00Z\nupdated: 2026-12-07T09:05:00Z\n---\nFirst\n"
@@ -426,6 +472,7 @@
           "value": "2026-12-07T18:00",
           "label": "Today 18:00"
         },
+        "show_from": null,
         "has_details": false,
         "conflict": false,
         "actions": [
@@ -435,6 +482,7 @@
           "set_due",
           "set_priority",
           "snooze",
+          "set_show_from",
           "move_workspace"
         ],
         "details": "",
@@ -463,6 +511,216 @@
           {
             "label": "Next week",
             "until": "2026-12-14T09:00"
+          }
+        ],
+        "show_from_options": [
+          {
+            "value": "1w",
+            "label": "1 week before due"
+          },
+          {
+            "value": "2w",
+            "label": "2 weeks before due"
+          },
+          {
+            "value": "3w",
+            "label": "3 weeks before due"
+          },
+          {
+            "value": "1mo",
+            "label": "1 month before due"
+          }
+        ]
+      },
+      "files": {
+        "work/todo/01JF00000000000000000000T2.md": "---\nid: 01JF00000000000000000000T2\ndone: false\ndue: 2026-12-07\norder: k\nsnoozed_until: 2026-12-07T18:00\ncreated: 2026-12-01T08:01:00Z\nupdated: 2026-12-07T09:05:00Z\n---\nSecond\n"
+      }
+    },
+    {
+      "request": {
+        "op": "set_show_from",
+        "workspace": "work",
+        "id": "01JF00000000000000000000T2",
+        "show_from": "1w"
+      },
+      "response": {
+        "workspace": "work",
+        "id": "01JF00000000000000000000T2",
+        "text": "Second",
+        "done": false,
+        "priority": "medium",
+        "due": {
+          "value": "2026-12-07",
+          "label": "Today",
+          "status": "today"
+        },
+        "snoozed_until": {
+          "value": "2026-12-07T18:00",
+          "label": "Today 18:00"
+        },
+        "show_from": {
+          "value": "1w",
+          "label": "1 week before due",
+          "from": {
+            "value": "2026-11-30",
+            "label": "30 Nov"
+          }
+        },
+        "has_details": false,
+        "conflict": false,
+        "actions": [
+          "complete",
+          "edit",
+          "delete",
+          "set_due",
+          "set_priority",
+          "snooze",
+          "set_show_from",
+          "move_workspace"
+        ],
+        "details": "",
+        "details_blocks": [],
+        "created": {
+          "value": "2026-12-01T08:01:00Z",
+          "label": "1 Dec"
+        },
+        "updated": {
+          "value": "2026-12-07T09:05:00Z",
+          "label": "10:05"
+        },
+        "snooze_options": [
+          {
+            "label": "In 1 hour",
+            "until": "2026-12-07T11:05"
+          },
+          {
+            "label": "This evening",
+            "until": "2026-12-07T18:00"
+          },
+          {
+            "label": "Tomorrow",
+            "until": "2026-12-08T09:00"
+          },
+          {
+            "label": "Next week",
+            "until": "2026-12-14T09:00"
+          }
+        ],
+        "show_from_options": [
+          {
+            "value": "1w",
+            "label": "1 week before due"
+          },
+          {
+            "value": "2w",
+            "label": "2 weeks before due"
+          },
+          {
+            "value": "3w",
+            "label": "3 weeks before due"
+          },
+          {
+            "value": "1mo",
+            "label": "1 month before due"
+          }
+        ]
+      },
+      "files": {
+        "work/todo/01JF00000000000000000000T2.md": "---\nid: 01JF00000000000000000000T2\ndone: false\ndue: 2026-12-07\norder: k\nsnoozed_until: 2026-12-07T18:00\nshow_from: 1w\ncreated: 2026-12-01T08:01:00Z\nupdated: 2026-12-07T09:05:00Z\n---\nSecond\n"
+      }
+    },
+    {
+      "request": {
+        "op": "set_show_from",
+        "workspace": "work",
+        "id": "01JF00000000000000000000T2",
+        "show_from": "0d"
+      },
+      "response": {
+        "error": {
+          "code": "invalid_argument"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "set_show_from",
+        "workspace": "work",
+        "id": "01JF00000000000000000000T2",
+        "show_from": null
+      },
+      "response": {
+        "workspace": "work",
+        "id": "01JF00000000000000000000T2",
+        "text": "Second",
+        "done": false,
+        "priority": "medium",
+        "due": {
+          "value": "2026-12-07",
+          "label": "Today",
+          "status": "today"
+        },
+        "snoozed_until": {
+          "value": "2026-12-07T18:00",
+          "label": "Today 18:00"
+        },
+        "show_from": null,
+        "has_details": false,
+        "conflict": false,
+        "actions": [
+          "complete",
+          "edit",
+          "delete",
+          "set_due",
+          "set_priority",
+          "snooze",
+          "set_show_from",
+          "move_workspace"
+        ],
+        "details": "",
+        "details_blocks": [],
+        "created": {
+          "value": "2026-12-01T08:01:00Z",
+          "label": "1 Dec"
+        },
+        "updated": {
+          "value": "2026-12-07T09:05:00Z",
+          "label": "10:05"
+        },
+        "snooze_options": [
+          {
+            "label": "In 1 hour",
+            "until": "2026-12-07T11:05"
+          },
+          {
+            "label": "This evening",
+            "until": "2026-12-07T18:00"
+          },
+          {
+            "label": "Tomorrow",
+            "until": "2026-12-08T09:00"
+          },
+          {
+            "label": "Next week",
+            "until": "2026-12-14T09:00"
+          }
+        ],
+        "show_from_options": [
+          {
+            "value": "1w",
+            "label": "1 week before due"
+          },
+          {
+            "value": "2w",
+            "label": "2 weeks before due"
+          },
+          {
+            "value": "3w",
+            "label": "3 weeks before due"
+          },
+          {
+            "value": "1mo",
+            "label": "1 month before due"
           }
         ]
       },
@@ -489,6 +747,7 @@
           "status": "tomorrow"
         },
         "snoozed_until": null,
+        "show_from": null,
         "has_details": false,
         "conflict": false,
         "actions": [
@@ -498,6 +757,7 @@
           "set_due",
           "set_priority",
           "snooze",
+          "set_show_from",
           "move_workspace"
         ],
         "details": "",
@@ -527,6 +787,24 @@
             "label": "Next week",
             "until": "2026-12-14T09:00"
           }
+        ],
+        "show_from_options": [
+          {
+            "value": "1w",
+            "label": "1 week before due"
+          },
+          {
+            "value": "2w",
+            "label": "2 weeks before due"
+          },
+          {
+            "value": "3w",
+            "label": "3 weeks before due"
+          },
+          {
+            "value": "1mo",
+            "label": "1 month before due"
+          }
         ]
       },
       "files": {
@@ -552,6 +830,7 @@
           "status": "tomorrow"
         },
         "snoozed_until": null,
+        "show_from": null,
         "has_details": false,
         "conflict": false,
         "actions": [
@@ -561,6 +840,7 @@
           "set_due",
           "set_priority",
           "snooze",
+          "set_show_from",
           "move_workspace"
         ],
         "details": "",
@@ -589,6 +869,24 @@
           {
             "label": "Next week",
             "until": "2026-12-14T09:00"
+          }
+        ],
+        "show_from_options": [
+          {
+            "value": "1w",
+            "label": "1 week before due"
+          },
+          {
+            "value": "2w",
+            "label": "2 weeks before due"
+          },
+          {
+            "value": "3w",
+            "label": "3 weeks before due"
+          },
+          {
+            "value": "1mo",
+            "label": "1 month before due"
           }
         ]
       },
@@ -626,6 +924,7 @@
         "priority": "medium",
         "due": null,
         "snoozed_until": null,
+        "show_from": null,
         "has_details": false,
         "conflict": false,
         "actions": [
@@ -634,6 +933,7 @@
           "delete",
           "set_due",
           "set_priority",
+          "set_show_from",
           "move_workspace"
         ],
         "details": "",
@@ -646,7 +946,8 @@
           "value": "2026-12-07T09:05:00Z",
           "label": "10:05"
         },
-        "snooze_options": []
+        "snooze_options": [],
+        "show_from_options": []
       }
     },
     {
@@ -777,6 +1078,7 @@
           "status": "tomorrow"
         },
         "snoozed_until": null,
+        "show_from": null,
         "has_details": true,
         "conflict": false,
         "actions": [
@@ -786,6 +1088,7 @@
           "set_due",
           "set_priority",
           "snooze",
+          "set_show_from",
           "move_workspace"
         ],
         "details": "Groceries:\n\n- [ ] milk\n- [ ] eggs",
@@ -866,6 +1169,24 @@
             "label": "Next week",
             "until": "2026-12-14T09:00"
           }
+        ],
+        "show_from_options": [
+          {
+            "value": "1w",
+            "label": "1 week before due"
+          },
+          {
+            "value": "2w",
+            "label": "2 weeks before due"
+          },
+          {
+            "value": "3w",
+            "label": "3 weeks before due"
+          },
+          {
+            "value": "1mo",
+            "label": "1 month before due"
+          }
         ]
       },
       "files": {
@@ -893,6 +1214,7 @@
           "status": "tomorrow"
         },
         "snoozed_until": null,
+        "show_from": null,
         "has_details": true,
         "conflict": false,
         "actions": [
@@ -902,6 +1224,7 @@
           "set_due",
           "set_priority",
           "snooze",
+          "set_show_from",
           "move_workspace"
         ],
         "details": "Groceries:\n\n- [ ] milk\n- [x] eggs",
@@ -981,6 +1304,24 @@
           {
             "label": "Next week",
             "until": "2026-12-14T09:00"
+          }
+        ],
+        "show_from_options": [
+          {
+            "value": "1w",
+            "label": "1 week before due"
+          },
+          {
+            "value": "2w",
+            "label": "2 weeks before due"
+          },
+          {
+            "value": "3w",
+            "label": "3 weeks before due"
+          },
+          {
+            "value": "1mo",
+            "label": "1 month before due"
           }
         ]
       },
@@ -1147,6 +1488,7 @@
         "priority": "medium",
         "due": null,
         "snoozed_until": null,
+        "show_from": null,
         "has_details": false,
         "conflict": false,
         "actions": [
@@ -1155,6 +1497,7 @@
           "delete",
           "set_due",
           "set_priority",
+          "set_show_from",
           "move_workspace"
         ],
         "details": "",
@@ -1167,7 +1510,8 @@
           "value": "2026-12-01T08:02:00Z",
           "label": "1 Dec"
         },
-        "snooze_options": []
+        "snooze_options": [],
+        "show_from_options": []
       },
       "files": {
         "work/todo/01JF00000000000000000000T3.md": null,

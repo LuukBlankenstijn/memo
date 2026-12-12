@@ -101,7 +101,8 @@ octets, and lines end in CRLF.
 
 `timed_duration` defaults to one minute, so an event due at 23:59 does not run into the next day.
 
-**Which todos:** open todos (`TodoList.open`) with a `due`, conflicted and snoozed ones included. Done todos, todos
+**Which todos:** open todos (`TodoList.open` and `TodoList.later`) with a `due`, conflicted, snoozed and later ones
+included. Done todos, todos
 without a due date, and deleted todos are removed from the calendar.
 
 ## Reconcile

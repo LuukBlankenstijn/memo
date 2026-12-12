@@ -1,8 +1,8 @@
 use std::fmt;
 use std::str::FromStr;
 
-use jiff::Timestamp;
 use jiff::civil::{Date, DateTime, Time};
+use jiff::{Timestamp, ToSpan};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -34,6 +34,7 @@ impl Kind {
                 "priority",
                 "order",
                 "snoozed_until",
+                "show_from",
                 "created",
                 "updated",
             ],
@@ -109,6 +110,81 @@ impl FromStr for Due {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LeadUnit {
+    Days,
+    Weeks,
+    Months,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShowFrom {
+    Before(u16, LeadUnit),
+    On(Date),
+}
+
+pub const MAX_LEAD: u16 = 999;
+
+impl ShowFrom {
+    pub fn date(self, due: Option<Due>) -> Option<Date> {
+        match self {
+            ShowFrom::On(date) => Some(date),
+            ShowFrom::Before(amount, unit) => {
+                let amount = i64::from(amount);
+                let span = match unit {
+                    LeadUnit::Days => amount.days(),
+                    LeadUnit::Weeks => amount.weeks(),
+                    LeadUnit::Months => amount.months(),
+                };
+                due?.date().checked_sub(span).ok()
+            }
+        }
+    }
+}
+
+impl fmt::Display for ShowFrom {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ShowFrom::On(date) => write!(f, "{date}"),
+            ShowFrom::Before(amount, unit) => {
+                let unit = match unit {
+                    LeadUnit::Days => "d",
+                    LeadUnit::Weeks => "w",
+                    LeadUnit::Months => "mo",
+                };
+                write!(f, "{amount}{unit}")
+            }
+        }
+    }
+}
+
+impl FromStr for ShowFrom {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        let invalid = || format!("invalid show_from {value:?}: use 3d, 2w, 1mo or YYYY-MM-DD");
+        if value.len() == 10 {
+            return value.parse().map(ShowFrom::On).map_err(|_| invalid());
+        }
+        let split = value
+            .find(|c: char| !c.is_ascii_digit())
+            .ok_or_else(invalid)?;
+        let (amount, unit) = value.split_at(split);
+        let unit = match unit {
+            "d" => LeadUnit::Days,
+            "w" => LeadUnit::Weeks,
+            "mo" => LeadUnit::Months,
+            _ => return Err(invalid()),
+        };
+        match amount.parse::<u16>() {
+            Ok(amount @ 1..=MAX_LEAD) if !value.starts_with('0') => {
+                Ok(ShowFrom::Before(amount, unit))
+            }
+            _ => Err(invalid()),
+        }
+    }
+}
+
 pub fn parse_local(value: &str) -> Result<DateTime, String> {
     let invalid = || format!("invalid local date-time {value:?}");
     if value.len() < 16 {
@@ -143,6 +219,7 @@ pub struct Item {
     pub priority: Option<Priority>,
     pub order: Option<String>,
     pub snoozed_until: Option<DateTime>,
+    pub show_from: Option<ShowFrom>,
     pub folder: Option<String>,
     pub created: Option<Timestamp>,
     pub updated: Option<Timestamp>,
@@ -189,6 +266,7 @@ impl Item {
             field("priority", &|v| parse_priority(v).map(drop));
             field("order", &|v| rank::normalize(v).map(drop));
             field("snoozed_until", &|v| parse_local(v).ok().map(drop));
+            field("show_from", &|v| v.parse::<ShowFrom>().ok().map(drop));
         } else {
             field("folder", &|v| folders::is_valid(v).then_some(()));
         }
@@ -201,6 +279,7 @@ impl Item {
             priority: get("priority").and_then(|v| parse_priority(&v)),
             order: get("order").and_then(|v| rank::normalize(&v).map(str::to_string)),
             snoozed_until: get("snoozed_until").and_then(|v| parse_local(&v).ok()),
+            show_from: get("show_from").and_then(|v| v.parse().ok()),
             folder: (!todo)
                 .then(|| front.get("folder"))
                 .flatten()
@@ -288,6 +367,20 @@ impl Item {
         self.front.set("snoozed_until", until.map(format_local));
     }
 
+    pub fn set_show_from(&mut self, show_from: Option<ShowFrom>) {
+        self.show_from = show_from;
+        self.front
+            .set("show_from", show_from.map(|value| value.to_string()));
+    }
+
+    pub fn shown_from(&self) -> Option<Date> {
+        let from = self.show_from?.date(self.due)?;
+        Some(match self.due {
+            Some(due) => from.min(due.date()),
+            None => from,
+        })
+    }
+
     pub fn set_folder(&mut self, folder: Option<String>) {
         match &folder {
             Some(path) => self.front.set_text("folder", path),
@@ -327,6 +420,56 @@ fn parse_priority(value: &str) -> Option<Priority> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn show_from_parses_leads_and_dates() {
+        let parse = |value: &str| value.parse::<ShowFrom>();
+        assert_eq!(parse("3w"), Ok(ShowFrom::Before(3, LeadUnit::Weeks)));
+        assert_eq!(parse("1mo"), Ok(ShowFrom::Before(1, LeadUnit::Months)));
+        assert_eq!(parse("10d").unwrap().to_string(), "10d");
+        assert_eq!(parse("2026-12-28").unwrap().to_string(), "2026-12-28");
+        for invalid in [
+            "0d",
+            "03w",
+            "3",
+            "w",
+            "3m",
+            "3 w",
+            "1000d",
+            "2026-13-01",
+            "-3d",
+        ] {
+            assert!(parse(invalid).is_err(), "{invalid}");
+        }
+    }
+
+    #[test]
+    fn shown_from_counts_back_from_the_due_date_and_never_passes_it() {
+        let todo =
+            |front: &str| Item::parse(Kind::Todo, "A".into(), &format!("---\n{front}---\nx\n"));
+        let shown = |front: &str| todo(front).shown_from().map(|date| date.to_string());
+        assert_eq!(
+            shown("due: 2027-01-07T23:59\nshow_from: 3w\n").as_deref(),
+            Some("2026-12-17")
+        );
+        assert_eq!(
+            shown("due: 2027-03-31\nshow_from: 1mo\n").as_deref(),
+            Some("2027-02-28")
+        );
+        assert_eq!(
+            shown("due: 2027-01-07\nshow_from: 2027-02-01\n").as_deref(),
+            Some("2027-01-07")
+        );
+        assert_eq!(
+            shown("show_from: 2027-02-01\n").as_deref(),
+            Some("2027-02-01")
+        );
+        assert_eq!(shown("show_from: 3w\n"), None);
+        assert_eq!(
+            todo("show_from: soon\n").issues,
+            ["invalid show_from \"soon\""]
+        );
+    }
 
     #[test]
     fn due_accepts_space_separator_and_drops_seconds() {

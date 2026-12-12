@@ -57,6 +57,12 @@ pub fn todo_line(row: &TodoRow) -> String {
     if let Some(snoozed) = &row.snoozed_until {
         parts.push(format!("snoozed until {}", snoozed.label));
     }
+    if let Some(show_from) = &row.show_from {
+        parts.push(match &show_from.from {
+            Some(from) => format!("shows from {}", from.label),
+            None => format!("shows {}", show_from.label),
+        });
+    }
     if row.has_details {
         parts.push("details".to_string());
     }
@@ -82,19 +88,21 @@ pub fn todo_list(list: &TodoList, all: bool) -> String {
     if counts.due_today > 0 {
         header.push(format!("{} due today", counts.due_today));
     }
+    if !all && counts.later > 0 {
+        header.push(format!("{} later (--all)", counts.later));
+    }
     if !all && counts.done > 0 {
         header.push(format!("{} done (--all)", counts.done));
     }
     let mut out = format!("{} · {}\n", list.workspace, header.join(" · "));
-    for row in &list.open {
+    let mut rows: Vec<&TodoRow> = list.open.iter().collect();
+    if all {
+        rows.extend(&list.later);
+        rows.extend(&list.done);
+    }
+    for row in rows {
         out.push_str(&todo_line(row));
         out.push('\n');
-    }
-    if all {
-        for row in &list.done {
-            out.push_str(&todo_line(row));
-            out.push('\n');
-        }
     }
     out
 }

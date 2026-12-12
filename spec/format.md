@@ -62,6 +62,7 @@ due: 2026-12-09T14:00
 priority: high
 order: V
 snoozed_until: 2026-12-09T15:00
+show_from: 2w
 created: 2026-12-07T09:00:00Z
 updated: 2026-12-07T09:30:00Z
 ---
@@ -99,6 +100,7 @@ reported as an issue, and written back unchanged unless the field itself is bein
 | `priority` | todos | `low`, `medium` or `high` | written when a todo is created or its priority set; absent or invalid means `medium` |
 | `order` | todos | manual-order rank, see [Manual order](#manual-order) | no |
 | `snoozed_until` | todos | local date-time `YYYY-MM-DDTHH:MM` | no |
+| `show_from` | todos | a lead before `due` (`3d`, `2w`, `1mo`: 1–999 days, weeks or months) or a date `YYYY-MM-DD`; see [Showing later](#showing-later) | no |
 | `folder` | notes | folder path, see [Folders](#folders); absent means the workspace itself | no |
 | `created` | all | RFC 3339 timestamp, written in UTC with second precision (`2026-12-07T09:00:00Z`) | written by the core |
 | `updated` | all | same format as `created` | written by the core |
@@ -106,6 +108,7 @@ reported as an issue, and written back unchanged unless the field itself is bein
 - Readers MUST also accept seconds in local date-times (`2026-12-09T14:00:30`) and a space instead of `T`;
   seconds are ignored. Timestamps with any UTC offset are accepted.
 - `due` and `snoozed_until` are wall-clock times without a time zone: a due time stays at 14:00 when travelling.
+  `show_from` dates are local dates in the same way.
 - Todo-only fields in a note are unknown fields for that note: kept, not interpreted.
 - Duplicate known keys: the first occurrence counts, later ones are reported as an issue and dropped on rewrite.
 
@@ -161,6 +164,19 @@ setting of that name (see [Settings](#settings)).
 - Setting a new `due` removes `snoozed_until`.
 - A reminder is identified by its key `<id>@<reminder moment>`; a platform that lets the user dismiss a
   notification remembers dismissed keys locally, so a dismissed reminder stays dismissed until its moment changes.
+
+## Showing later
+
+`show_from` keeps an open todo out of the todo list until it matters. It never affects reminders, search or the
+calendar export.
+
+- The **show date** of a todo is:
+  - for a lead (`3w`): its `due` date minus the lead (calendar arithmetic, so `1mo` before 31 March is 28 or 29
+    February); without a `due` there is no show date;
+  - for a date: that date;
+  - with a `due`, never later than the `due` date: a todo is never hidden on or after the day it is due.
+- An open todo is **later** while its show date is after `today`. From the show date on it is an ordinary open todo.
+- A lead follows the `due` when that changes; a date stays put. Changing `due` leaves `show_from` as it is.
 
 ## Manual order
 

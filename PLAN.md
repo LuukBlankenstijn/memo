@@ -86,7 +86,7 @@ flake.nix        packages, home-manager module, Noctalia plugin
   creates, renames and deletes them.
 - One file per item: `<workspace>/todo/<ulid>.md` and `<workspace>/notes/<ulid>.md`. One item per file keeps
   Syncthing conflicts down to concurrent edits of the same item; ULID names never collide across devices.
-- Front matter: `id`, `done`, `due`, `priority`, `order`, `snoozed_until`, `created`, `updated`. Body is Markdown.
+- Front matter: `id`, `done`, `due`, `priority`, `order`, `snoozed_until`, `show_from`, `created`, `updated`. Body is Markdown.
 - Note title: the first `# heading` of the body, so notes read naturally in any editor. Todos have their text as
   the first line of the body.
 - `due`: either a date (`2026-12-09`, all day, reminder at a configurable default time) or a local date-time

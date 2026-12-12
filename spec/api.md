@@ -95,7 +95,8 @@ memo search milk
   lists show the last 6), or its text. An exact id beats an id ending, which beats exact text, which beats text
   containing the reference. A reference matching several items fails and lists them; nothing is ever picked by
   list position, because positions change with the synced sort mode and with every sync.
-- `done`, `due`, `priority`, `snooze` and `move` only consider open todos, `reopen` only done ones.
+- `done`, `due`, `priority`, `snooze`, `show-from` and `move` only consider open todos (later ones included),
+  `reopen` only done ones.
 - Errors go to stderr (with `--json`, as an error object on stdout) with exit code 1. The data folder defaults to
   `$XDG_DATA_HOME/memo` (`~/.local/share/memo`). Usage errors exit with code 2.
 
@@ -108,6 +109,7 @@ takes and returns the JSON protocol. UniFFI and the C ABI expose the same types 
 
 - `due`: `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`; `null` clears it.
 - `until` (snooze): `YYYY-MM-DDTHH:MM`.
+- `show_from`: `3d`, `2w`, `1mo` (1–999 days, weeks or months before `due`) or `YYYY-MM-DD`; `null` clears it.
 - `priority`: `low`, `medium` or `high`. Every todo has one; `add_todo` defaults to `medium`.
 - `kind`: `todo` or `note`.
 - `sort`: `priority`, `due` or `manual`.
@@ -133,7 +135,8 @@ requests never carry them except to change them.
 | `set_due` | `workspace`, `id`, `due` | TodoDetail |
 | `set_priority` | `workspace`, `id`, `priority` | TodoDetail |
 | `snooze` | `workspace`, `id`, `until` | TodoDetail |
-| `move_todo` | `workspace`, `id`, `position` (0-based index among open todos in manual order) | TodoList |
+| `set_show_from` | `workspace`, `id`, `show_from` | TodoDetail |
+| `move_todo` | `workspace`, `id`, `position` (0-based index in the TodoList's `open`, i.e. among visible open todos in manual order; later todos are not counted) | TodoList |
 | `notes` | `workspace` | NoteList |
 | `note` | `workspace`, `id` | NoteDetail |
 | `add_note` | `workspace`, `body`, `folder` (optional) | NoteDetail |
@@ -182,7 +185,7 @@ Field order in the examples is the order the core emits; consumers MUST NOT depe
 - Labels: `Today`, `Tomorrow`, `Yesterday`, a weekday name for the next 2–6 days, otherwise `9 Dec` (this year) or
   `9 Jan 2027`; date-times append ` HH:MM`. Timestamps (`created`, `updated`) are labelled `HH:MM` when today,
   otherwise like dates, in the device's time zone.
-- Actions: `complete`, `reopen`, `edit`, `delete`, `set_due`, `set_priority`, `snooze`, `move`, `move_workspace`,
+- Actions: `complete`, `reopen`, `edit`, `delete`, `set_due`, `set_priority`, `snooze`, `set_show_from`, `move`, `move_workspace`,
   `resolve_conflict`. A frontend offers exactly the actions listed on a row.
 
 ### WorkspaceList
@@ -191,7 +194,7 @@ Field order in the examples is the order the core emits; consumers MUST NOT depe
 {"workspaces": [{"name": "work", "sort": "priority", "open": 7, "overdue": 1, "due_today": 1, "notes": 3, "conflicts": 1}]}
 ```
 
-`conflicts` counts items with at least one conflict copy.
+`conflicts` counts items with at least one conflict copy. `open`, `overdue` and `due_today` leave out later todos.
 
 ### TodoList
 
@@ -200,16 +203,20 @@ Field order in the examples is the order the core emits; consumers MUST NOT depe
   "workspace": "work",
   "sort": "priority",
   "open": [TodoRow],
+  "later": [TodoRow],
   "done": [TodoRow],
-  "counts": {"open": 7, "done": 2, "overdue": 1, "due_today": 1, "badge": 2}
+  "counts": {"open": 7, "later": 1, "done": 2, "overdue": 1, "due_today": 1, "badge": 2}
 }
 ```
 
-- `sort` is the workspace's sort mode; `open` is sorted by it:
+- `sort` is the workspace's sort mode; `open` holds the open todos that are not later (see format.md, Showing
+  later) and is sorted by it:
   - `priority`: high → low, then due moment (no due last);
   - `due`: due moment (no due last), then priority;
   - `manual`: rank (unranked last);
   - all three then by `created` (missing last), then id.
+- `later` holds the later todos, sorted by show date, then like `open`. Frontends show it collapsed below `open`
+  ("2 later · next 17 Dec") and SHOULD NOT count it in badges or widgets; `counts.open` leaves it out.
 - `done` is sorted by `updated`, newest first.
 - `badge` is `overdue + due_today`, or `null` when that is 0.
 
@@ -223,17 +230,20 @@ Field order in the examples is the order the core emits; consumers MUST NOT depe
   "priority": "medium",
   "due": {"value": "2026-12-05", "label": "5 Dec", "status": "overdue"},
   "snoozed_until": {"value": "2026-12-07T12:00", "label": "Today 12:00"},
+  "show_from": {"value": "3w", "label": "3 weeks before due", "from": {"value": "2026-12-17", "label": "17 Dec"}},
   "has_details": false,
   "conflict": false,
   "issues": ["invalid priority \"urgent\""],
-  "actions": ["complete", "edit", "delete", "set_due", "set_priority", "snooze", "move_workspace"]
+  "actions": ["complete", "edit", "delete", "set_due", "set_priority", "snooze", "set_show_from", "move_workspace"]
 }
 ```
 
 - `snoozed_until` is only set while the snooze is active.
+- `show_from` is set whenever the file has a valid `show_from`. `label` reads `3 weeks before due` for a lead and
+  is a date label for a date; `from` is the show date (`value` `YYYY-MM-DD`), `null` for a lead without `due`.
 - Actions of an open todo: `complete`, `edit`, `delete`, `set_due`, `set_priority`, `snooze` (only with a due date),
-  `move` (only in a `manual` list), `move_workspace`. Of a done todo: `reopen`, `edit`, `delete`, `move_workspace`.
-  `resolve_conflict` is added when the todo has conflict copies.
+  `set_show_from`, `move` (only in a `manual` list), `move_workspace`. Of a done todo: `reopen`, `edit`, `delete`,
+  `move_workspace`. `resolve_conflict` is added when the todo has conflict copies.
 
 ### TodoDetail
 
@@ -246,13 +256,17 @@ A TodoRow plus:
   "details_blocks": [Block],
   "created": Moment,
   "updated": Moment,
-  "snooze_options": [{"label": "In 1 hour", "until": "2026-12-07T11:00"}]
+  "snooze_options": [{"label": "In 1 hour", "until": "2026-12-07T11:00"}],
+  "show_from_options": [{"value": "1w", "label": "1 week before due"}]
 }
 ```
 
 `snooze_options` is empty for done todos and todos without a due date. Otherwise: `In 1 hour`; `This evening`
 (18:00, only while that is more than an hour away); `Tomorrow` at `reminder_time`; `Next week` (next Monday at
 `reminder_time`, left out when that is tomorrow).
+
+`show_from_options` are the lead presets `1w`, `2w`, `3w`, `1mo`; empty for done todos and todos without a due
+date. Frontends add a date picker for an absolute `show_from` and a way to clear it.
 
 ### NoteList, NoteRow, NoteDetail
 

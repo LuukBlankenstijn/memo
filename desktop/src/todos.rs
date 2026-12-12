@@ -13,7 +13,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::civil;
 use markdown_editor::{BlockEditor, BlockEditorEvent, BlockEditorState};
-use memo_core::views::{Sort, TodoDetail, TodoRow};
+use memo_core::views::{Action, Sort, TodoDetail, TodoRow};
 use memo_core::{DueStatus, Kind, Priority, Request, Response};
 
 use crate::app::{MemoApp, Place, Section};
@@ -33,6 +33,7 @@ pub struct OpenTodo {
     details_saved: String,
     details_pending: Option<Task<()>>,
     due: Entity<DatePickerState>,
+    show_from: Entity<DatePickerState>,
     all_day: bool,
     _subscriptions: Vec<Subscription>,
 }
@@ -240,6 +241,18 @@ impl MemoApp {
             }
             picker
         });
+        let show_from = cx.new(|cx| {
+            let mut picker = DatePickerState::new(window, cx).default_time(DEFAULT_TIME);
+            if let Some(date) = detail
+                .row
+                .show_from
+                .as_ref()
+                .and_then(|show_from| show_from.value.parse::<civil::Date>().ok())
+            {
+                picker.set_date_time(date.to_datetime(DEFAULT_TIME), window, cx);
+            }
+            picker
+        });
         let subscriptions = vec![
             cx.subscribe_in(&text, window, |this, _, event, _, cx| {
                 if matches!(event, InputEvent::PressEnter { .. } | InputEvent::Blur) {
@@ -258,6 +271,16 @@ impl MemoApp {
                     this.set_due(Some(format_due(*at, all_day)), cx);
                 }
             }),
+            cx.subscribe_in(
+                &show_from,
+                window,
+                |this, _, event: &DatePickerEvent, _, cx| {
+                    let DatePickerEvent::Change(value) = event;
+                    if let DateTime::Single(Some(at)) = value {
+                        this.set_show_from(Some(at.date().to_string()), cx);
+                    }
+                },
+            ),
         ];
         self.open_todo = Some(OpenTodo {
             workspace,
@@ -269,6 +292,7 @@ impl MemoApp {
             details_math,
             details_pending: None,
             due,
+            show_from,
             all_day,
             _subscriptions: subscriptions,
         });
@@ -383,6 +407,20 @@ impl MemoApp {
         self.todo_request(Request::SetDue { workspace, id, due }, cx);
     }
 
+    fn set_show_from(&mut self, show_from: Option<String>, cx: &mut Context<Self>) {
+        let Some((workspace, id)) = self.todo_ids() else {
+            return;
+        };
+        self.todo_request(
+            Request::SetShowFrom {
+                workspace,
+                id,
+                show_from,
+            },
+            cx,
+        );
+    }
+
     fn set_all_day(&mut self, all_day: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(open) = &mut self.open_todo else {
             return;
@@ -431,6 +469,7 @@ impl MemoApp {
         workspace: &str,
         row: &TodoRow,
         manual: bool,
+        later: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let theme = cx.theme().clone();
@@ -529,6 +568,21 @@ impl MemoApp {
                         .text_color(theme.muted_foreground),
                 )
             })
+            .when_some(
+                row.show_from
+                    .as_ref()
+                    .and_then(|show_from| show_from.from.as_ref())
+                    .filter(|_| later),
+                |item, from| {
+                    item.child(
+                        div()
+                            .flex_none()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(format!("from {}", from.label)),
+                    )
+                },
+            )
             .when_some(row.due.as_ref(), |item, due| {
                 let label = row
                     .snoozed_until
@@ -676,7 +730,7 @@ impl MemoApp {
         if let Some(list) = &self.todos {
             let mut open = v_flex().gap_0p5();
             for row in &list.open {
-                open = open.child(self.todo_row(&workspace, row, manual, cx));
+                open = open.child(self.todo_row(&workspace, row, manual, false, cx));
             }
             if list.open.is_empty() {
                 open = open.child(
@@ -688,6 +742,44 @@ impl MemoApp {
                 );
             }
             content = content.child(open);
+            if !list.later.is_empty() {
+                let expanded = self.show_later;
+                let next = list.later[0]
+                    .show_from
+                    .as_ref()
+                    .and_then(|show_from| show_from.from.as_ref())
+                    .map(|from| format!(" · next {}", from.label))
+                    .unwrap_or_default();
+                content = content.child(
+                    h_flex()
+                        .id("later-toggle")
+                        .px_3()
+                        .gap_1()
+                        .text_xs()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(theme.muted_foreground)
+                        .child(format!("{} later{next}", list.later.len()))
+                        .child(
+                            Icon::new(if expanded {
+                                IconName::ChevronUp
+                            } else {
+                                IconName::ChevronDown
+                            })
+                            .xsmall(),
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.show_later = !this.show_later;
+                            cx.notify();
+                        })),
+                );
+                if expanded {
+                    let mut later = v_flex().gap_0p5();
+                    for row in &list.later {
+                        later = later.child(self.todo_row(&workspace, row, false, true, cx));
+                    }
+                    content = content.child(later);
+                }
+            }
             if !list.done.is_empty() {
                 let expanded = self.show_done;
                 let clear_workspace = workspace.clone();
@@ -747,7 +839,7 @@ impl MemoApp {
                 if expanded {
                     let mut done = v_flex().gap_0p5();
                     for row in &list.done {
-                        done = done.child(self.todo_row(&workspace, row, false, cx));
+                        done = done.child(self.todo_row(&workspace, row, false, false, cx));
                     }
                     content = content.child(done);
                 }
@@ -1017,6 +1109,83 @@ impl MemoApp {
                             .child(title),
                     )
                     .child(options),
+            );
+        }
+
+        if row.actions.contains(&Action::SetShowFrom) {
+            let title = row.show_from.as_ref().map_or_else(
+                || "Show from".to_string(),
+                |show_from| match &show_from.from {
+                    Some(from) => format!("Shown from {}", from.label),
+                    None => format!("Show {}", show_from.label),
+                },
+            );
+            let current = row
+                .show_from
+                .as_ref()
+                .map(|show_from| show_from.value.clone());
+            let mut options = h_flex().gap_2().flex_wrap();
+            for option in &detail.show_from_options {
+                let value = option.value.clone();
+                options = options.child(
+                    chip(
+                        SharedString::from(format!("show-from-{}", option.value)),
+                        current.as_deref() == Some(option.value.as_str()),
+                        None,
+                        cx,
+                    )
+                    .child(Icon::new(IconName::Eye).xsmall().text_color(theme.primary))
+                    .child(option.label.clone())
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.set_show_from(Some(value.clone()), cx)
+                    })),
+                );
+            }
+            let picker = h_flex()
+                .gap_2()
+                .child(
+                    div().w(px(220.)).child(
+                        DatePicker::new(&open.show_from)
+                            .small()
+                            .placeholder("Pick a date…"),
+                    ),
+                )
+                .when(current.is_some(), |picker| {
+                    picker.child(
+                        Button::new("show-from-clear")
+                            .ghost()
+                            .small()
+                            .icon(Icon::new(IconName::X))
+                            .label("Clear")
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.set_show_from(None, cx);
+                                if let Some(open) = &this.open_todo {
+                                    let picker = open.show_from.clone();
+                                    picker.update(cx, |picker, cx| {
+                                        picker.set_date(
+                                            gpui_kit::component::calendar::Date::Single(None),
+                                            window,
+                                            cx,
+                                        )
+                                    });
+                                }
+                            })),
+                    )
+                });
+            parts = parts.child(
+                v_flex()
+                    .gap_1p5()
+                    .child(
+                        div()
+                            .text_xs()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(theme.muted_foreground)
+                            .child(title),
+                    )
+                    .when(!detail.show_from_options.is_empty(), |section| {
+                        section.child(options)
+                    })
+                    .child(picker),
             );
         }
 

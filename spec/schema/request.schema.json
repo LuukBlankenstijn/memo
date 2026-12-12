@@ -331,6 +331,34 @@
       "properties": {
         "op": {
           "type": "string",
+          "const": "set_show_from"
+        },
+        "workspace": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "show_from": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^([1-9]\\d{0,2}(d|w|mo)|\\d{4}-\\d{2}-\\d{2})$"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "workspace",
+        "id"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "op": {
+          "type": "string",
           "const": "move_todo"
         },
         "workspace": {

@@ -7,8 +7,8 @@ use jiff::{Timestamp, ZonedDateTime};
 
 use crate::env::Environment;
 use crate::error::{Error, Result};
-use crate::item::{Due, Item, Kind, Priority};
-use crate::views::{self, Sort};
+use crate::item::{Due, Item, Kind, Priority, ShowFrom};
+use crate::views::{self, Context, Sort};
 use crate::{folders, markdown, rank, settings};
 
 const CONFLICT_MARK: &str = ".sync-conflict-";
@@ -418,18 +418,37 @@ impl Store {
         })
     }
 
-    pub fn move_todo(&self, workspace: &str, id: &str, position: usize) -> Result<()> {
+    pub fn set_show_from(
+        &self,
+        workspace: &str,
+        id: &str,
+        show_from: Option<ShowFrom>,
+    ) -> Result<Item> {
+        self.update(workspace, Kind::Todo, id, |item| {
+            item.set_show_from(show_from);
+            Ok(())
+        })
+    }
+
+    pub fn move_todo(
+        &self,
+        workspace: &str,
+        id: &str,
+        position: usize,
+        context: &Context,
+    ) -> Result<()> {
         let mut list: Vec<Item> = self
             .load_all(workspace, Kind::Todo)?
             .items
             .into_iter()
-            .filter(|item| !item.done)
+            .filter(|item| !item.done && !views::is_later(item, context))
             .collect();
-        let reminder_time = self.reminder_time()?;
-        list.sort_by(|a, b| views::compare(Sort::Manual, a, b, reminder_time));
+        list.sort_by(|a, b| views::compare(Sort::Manual, a, b, context.reminder_time));
         let Some(from) = list.iter().position(|item| item.id == id) else {
             self.load(workspace, Kind::Todo, id)?;
-            return Err(Error::InvalidArgument(format!("todo {id:?} is done")));
+            return Err(Error::InvalidArgument(format!(
+                "todo {id:?} is done or not shown yet"
+            )));
         };
         let moved = list.remove(from);
         list.insert(position.min(list.len()), moved);

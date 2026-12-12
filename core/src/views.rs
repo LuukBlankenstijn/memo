@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::calendar::{self, DueStatus, SnoozeOption};
 use crate::folders;
-use crate::item::{Item, Kind, Priority, format_local, format_timestamp};
+use crate::item::{Item, Kind, LeadUnit, Priority, ShowFrom, format_local, format_timestamp};
 use crate::markdown::{self, Block, Checklist};
 use crate::store::{ConflictCopy, Loaded};
 
@@ -32,6 +32,7 @@ pub enum Action {
     SetDue,
     SetPriority,
     Snooze,
+    SetShowFrom,
     Move,
     MoveWorkspace,
     ResolveConflict,
@@ -99,6 +100,21 @@ pub struct DueView {
 }
 
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+pub struct ShowFromView {
+    pub value: String,
+    pub label: String,
+    pub from: Option<Moment>,
+}
+
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+pub struct ShowFromOption {
+    pub value: String,
+    pub label: String,
+}
+
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct WorkspaceList {
     pub workspaces: Vec<WorkspaceSummary>,
@@ -122,6 +138,7 @@ pub struct TodoList {
     pub workspace: String,
     pub sort: Sort,
     pub open: Vec<TodoRow>,
+    pub later: Vec<TodoRow>,
     pub done: Vec<TodoRow>,
     pub counts: TodoCounts,
 }
@@ -130,6 +147,7 @@ pub struct TodoList {
 #[derive(Clone, Debug, Default, Serialize, JsonSchema)]
 pub struct TodoCounts {
     pub open: u32,
+    pub later: u32,
     pub done: u32,
     pub overdue: u32,
     pub due_today: u32,
@@ -145,6 +163,7 @@ pub struct TodoRow {
     pub priority: Priority,
     pub due: Option<DueView>,
     pub snoozed_until: Option<Moment>,
+    pub show_from: Option<ShowFromView>,
     pub has_details: bool,
     pub conflict: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -163,6 +182,7 @@ pub struct TodoDetail {
     pub created: Option<Moment>,
     pub updated: Option<Moment>,
     pub snooze_options: Vec<SnoozeOption>,
+    pub show_from_options: Vec<ShowFromOption>,
 }
 
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
@@ -307,6 +327,49 @@ fn is_snoozed(item: &Item, context: &Context) -> bool {
             .is_some_and(|until| until > context.local)
 }
 
+pub fn is_later(item: &Item, context: &Context) -> bool {
+    !item.done
+        && item
+            .shown_from()
+            .is_some_and(|from| from > context.local.date())
+}
+
+fn lead_label(amount: u16, unit: LeadUnit) -> String {
+    let unit = match (unit, amount) {
+        (LeadUnit::Days, 1) => "day",
+        (LeadUnit::Days, _) => "days",
+        (LeadUnit::Weeks, 1) => "week",
+        (LeadUnit::Weeks, _) => "weeks",
+        (LeadUnit::Months, 1) => "month",
+        (LeadUnit::Months, _) => "months",
+    };
+    format!("{amount} {unit} before due")
+}
+
+fn show_from_view(item: &Item, context: &Context) -> Option<ShowFromView> {
+    let show_from = item.show_from?;
+    let today = context.local.date();
+    let label = match show_from {
+        ShowFrom::Before(amount, unit) => lead_label(amount, unit),
+        ShowFrom::On(date) => calendar::date_label(date, today),
+    };
+    Some(ShowFromView {
+        value: show_from.to_string(),
+        label,
+        from: item.shown_from().map(|date| Moment {
+            value: date.to_string(),
+            label: calendar::date_label(date, today),
+        }),
+    })
+}
+
+const SHOW_FROM_PRESETS: [(u16, LeadUnit); 4] = [
+    (1, LeadUnit::Weeks),
+    (2, LeadUnit::Weeks),
+    (3, LeadUnit::Weeks),
+    (1, LeadUnit::Months),
+];
+
 pub fn todo_row(item: &Item, conflict: bool, manual: bool, context: &Context) -> TodoRow {
     let mut actions = if item.done {
         vec![
@@ -326,6 +389,7 @@ pub fn todo_row(item: &Item, conflict: bool, manual: bool, context: &Context) ->
         if item.due.is_some() {
             open.push(Action::Snooze);
         }
+        open.push(Action::SetShowFrom);
         if manual {
             open.push(Action::Move);
         }
@@ -344,6 +408,7 @@ pub fn todo_row(item: &Item, conflict: bool, manual: bool, context: &Context) ->
         snoozed_until: is_snoozed(item, context)
             .then(|| item.snoozed_until.map(|until| moment(until, context)))
             .flatten(),
+        show_from: show_from_view(item, context),
         has_details: !item.details().is_empty(),
         conflict,
         issues: item.issues.clone(),
@@ -356,6 +421,10 @@ fn todo_counts(items: &[Item], context: &Context) -> TodoCounts {
     for item in items {
         if item.done {
             counts.done += 1;
+            continue;
+        }
+        if is_later(item, context) {
+            counts.later += 1;
             continue;
         }
         counts.open += 1;
@@ -372,9 +441,16 @@ fn todo_counts(items: &[Item], context: &Context) -> TodoCounts {
 
 pub fn todo_list(workspace: &str, loaded: Loaded, sort: Sort, context: &Context) -> TodoList {
     let counts = todo_counts(&loaded.items, context);
-    let (mut done, mut open): (Vec<&Item>, Vec<&Item>) =
+    let (mut done, open): (Vec<&Item>, Vec<&Item>) =
         loaded.items.iter().partition(|item| item.done);
+    let (mut later, mut open): (Vec<&Item>, Vec<&Item>) =
+        open.into_iter().partition(|item| is_later(item, context));
     open.sort_by(|a, b| compare(sort, a, b, context.reminder_time));
+    later.sort_by(|a, b| {
+        a.shown_from()
+            .cmp(&b.shown_from())
+            .then_with(|| compare(sort, a, b, context.reminder_time))
+    });
     done.sort_by(|a, b| recently_updated_first(a, b));
     let manual = sort == Sort::Manual;
     let rows = |items: Vec<&Item>| -> Vec<TodoRow> {
@@ -387,6 +463,7 @@ pub fn todo_list(workspace: &str, loaded: Loaded, sort: Sort, context: &Context)
         workspace: workspace.to_string(),
         sort,
         open: rows(open),
+        later: rows(later),
         done: rows(done),
         counts,
     }
@@ -398,6 +475,17 @@ pub fn todo_detail(workspace: &str, item: &Item, conflict: bool, context: &Conte
     } else {
         calendar::snooze_options(context.local, context.reminder_time)
     };
+    let show_from_options = if item.done || item.due.is_none() {
+        Vec::new()
+    } else {
+        SHOW_FROM_PRESETS
+            .iter()
+            .map(|&(amount, unit)| ShowFromOption {
+                value: ShowFrom::Before(amount, unit).to_string(),
+                label: lead_label(amount, unit),
+            })
+            .collect()
+    };
     TodoDetail {
         workspace: workspace.to_string(),
         row: todo_row(item, conflict, false, context),
@@ -406,6 +494,7 @@ pub fn todo_detail(workspace: &str, item: &Item, conflict: bool, context: &Conte
         created: timestamp_moment(item.created, context),
         updated: timestamp_moment(item.updated, context),
         snooze_options,
+        show_from_options,
     }
 }
 

@@ -385,7 +385,7 @@ fun SortMenu(model: MemoViewModel, workspace: WorkspaceSummary) {
 fun TodoPanel(model: MemoViewModel, workspace: WorkspaceSummary, modifier: Modifier) {
     val todos = rememberResponse<Response.Todos>(model, Request.Todos(workspace.name))?.v1 ?: return
     Panel(modifier) {
-        if (todos.open.isEmpty() && todos.done.isEmpty()) return@Panel Empty("Nothing to do.")
+        if (todos.open.isEmpty() && todos.later.isEmpty() && todos.done.isEmpty()) return@Panel Empty("Nothing to do.")
         val manual = todos.sort == Sort.MANUAL
         var open by remember(todos.open) { mutableStateOf(todos.open) }
         val listState = rememberLazyListState()
@@ -399,7 +399,11 @@ fun TodoPanel(model: MemoViewModel, workspace: WorkspaceSummary, modifier: Modif
             }
         }
         LazyColumn(state = listState, contentPadding = PaddingValues(vertical = 6.dp)) {
-            if (open.isEmpty()) item(key = "all-done") { Box(Modifier.animateItem()) { Empty("All todos are done.") } }
+            if (open.isEmpty()) {
+                item(key = "all-done") {
+                    Box(Modifier.animateItem()) { Empty(if (todos.later.isEmpty()) "All todos are done." else "Nothing to do right now.") }
+                }
+            }
             itemsIndexed(open, key = { _, row -> row.id }) { index, row ->
                 ReorderableItem(reorder, key = row.id, enabled = manual) { dragging ->
                     Column(if (dragging) Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh) else Modifier) {
@@ -421,10 +425,26 @@ fun TodoPanel(model: MemoViewModel, workspace: WorkspaceSummary, modifier: Modif
                     }
                 }
             }
+            if (todos.later.isNotEmpty()) {
+                item(key = "later-header") {
+                    Box(Modifier.animateItem()) {
+                        val next = todos.later.first().showFrom?.from?.label?.let { " · next $it" }.orEmpty()
+                        CollapsibleHeader("${todos.later.size} later$next", "later", model.showLater) { model.showLater = !model.showLater }
+                    }
+                }
+                if (model.showLater) {
+                    itemsIndexed(todos.later, key = { _, row -> row.id }) { index, row ->
+                        Column(Modifier.animateItem()) {
+                            if (index > 0) Divider()
+                            TodoRowView(model, workspace.name, row, null, row.showFrom?.from?.label)
+                        }
+                    }
+                }
+            }
             if (todos.done.isNotEmpty()) {
                 item(key = "done-header") {
                     Box(Modifier.animateItem()) {
-                        DoneHeader(todos.done.size, model.showDone) { model.showDone = !model.showDone }
+                        CollapsibleHeader("Done · ${todos.done.size}", "done", model.showDone) { model.showDone = !model.showDone }
                     }
                 }
                 if (model.showDone) {
@@ -441,23 +461,23 @@ fun TodoPanel(model: MemoViewModel, workspace: WorkspaceSummary, modifier: Modif
 }
 
 @Composable
-fun DoneHeader(count: Int, expanded: Boolean, onToggle: () -> Unit) {
+fun CollapsibleHeader(title: String, name: String, expanded: Boolean, onToggle: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Tokens.Size.Space.sm.dp),
     ) {
-        Text("Done · $count", style = MaterialTheme.typography.labelLarge, color = Tokens.Color.Text.secondary.color(), modifier = Modifier.weight(1f))
+        Text(title, style = MaterialTheme.typography.labelLarge, color = Tokens.Color.Text.secondary.color(), modifier = Modifier.weight(1f))
         val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "chevron")
         Box(Modifier.graphicsLayer { rotationZ = rotation }) {
-            MemoIcon(Tokens.Icon.Ui.expand, if (expanded) "Hide done" else "Show done", size = 18.dp)
+            MemoIcon(Tokens.Icon.Ui.expand, if (expanded) "Hide $name" else "Show $name", size = 18.dp)
         }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun TodoRowView(model: MemoViewModel, workspace: String, row: TodoRow, dragHandle: Modifier?) {
+fun TodoRowView(model: MemoViewModel, workspace: String, row: TodoRow, dragHandle: Modifier?, shownFrom: String? = null) {
     var menu by remember { mutableStateOf(false) }
     val priority = row.priority.role().color()
     var shownDone by remember(row.id) { mutableStateOf(row.done) }
@@ -500,6 +520,7 @@ fun TodoRowView(model: MemoViewModel, workspace: String, row: TodoRow, dragHandl
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (row.hasDetails) MemoIcon(Tokens.Icon.Item.details, "Has details", Tokens.Color.Text.secondary.color(), 16.dp)
                 if (row.conflict) MemoIcon(Tokens.Icon.Item.conflict, "Conflict", Tokens.Color.Text.conflict.color(), 16.dp)
+                shownFrom?.let { StatusPill("from $it", Tokens.Color.Text.secondary.color()) }
                 val snoozed = row.snoozedUntil
                 if (!row.done && snoozed != null) {
                     StatusPill(snoozed.label, Tokens.Color.Text.secondary.color())

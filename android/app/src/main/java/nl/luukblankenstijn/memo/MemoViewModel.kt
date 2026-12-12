@@ -47,6 +47,7 @@ class MemoViewModel(application: Application) : AndroidViewModel(application) {
     var tab by mutableStateOf(Tab.TODOS)
     var query by mutableStateOf("")
     var showDone by mutableStateOf(false)
+    var showLater by mutableStateOf(false)
     var todo by mutableStateOf<OpenTodo?>(null)
     var error by mutableStateOf<String?>(null)
     var palette by mutableStateOf(

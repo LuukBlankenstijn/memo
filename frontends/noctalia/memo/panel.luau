@@ -36,6 +36,7 @@ local current = saved.workspace
 local view = saved.view
 local hideDone = saved.hideDone
 local showCount = saved.showCount
+local showLater = false
 
 local workspaces = {}
 local todoList = nil
@@ -152,7 +153,7 @@ local function findTodo(id)
     if todoList == nil then
         return nil
     end
-    for _, group in ipairs({ todoList.open, todoList.done }) do
+    for _, group in ipairs({ todoList.open, todoList.later, todoList.done }) do
         for _, row in ipairs(group) do
             if row.id == id then
                 return row
@@ -425,6 +426,13 @@ local function openPicker(row)
     end)
 end
 
+local function openShowFromPicker(row)
+    local from = row.show_from ~= nil and row.show_from.from or nil
+    local draft = calendar.parse(from ~= nil and from.value or os.date("%Y-%m-%d"))
+    screen = { kind = "picker", showFrom = true, workspace = current, id = row.id, row = row, draft = draft, snooze = {}, error = nil, back = screen }
+    render()
+end
+
 local function openTodo(workspace, id)
     cli.request({ op = "todo", workspace = workspace, id = id }, function(reply)
         if reply.error ~= nil then
@@ -625,7 +633,7 @@ local function indicator(key, glyph, color, tooltip)
     })
 end
 
-local function todoRow(row, manual)
+local function todoRow(row, manual, note)
     local id = row.id
     if editingId == id then
         return editRow(id)
@@ -689,6 +697,9 @@ local function todoRow(row, manual)
     if row.has_details then
         table.insert(children, indicator("details-" .. id, tokens.icon.item.details, nil, "Has details"))
     end
+    if note ~= nil then
+        table.insert(children, ui.label({ text = note, fontSize = tokens.size.font.caption, maxLines = 1, color = tokens.color.text.secondary }))
+    end
     if row.due ~= nil then
         table.insert(children, duePill(row))
     end
@@ -738,6 +749,25 @@ local function card(key, rows)
     }, children)
 end
 
+local function laterHeader(later)
+    return ui.row({
+        key = "later-toggle-" .. tostring(showLater),
+        gap = tokens.size.space.xs,
+        align = "center",
+        paddingH = tokens.size.space.sm,
+        paddingV = tokens.size.space.xs,
+        onClick = "onShowLaterToggle",
+    }, {
+        ui.label({
+            text = #later .. " later · next " .. later[1].show_from.from.label,
+            fontSize = tokens.size.font.caption,
+            fontWeight = "semibold",
+            color = tokens.color.text.secondary,
+        }),
+        ui.glyph({ name = showLater and tokens.icon.ui.collapse or tokens.icon.ui.expand, size = tokens.size.icon.sm, color = tokens.color.text.secondary }),
+    })
+end
+
 local function doneHeader(count)
     return ui.row({ key = "done-header", gap = ROW_GAP, align = "center", paddingH = tokens.size.space.sm }, {
         ui.row({
@@ -777,6 +807,16 @@ local function todoBody()
     if #open > 0 then
         table.insert(sections, card("open-card", open))
     end
+    if #todoList.later > 0 then
+        table.insert(sections, laterHeader(todoList.later))
+        if showLater then
+            local later = {}
+            for _, row in ipairs(todoList.later) do
+                table.insert(later, { node = todoRow(row, false, "from " .. row.show_from.from.label) })
+            end
+            table.insert(sections, card("later-card", later))
+        end
+    end
     if #todoList.done > 0 then
         table.insert(sections, doneHeader(#todoList.done))
         if not hideDone then
@@ -791,7 +831,7 @@ local function todoBody()
         return emptyBody("Nothing to do. Add a todo with + or N.")
     end
     if #open == 0 then
-        table.insert(sections, 1, emptyBody("All todos are done."))
+        table.insert(sections, 1, emptyBody(#todoList.later > 0 and "Nothing to do right now." or "All todos are done."))
     end
     return ui.scroll({ key = "todos", flexGrow = 1, gap = tokens.size.space.sm }, sections)
 end
@@ -991,7 +1031,11 @@ local function pickerView()
         ui.button({ key = "pick-save", text = "Save", variant = "primary", onClick = "onPickerSave" }),
         ui.button({ key = "pick-cancel", text = "Cancel", variant = "ghost", onClick = closeScreen }),
     }
-    if screen.row.due ~= nil then
+    local chosen = screen.row.due
+    if screen.showFrom then
+        chosen = screen.row.show_from
+    end
+    if chosen ~= nil then
         table.insert(buttons, ui.button({ key = "pick-clear", text = "Remove date", variant = "destructive", onClick = "onPickerClear" }))
     end
 
@@ -1012,7 +1056,8 @@ local function pickerView()
         }),
         ui.row({ gap = 4, justify = "center" }, weekdays),
         ui.column({ gap = 4, align = "center" }, weeks),
-        ui.row({ gap = ROW_GAP, align = "center" }, timeRow),
+        screen.showFrom and ui.label({ key = "pick-show-from", text = "Show from this day", color = tokens.color.text.secondary })
+            or ui.row({ gap = ROW_GAP, align = "center" }, timeRow),
     }
     if #screen.snooze > 0 then
         local options = { ui.glyph({ name = tokens.icon.action.snooze, size = tokens.size.icon.md }), ui.label({ text = "Snooze" }) }
@@ -1051,11 +1096,15 @@ local function pill(key, selected, onClick, children)
     }, children)
 end
 
-local function section(key, title, children)
-    return ui.column({ key = key, gap = tokens.size.space.sm }, {
+local function section(key, title, children, more)
+    local rows = {
         ui.label({ text = title, fontSize = tokens.size.font.caption, fontWeight = "semibold", color = tokens.color.text.secondary }),
         ui.row({ key = key .. "-items", gap = tokens.size.space.sm, align = "center" }, children),
-    })
+    }
+    if more ~= nil then
+        table.insert(rows, ui.row({ key = key .. "-more", gap = tokens.size.space.sm, align = "center" }, more))
+    end
+    return ui.column({ key = key, gap = tokens.size.space.sm }, rows)
 end
 
 local function todoDetailsView(detail, workspace, id)
@@ -1168,6 +1217,43 @@ local function todoView()
         end
         local title = detail.snoozed_until ~= nil and "Snoozed until " .. detail.snoozed_until.label or "Snooze"
         table.insert(parts, section("snooze", title, snoozes))
+    end
+
+    if hasAction(detail, "set_show_from") then
+        local shown = detail.show_from
+        local presets = {}
+        for index, option in ipairs(detail.show_from_options) do
+            table.insert(presets, pill("show-from-" .. index, shown ~= nil and shown.value == option.value, function()
+                act({ op = "set_show_from", workspace = workspace, id = id, show_from = option.value })
+            end, {
+                ui.label({ text = option.label, fontSize = tokens.size.font.caption }),
+            }))
+        end
+        local choices = {
+            pill("show-from-pick", false, function()
+                openShowFromPicker(detail)
+            end, {
+                ui.glyph({ name = tokens.icon.action.set_due, size = tokens.size.icon.sm }),
+                ui.label({ text = "Pick a date…", fontSize = tokens.size.font.caption }),
+            }),
+        }
+        if shown ~= nil then
+            table.insert(choices, pill("show-from-clear", false, function()
+                act({ op = "set_show_from", workspace = workspace, id = id }, { "show_from" })
+            end, {
+                ui.glyph({ name = tokens.icon.ui.close, size = tokens.size.icon.sm }),
+                ui.label({ text = "Clear", fontSize = tokens.size.font.caption }),
+            }))
+        end
+        local title = "Show from"
+        if shown ~= nil then
+            title = shown.from ~= nil and "Shown from " .. shown.from.label or "Show " .. shown.label
+        end
+        if #presets == 0 then
+            table.insert(parts, section("show-from", title, choices))
+        else
+            table.insert(parts, section("show-from", title, presets, choices))
+        end
     end
 
     if #workspaces > 1 then
@@ -1588,6 +1674,11 @@ function onShowCountToggle()
     render()
 end
 
+function onShowLaterToggle()
+    showLater = not showLater
+    render()
+end
+
 function onKey(chord, pressed)
     if not pressed or editingId ~= nil or screen ~= nil or strip ~= nil then
         return
@@ -1734,20 +1825,30 @@ end
 
 function onPickerSave()
     local draft = screen.draft
+    local id = screen.id
+    if screen.showFrom then
+        screen = screen.back
+        act({ op = "set_show_from", workspace = current, id = id, show_from = calendar.format(draft) })
+        return
+    end
     if calendar.isPast(draft) then
         screen.error = "That moment has already passed."
         render()
         return
     end
-    local id = screen.id
     screen = screen.back
     act({ op = "set_due", workspace = current, id = id, due = calendar.format(draft) })
 end
 
 function onPickerClear()
     local id = screen.id
+    local showFrom = screen.showFrom
     screen = screen.back
-    act({ op = "set_due", workspace = current, id = id }, { "due" })
+    if showFrom then
+        act({ op = "set_show_from", workspace = current, id = id }, { "show_from" })
+    else
+        act({ op = "set_due", workspace = current, id = id }, { "due" })
+    end
 end
 
 function onTodoSave()

@@ -296,6 +296,34 @@ impl Setup {
 }
 
 #[test]
+fn todos_hidden_until_later_still_reach_the_calendar() {
+    let setup = Setup::new(&["Uni"]);
+    let far = setup.add("Uni", "Thesis", Some("2099-06-30"));
+    setup
+        .store
+        .handle(Core::SetShowFrom {
+            workspace: "Uni".to_string(),
+            id: far.clone(),
+            show_from: Some("1mo".to_string()),
+        })
+        .unwrap();
+    match setup
+        .store
+        .handle(Core::Todos {
+            workspace: "Uni".to_string(),
+        })
+        .unwrap()
+    {
+        Reply::Todos(list) => assert_eq!(list.later.len(), 1, "the todo is hidden"),
+        _ => unreachable!(),
+    }
+
+    setup.cycle();
+    let event = setup.event("/dav/cal/luuk/memo-uni/", &far).unwrap();
+    assert!(event.contains("DTSTART;VALUE=DATE:20990630\r\n"), "{event}");
+}
+
+#[test]
 fn first_run_exports_every_due_todo_and_a_second_run_writes_nothing() {
     let setup = Setup::new(&["Uni", "Home Work", "home-work"]);
     let exam = setup.add("Uni", "Exam", Some("2026-12-14"));

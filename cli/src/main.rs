@@ -91,6 +91,13 @@ enum Command {
         #[arg(help = "YYYY-MM-DDTHH:MM")]
         until: String,
     },
+    #[command(about = "Hide a todo from the list until a date or a time before its due date")]
+    ShowFrom {
+        workspace: String,
+        todo: String,
+        #[arg(help = "3d, 2w, 1mo (before due), YYYY-MM-DD, or none")]
+        show_from: String,
+    },
     #[command(about = "Move a todo in the manual order")]
     Move {
         workspace: String,
@@ -248,9 +255,14 @@ fn todo_list(store: &Store, workspace: &str) -> Result<TodoList> {
 fn find_todo(store: &Store, workspace: &str, reference: &str, which: Todos) -> Result<String> {
     let list = todo_list(store, workspace)?;
     let rows: Vec<TodoRow> = match which {
-        Todos::Open => list.open,
+        Todos::Open => list.open.into_iter().chain(list.later).collect(),
         Todos::Done => list.done,
-        Todos::All => list.open.into_iter().chain(list.done).collect(),
+        Todos::All => list
+            .open
+            .into_iter()
+            .chain(list.later)
+            .chain(list.done)
+            .collect(),
     };
     let row = pick(reference, "todo", &rows, |row| &row.id, |row| &row.text)?;
     Ok(row.id.clone())
@@ -522,6 +534,20 @@ fn run(store: &Store, command: Command) -> Result<(Response, String)> {
                 "",
             )
         }
+        Command::ShowFrom {
+            workspace,
+            todo,
+            show_from,
+        } => {
+            let id = find_todo(store, &workspace, &todo, Todos::Open)?;
+            let show_from = (show_from != "none").then_some(show_from);
+            let request = Request::SetShowFrom {
+                workspace,
+                id,
+                show_from,
+            };
+            todo_done(store.handle(request)?, "")
+        }
         Command::Move {
             workspace,
             todo,
@@ -540,7 +566,12 @@ fn run(store: &Store, command: Command) -> Result<(Response, String)> {
         })?),
         Command::Rm { workspace, todo } => {
             let list = todo_list(store, &workspace)?;
-            let rows: Vec<TodoRow> = list.open.into_iter().chain(list.done).collect();
+            let rows: Vec<TodoRow> = list
+                .open
+                .into_iter()
+                .chain(list.later)
+                .chain(list.done)
+                .collect();
             let row = pick(&todo, "todo", &rows, |row| &row.id, |row| &row.text)?;
             let response = store.handle(Request::Delete {
                 workspace,

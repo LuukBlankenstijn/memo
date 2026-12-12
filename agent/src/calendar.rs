@@ -322,6 +322,7 @@ impl<'a> Exporter<'a> {
         let stamp = jiff::Timestamp::now();
         list.open
             .iter()
+            .chain(&list.later)
             .filter_map(|row| {
                 let deadline = Deadline {
                     id: &row.id,

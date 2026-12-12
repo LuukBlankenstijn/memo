@@ -51,6 +51,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
+import memo.core.Action
 import memo.core.Kind
 import memo.core.Priority
 import memo.core.Request
@@ -86,6 +87,7 @@ fun TodoDetailContent(model: MemoViewModel, detail: TodoDetail) {
     val edited = text.trim() != row.text || details != detail.details
     var pickingDue by remember { mutableStateOf(false) }
     var pickedDay by remember { mutableStateOf<String?>(null) }
+    var pickingShowFrom by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
     val space = Tokens.Size.Space
@@ -208,6 +210,33 @@ fun TodoDetailContent(model: MemoViewModel, detail: TodoDetail) {
             }
         }
 
+        if (Action.SET_SHOW_FROM in row.actions) {
+            val showFrom = row.showFrom
+            Section(showFrom?.let { current -> current.from?.let { "Shown from ${it.label}" } ?: "Show ${current.label}" } ?: "Show from") {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(space.sm.dp),
+                    verticalArrangement = Arrangement.spacedBy(space.sm.dp),
+                ) {
+                    detail.showFromOptions.forEach { option ->
+                        val selected = option.value == showFrom?.value
+                        Pill(selected, { model.send(Request.SetShowFrom(workspace, row.id, option.value)) }) {
+                            PillText(option.label, selected)
+                        }
+                    }
+                    val custom = showFrom?.takeIf { current -> detail.showFromOptions.none { it.value == current.value } }
+                    Pill(custom != null, { pickingShowFrom = true }) {
+                        MemoIcon(Tokens.Icon.Action.setDue, null, size = 16.dp)
+                        PillText(custom?.label ?: "Pick a date…", custom != null)
+                    }
+                    if (showFrom != null) {
+                        Pill(false, { model.send(Request.SetShowFrom(workspace, row.id, null)) }) {
+                            MemoIcon(Tokens.Icon.Ui.close, "Clear show from", size = 16.dp)
+                        }
+                    }
+                }
+            }
+        }
+
         Row(verticalAlignment = Alignment.CenterVertically) {
             val stamps = listOfNotNull(detail.created?.let { "Created ${it.label}" }, detail.updated?.let { "updated ${it.label}" })
             Text(
@@ -231,20 +260,12 @@ fun TodoDetailContent(model: MemoViewModel, detail: TodoDetail) {
     }
 
     if (pickingDue) {
-        val initial = (row.due?.value?.take(10)?.let(LocalDate::parse) ?: LocalDate.now()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-        val state = rememberDatePickerState(initialSelectedDateMillis = initial)
-        DatePickerDialog(
-            onDismissRequest = { pickingDue = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    pickingDue = false
-                    pickedDay = state.selectedDateMillis?.let { millis ->
-                        Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString()
-                    }
-                }) { Text("Next") }
-            },
-            dismissButton = { TextButton(onClick = { pickingDue = false }) { Text("Cancel") } },
-        ) { DatePicker(state) }
+        DayPicker(row.due?.value, "Next", { pickingDue = false }) { pickedDay = it }
+    }
+    if (pickingShowFrom) {
+        DayPicker(row.showFrom?.from?.value, "Set", { pickingShowFrom = false }) { day ->
+            model.send(Request.SetShowFrom(workspace, row.id, day))
+        }
     }
     pickedDay?.let { day ->
         val current = row.due?.value?.takeIf { it.length > 10 }?.let { LocalTime.parse(it.substring(11, 16)) } ?: LocalTime.of(9, 0)
@@ -279,6 +300,25 @@ fun TodoDetailContent(model: MemoViewModel, detail: TodoDetail) {
             model.send(Request.MoveToWorkspace(workspace, Kind.TODO, row.id, to)) { model.todo = null }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DayPicker(value: String?, confirm: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    val initial = (value?.take(10)?.let(LocalDate::parse) ?: LocalDate.now()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    val state = rememberDatePickerState(initialSelectedDateMillis = initial)
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                onDismiss()
+                state.selectedDateMillis?.let { millis ->
+                    onPick(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString())
+                }
+            }) { Text(confirm) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    ) { DatePicker(state) }
 }
 
 @Composable

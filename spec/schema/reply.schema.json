@@ -126,6 +126,12 @@
             "$ref": "#/$defs/TodoRow"
           }
         },
+        "later": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TodoRow"
+          }
+        },
         "done": {
           "type": "array",
           "items": {
@@ -140,6 +146,7 @@
         "workspace",
         "sort",
         "open",
+        "later",
         "done",
         "counts"
       ]
@@ -179,6 +186,16 @@
             }
           ]
         },
+        "show_from": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowFromView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "has_details": {
           "type": "boolean"
         },
@@ -205,6 +222,7 @@
         "priority",
         "due",
         "snoozed_until",
+        "show_from",
         "has_details",
         "conflict",
         "actions"
@@ -269,6 +287,32 @@
         "label"
       ]
     },
+    "ShowFromView": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "from": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Moment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "value",
+        "label",
+        "from"
+      ]
+    },
     "Action": {
       "type": "string",
       "enum": [
@@ -279,6 +323,7 @@
         "set_due",
         "set_priority",
         "snooze",
+        "set_show_from",
         "move",
         "move_workspace",
         "resolve_conflict"
@@ -288,6 +333,11 @@
       "type": "object",
       "properties": {
         "open": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "later": {
           "type": "integer",
           "format": "uint32",
           "minimum": 0
@@ -318,6 +368,7 @@
       },
       "required": [
         "open",
+        "later",
         "done",
         "overdue",
         "due_today",
@@ -356,6 +407,16 @@
           "anyOf": [
             {
               "$ref": "#/$defs/Moment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "show_from": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShowFromView"
             },
             {
               "type": "null"
@@ -414,6 +475,12 @@
           "items": {
             "$ref": "#/$defs/SnoozeOption"
           }
+        },
+        "show_from_options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ShowFromOption"
+          }
         }
       },
       "required": [
@@ -424,6 +491,7 @@
         "priority",
         "due",
         "snoozed_until",
+        "show_from",
         "has_details",
         "conflict",
         "actions",
@@ -431,7 +499,8 @@
         "details_blocks",
         "created",
         "updated",
-        "snooze_options"
+        "snooze_options",
+        "show_from_options"
       ]
     },
     "Block": {
@@ -784,6 +853,21 @@
       "required": [
         "label",
         "until"
+      ]
+    },
+    "ShowFromOption": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "label"
       ]
     },
     "NoteList": {

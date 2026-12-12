@@ -1705,7 +1705,7 @@ dependencies = [
 
 [[package]]
 name = "memo-agent"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "axum",
  "clap",
@@ -1729,7 +1729,7 @@ dependencies = [
 
 [[package]]
 name = "memo-cli"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "clap",
  "memo-core",
@@ -1739,7 +1739,7 @@ dependencies = [
 
 [[package]]
 name = "memo-core"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "jiff",
  "jsonschema",
@@ -1762,11 +1762,11 @@ dependencies = [
 
 [[package]]
 name = "memo-device-id"
-version = "0.1.18"
+version = "0.1.19"
 
 [[package]]
 name = "memo-ffi"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "memo-agent",
  "memo-core",
@@ -1779,7 +1779,7 @@ dependencies = [
 
 [[package]]
 name = "memo-registry"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "axum",
  "clap",
@@ -1796,7 +1796,7 @@ dependencies = [
 
 [[package]]
 name = "memo-tokens"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "indexmap",
  "serde",
@@ -3565,7 +3565,7 @@ dependencies = [
 
 [[package]]
 name = "uniffi-bindgen"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "uniffi",
 ]

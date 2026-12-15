@@ -64,7 +64,7 @@ class MemoViewModel(application: Application) : AndroidViewModel(application) {
         override fun onError(error: MemoException) {}
     })
 
-    private fun changed() = changes.update { it + 1 }
+    fun changed() = changes.update { it + 1 }
 
     fun selectWorkspace(name: String?) {
         workspace = name

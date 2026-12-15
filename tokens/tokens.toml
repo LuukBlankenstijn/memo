@@ -38,6 +38,7 @@ conflict = "git-merge"
 issue = "alert-triangle"
 search = "search"
 add = "plus"
+muted = "bell-off"
 
 [icon.action]
 complete = "check"
@@ -67,6 +68,9 @@ new_workspace = "folder-plus"
 settings = "settings"
 overdue = "alarm"
 grip = "menu-2"
+mute = "bell-off"
+unmute = "bell"
+active_hours = "clock"
 
 [size.space]
 xs = 4

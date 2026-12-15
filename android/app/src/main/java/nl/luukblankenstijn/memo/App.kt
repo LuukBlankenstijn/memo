@@ -2,7 +2,6 @@ package nl.luukblankenstijn.memo
 
 import android.app.Application
 import android.content.Context
-import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.ProcessLifecycleOwner
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -29,7 +28,7 @@ class MemoApplication : Application() {
         widgets = memo.watch(object : WatchListener {
             override fun onChanges(changes: Changes) {
                 scope.launch {
-                    TodoWidget().updateAll(this@MemoApplication)
+                    Widgets.refresh(this@MemoApplication)
                     Reminders.refresh(this@MemoApplication)
                 }
             }
@@ -39,7 +38,10 @@ class MemoApplication : Application() {
         sync = SyncController(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(sync)
         sync.schedule()
-        scope.launch { Reminders.refresh(this@MemoApplication) }
+        scope.launch {
+            Reminders.refresh(this@MemoApplication)
+            Widgets.schedule(this@MemoApplication)
+        }
         if (!BuildConfig.DEBUG) scope.launch { Updater.daily(this@MemoApplication) }
     }
 }

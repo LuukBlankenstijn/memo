@@ -18,10 +18,23 @@ local COMPLETE_SOUND = "memo-complete"
 local MENU_HEADER_CHARS = 42
 local REFRESH_TICKS = 60
 local CELL_W, CELL_H = 44, 36
+local TIME_SELECT_W = 84
+local MUTED_OPACITY = 0.55
 
 local PRIORITY_LABEL = { high = "High", medium = "Medium", low = "Low" }
 local NEXT_SORT = { priority = "due", due = "manual", manual = "priority" }
 local SORT_LABEL = { priority = "Priority", due = "Due date", manual = "Manual" }
+local DAYS = { "mon", "tue", "wed", "thu", "fri", "sat", "sun" }
+local DEFAULT_ACTIVE_DAYS = { "mon", "tue", "wed", "thu", "fri" }
+local DURATION_UNITS = { "minutes", "hours", "days", "weeks" }
+local DURATION_SUFFIX = { "m", "h", "d", "w" }
+local HOUR_OPTIONS, MINUTE_OPTIONS = {}, {}
+for h = 0, 23 do
+    HOUR_OPTIONS[h + 1] = string.format("%02d", h)
+end
+for m = 0, 59 do
+    MINUTE_OPTIONS[m + 1] = string.format("%02d", m)
+end
 
 local pluginVersion = (function()
     local text = noctalia.readFile("plugin.toml")
@@ -433,6 +446,35 @@ local function openShowFromPicker(row)
     render()
 end
 
+local function openMutePicker(name)
+    screen = { kind = "picker", mute = true, workspace = name, draft = calendar.inMinutes(60), amount = "", unit = 1, snooze = {}, error = nil, back = screen }
+    render()
+end
+
+local function openActiveHours(name)
+    local schedule = findWorkspace(name).mute.schedule
+    local days = {}
+    for _, day in ipairs(schedule ~= nil and schedule.days or DEFAULT_ACTIVE_DAYS) do
+        days[day] = true
+    end
+    local h1, m1, h2, m2 = 8, 0, 18, 0
+    if schedule ~= nil and schedule.hours ~= nil then
+        h1, m1, h2, m2 = schedule.hours:match("^(%d+):(%d+)-(%d+):(%d+)$")
+    end
+    screen = {
+        kind = "hours",
+        workspace = name,
+        schedule = schedule,
+        days = days,
+        allDay = schedule ~= nil and schedule.hours == nil,
+        start = { hour = tonumber(h1), minute = tonumber(m1) },
+        finish = { hour = tonumber(h2), minute = tonumber(m2) },
+        error = nil,
+        back = screen,
+    }
+    render()
+end
+
 local function openTodo(workspace, id)
     cli.request({ op = "todo", workspace = workspace, id = id }, function(reply)
         if reply.error ~= nil then
@@ -549,17 +591,25 @@ local function openNoteMenu(row)
 end
 
 local function openWorkspaceMenu(workspace)
-    panel.openContextMenu({
-        onActivate = "onWorkspaceMenu",
-        context = workspace.name,
-        items = {
-            { kind = "header", label = workspace.name },
-            { id = "rename", label = "Rename…" },
-            { id = "new", label = "New workspace…" },
-            { kind = "separator" },
-            { id = "delete", label = "Delete workspace…" },
-        },
-    })
+    local mute = workspace.mute
+    local entries = {
+        { kind = "header", label = workspace.name },
+        { id = "rename", label = "Rename…" },
+        { id = "new", label = "New workspace…" },
+        { kind = "separator" },
+        { kind = "header", label = mute.muted and shorten(mute.label) or "Mute" },
+    }
+    if mute.muted then
+        table.insert(entries, { id = "unmute", label = "Unmute" })
+    end
+    for _, option in ipairs(mute.options) do
+        table.insert(entries, { id = "mute:" .. option["until"], label = option.label })
+    end
+    table.insert(entries, { id = "mute-custom", label = "Custom…" })
+    table.insert(entries, { id = "active-hours", label = mute.schedule ~= nil and shorten("Active hours: " .. mute.schedule.label) or "Active hours…" })
+    table.insert(entries, { kind = "separator" })
+    table.insert(entries, { id = "delete", label = "Delete workspace…" })
+    panel.openContextMenu({ onActivate = "onWorkspaceMenu", context = workspace.name, items = entries })
 end
 
 local function glyphButton(key, glyph, tooltip, onClick, variant)
@@ -952,6 +1002,65 @@ local function backHeader(title, extra)
     return ui.row({ key = "back-header", gap = ROW_GAP, align = "center" }, children)
 end
 
+local function timeSelects(key, time)
+    return {
+        ui.select({
+            key = key .. "-hour",
+            width = TIME_SELECT_W,
+            options = HOUR_OPTIONS,
+            selectedIndex = time.hour,
+            onChange = function(index)
+                time.hour = tonumber(index) or 0
+                screen.error = nil
+                render()
+            end,
+        }),
+        ui.label({ text = ":" }),
+        ui.select({
+            key = key .. "-min",
+            width = TIME_SELECT_W,
+            options = MINUTE_OPTIONS,
+            selectedIndex = time.minute,
+            onChange = function(index)
+                time.minute = tonumber(index) or 0
+                screen.error = nil
+                render()
+            end,
+        }),
+    }
+end
+
+local function durationRow()
+    return ui.row({ key = "mute-for", gap = ROW_GAP, align = "center" }, {
+        ui.label({ text = "Mute for", flexGrow = 1 }),
+        ui.input({
+            key = "mute-amount",
+            value = screen.amount,
+            placeholder = "3",
+            focus = true,
+            width = TIME_SELECT_W,
+            onChange = function(value)
+                screen.amount = value
+            end,
+            onSubmit = function(value)
+                screen.amount = value
+                onMuteFor()
+            end,
+        }),
+        ui.select({
+            key = "mute-unit",
+            width = 2 * TIME_SELECT_W,
+            options = DURATION_UNITS,
+            selectedIndex = screen.unit,
+            onChange = function(index)
+                screen.unit = tonumber(index) or 0
+                render()
+            end,
+        }),
+        ui.button({ key = "mute-for-save", text = "Mute", variant = "primary", onClick = "onMuteFor" }),
+    })
+end
+
 local function pickerView()
     local draft = screen.draft
     local weekdays = {}
@@ -984,13 +1093,6 @@ local function pickerView()
         weeks[r] = ui.row({ key = "week-" .. r, gap = 4, justify = "center" }, cells)
     end
 
-    local hours, minutes = {}, {}
-    for h = 0, 23 do
-        hours[h + 1] = string.format("%02d", h)
-    end
-    for m = 0, 59 do
-        minutes[m + 1] = string.format("%02d", m)
-    end
     local timeRow = {
         ui.toggle({
             key = "pick-allday",
@@ -1004,61 +1106,47 @@ local function pickerView()
         ui.label({ text = "All day", flexGrow = 1 }),
     }
     if not draft.allDay then
-        table.insert(timeRow, ui.select({
-            key = "pick-hour",
-            width = 84,
-            options = hours,
-            selectedIndex = draft.hour,
-            onChange = function(index)
-                draft.hour = tonumber(index) or 0
-                render()
-            end,
-        }))
-        table.insert(timeRow, ui.label({ text = ":" }))
-        table.insert(timeRow, ui.select({
-            key = "pick-min",
-            width = 84,
-            options = minutes,
-            selectedIndex = draft.minute,
-            onChange = function(index)
-                draft.minute = tonumber(index) or 0
-                render()
-            end,
-        }))
+        for _, node in ipairs(timeSelects("pick", draft)) do
+            table.insert(timeRow, node)
+        end
     end
 
     local buttons = {
-        ui.button({ key = "pick-save", text = "Save", variant = "primary", onClick = "onPickerSave" }),
+        ui.button({ key = "pick-save", text = screen.mute and "Mute until then" or "Save", variant = "primary", onClick = "onPickerSave" }),
         ui.button({ key = "pick-cancel", text = "Cancel", variant = "ghost", onClick = closeScreen }),
     }
-    local chosen = screen.row.due
+    local chosen = nil
     if screen.showFrom then
         chosen = screen.row.show_from
+    elseif not screen.mute then
+        chosen = screen.row.due
     end
     if chosen ~= nil then
         table.insert(buttons, ui.button({ key = "pick-clear", text = "Remove date", variant = "destructive", onClick = "onPickerClear" }))
     end
 
-    local parts = {
-        backHeader(screen.row.text),
-        ui.row({ gap = ROW_GAP, align = "center" }, {
-            glyphButton("pick-prev", "chevron-left", "Previous month", function()
-                draft.year, draft.month = calendar.shiftMonth(draft.year, draft.month, -1)
-                draft.day = math.min(draft.day, calendar.daysInMonth(draft.year, draft.month))
-                render()
-            end),
-            ui.label({ text = calendar.MONTHS[draft.month] .. " " .. draft.year, flexGrow = 1, textAlign = "center" }),
-            glyphButton("pick-next", "chevron-right", "Next month", function()
-                draft.year, draft.month = calendar.shiftMonth(draft.year, draft.month, 1)
-                draft.day = math.min(draft.day, calendar.daysInMonth(draft.year, draft.month))
-                render()
-            end),
-        }),
-        ui.row({ gap = 4, justify = "center" }, weekdays),
-        ui.column({ gap = 4, align = "center" }, weeks),
-        screen.showFrom and ui.label({ key = "pick-show-from", text = "Show from this day", color = tokens.color.text.secondary })
-            or ui.row({ gap = ROW_GAP, align = "center" }, timeRow),
-    }
+    local parts = { backHeader(screen.mute and "Mute " .. screen.workspace or screen.row.text) }
+    if screen.mute then
+        table.insert(parts, durationRow())
+        table.insert(parts, ui.label({ key = "mute-until", text = "Or mute until", fontSize = tokens.size.font.caption, fontWeight = "semibold", color = tokens.color.text.secondary }))
+    end
+    table.insert(parts, ui.row({ gap = ROW_GAP, align = "center" }, {
+        glyphButton("pick-prev", "chevron-left", "Previous month", function()
+            draft.year, draft.month = calendar.shiftMonth(draft.year, draft.month, -1)
+            draft.day = math.min(draft.day, calendar.daysInMonth(draft.year, draft.month))
+            render()
+        end),
+        ui.label({ text = calendar.MONTHS[draft.month] .. " " .. draft.year, flexGrow = 1, textAlign = "center" }),
+        glyphButton("pick-next", "chevron-right", "Next month", function()
+            draft.year, draft.month = calendar.shiftMonth(draft.year, draft.month, 1)
+            draft.day = math.min(draft.day, calendar.daysInMonth(draft.year, draft.month))
+            render()
+        end),
+    }))
+    table.insert(parts, ui.row({ gap = 4, justify = "center" }, weekdays))
+    table.insert(parts, ui.column({ gap = 4, align = "center" }, weeks))
+    table.insert(parts, screen.showFrom and ui.label({ key = "pick-show-from", text = "Show from this day", color = tokens.color.text.secondary })
+        or ui.row({ gap = ROW_GAP, align = "center" }, timeRow))
     if #screen.snooze > 0 then
         local options = { ui.glyph({ name = tokens.icon.action.snooze, size = tokens.size.icon.md }), ui.label({ text = "Snooze" }) }
         for index, option in ipairs(screen.snooze) do
@@ -1105,6 +1193,70 @@ local function section(key, title, children, more)
         table.insert(rows, ui.row({ key = key .. "-more", gap = tokens.size.space.sm, align = "center" }, more))
     end
     return ui.column({ key = key, gap = tokens.size.space.sm }, rows)
+end
+
+local function activeHoursView()
+    local days = {}
+    for index, day in ipairs(DAYS) do
+        table.insert(days, pill("active-" .. day, screen.days[day] == true, function()
+            screen.days[day] = not screen.days[day]
+            screen.error = nil
+            render()
+        end, {
+            ui.label({ text = calendar.WEEKDAYS[index], fontSize = tokens.size.font.caption }),
+        }))
+    end
+    local hours = {
+        ui.toggle({
+            key = "active-allday",
+            checked = screen.allDay,
+            onChange = function(value)
+                screen.allDay = value == "true"
+                screen.error = nil
+                render()
+            end,
+        }),
+        ui.label({ text = "All day", flexGrow = 1 }),
+    }
+    if not screen.allDay then
+        for _, node in ipairs(timeSelects("active-start", screen.start)) do
+            table.insert(hours, node)
+        end
+        table.insert(hours, ui.label({ text = "–" }))
+        for _, node in ipairs(timeSelects("active-end", screen.finish)) do
+            table.insert(hours, node)
+        end
+    end
+    local buttons = {
+        ui.button({ key = "active-save", text = "Save", variant = "primary", onClick = "onActiveHoursSave" }),
+        ui.button({ key = "active-cancel", text = "Cancel", variant = "ghost", onClick = closeScreen }),
+    }
+    if screen.schedule ~= nil then
+        table.insert(buttons, ui.button({ key = "active-remove", text = "Remove", variant = "destructive", onClick = "onActiveHoursRemove" }))
+    end
+    local parts = {
+        backHeader("Active hours · " .. screen.workspace),
+        ui.label({
+            key = "active-current",
+            text = screen.schedule ~= nil and "Now: " .. screen.schedule.label or "No active hours set.",
+            color = tokens.color.text.secondary,
+        }),
+        ui.label({
+            key = "active-explain",
+            text = "Unmuted only on these days within these hours; muted at all other times.",
+            fontSize = tokens.size.font.caption,
+            maxWidth = CONTENT_W,
+            color = tokens.color.text.secondary,
+        }),
+        section("active-days", "Days", days),
+        section("active-hours", "Hours", hours),
+    }
+    if screen.error ~= nil then
+        table.insert(parts, ui.label({ text = screen.error, color = "error" }))
+    end
+    table.insert(parts, ui.spacer({ key = "active-gap", flexGrow = 1 }))
+    table.insert(parts, ui.row({ key = "active-buttons", gap = ROW_GAP, justify = "end" }, buttons))
+    return parts
 end
 
 local function todoDetailsView(detail, workspace, id)
@@ -1408,16 +1560,24 @@ end
 local function workspaceTabs()
     local tabs = {}
     for _, workspace in ipairs(workspaces) do
+        local mute = workspace.mute
         local badge = workspace.overdue + workspace.due_today
         local text = workspace.name .. (badge > 0 and " · " .. badge or "")
+        local glyph = workspace.conflicts > 0 and tokens.icon.item.conflict or nil
+        local summary = plural(workspace.open, "open todo")
+        if mute.muted then
+            glyph = tokens.icon.item.muted
+            summary = mute.label
+        end
         table.insert(tabs, ui.button({
             key = "ws-" .. workspace.name .. (workspace.name == current and "-on" or ""),
             text = text,
-            glyph = workspace.conflicts > 0 and tokens.icon.item.conflict or nil,
+            glyph = glyph,
             variant = workspace.name == current and "secondary" or "ghost",
             selected = workspace.name == current,
             controlSize = "sm",
-            tooltip = plural(workspace.open, "open todo") .. " · " .. plural(workspace.notes, "note") .. " · right-click for more",
+            opacity = mute.muted and MUTED_OPACITY or 1,
+            tooltip = summary .. " · " .. plural(workspace.notes, "note") .. " · right-click for more",
             onClick = function()
                 selectWorkspace(workspace.name)
             end,
@@ -1447,7 +1607,10 @@ local function stripRow()
     end
     if strip.kind == "delete_workspace" then
         local workspace = findWorkspace(strip.name)
-        local contents = workspace ~= nil and (plural(workspace.open, "open todo") .. " and " .. plural(workspace.notes, "note")) or "its items"
+        local contents = "its items"
+        if workspace ~= nil then
+            contents = (workspace.mute.muted and "its todos" or plural(workspace.open, "open todo")) .. " and " .. plural(workspace.notes, "note")
+        end
         return ui.row({ key = "strip-delete-ws", gap = ROW_GAP, align = "center" }, {
             ui.label({ text = "Delete workspace " .. strip.name .. " with " .. contents .. "?", flexGrow = 1 }),
             ui.button({ text = "Delete", variant = "destructive", onClick = "onDeleteWorkspaceConfirm" }),
@@ -1478,8 +1641,15 @@ local function header()
     local children = {
         ui.label({ key = "title", text = "memo", fontSize = tokens.size.font.title, fontWeight = "bold" }),
         ui.label({ key = "version", text = pluginVersion, fontSize = 10, color = tokens.color.text.secondary }),
-        ui.spacer({ key = "gap", flexGrow = 1 }),
     }
+    local workspace = current ~= nil and findWorkspace(current) or nil
+    if workspace ~= nil and workspace.mute.muted and searchResults == nil then
+        table.insert(children, ui.row({ key = "header-muted", gap = tokens.size.space.xs, align = "center", tooltip = "Right-click the workspace to unmute" }, {
+            ui.glyph({ name = tokens.icon.item.muted, size = tokens.size.icon.sm, color = tokens.color.text.secondary }),
+            ui.label({ text = workspace.mute.label, fontSize = tokens.size.font.caption, maxLines = 1, color = tokens.color.text.secondary }),
+        }))
+    end
+    table.insert(children, ui.spacer({ key = "gap", flexGrow = 1 }))
     if view == "todos" and todoList ~= nil and searchResults == nil then
         table.insert(children, ui.button({
             key = "header-sort-" .. todoList.sort,
@@ -1559,6 +1729,8 @@ render = function()
             parts = todoView()
         elseif screen.kind == "note" then
             parts = noteView()
+        elseif screen.kind == "hours" then
+            parts = activeHoursView()
         else
             parts = conflictView()
         end
@@ -1753,6 +1925,14 @@ function onWorkspaceMenu(action, name)
         stripText = ""
     elseif action == "delete" then
         strip = { kind = "delete_workspace", name = name }
+    elseif action == "unmute" then
+        act({ op = "unmute", workspace = name })
+    elseif action == "mute-custom" then
+        openMutePicker(name)
+    elseif action == "active-hours" then
+        openActiveHours(name)
+    elseif action:sub(1, 5) == "mute:" then
+        act({ op = "mute", workspace = name, ["until"] = action:sub(6) })
     end
     render()
 end
@@ -1831,6 +2011,18 @@ function onPickerSave()
         act({ op = "set_show_from", workspace = current, id = id, show_from = calendar.format(draft) })
         return
     end
+    if screen.mute then
+        local value = calendar.format(draft)
+        if value <= os.date(draft.allDay and "%Y-%m-%d" or "%Y-%m-%dT%H:%M") then
+            screen.error = "That moment has already passed."
+            render()
+            return
+        end
+        local workspace = screen.workspace
+        screen = screen.back
+        act({ op = "mute", workspace = workspace, ["until"] = value })
+        return
+    end
     if calendar.isPast(draft) then
         screen.error = "That moment has already passed."
         render()
@@ -1838,6 +2030,59 @@ function onPickerSave()
     end
     screen = screen.back
     act({ op = "set_due", workspace = current, id = id, due = calendar.format(draft) })
+end
+
+function onMuteFor()
+    local amount = tonumber(noctalia.string.trim(screen.amount))
+    if amount == nil or amount ~= math.floor(amount) or amount < 1 or amount > 9999 then
+        screen.error = "Enter a whole number from 1 to 9999."
+        render()
+        return
+    end
+    local workspace = screen.workspace
+    local value = string.format("%d%s", amount, DURATION_SUFFIX[screen.unit + 1])
+    screen = screen.back
+    act({ op = "mute", workspace = workspace, ["until"] = value })
+end
+
+function onActiveHoursSave()
+    local days = {}
+    for _, day in ipairs(DAYS) do
+        if screen.days[day] then
+            table.insert(days, day)
+        end
+    end
+    if #days == 0 then
+        screen.error = "Pick at least one day."
+        render()
+        return
+    end
+    local start, finish = screen.start, screen.finish
+    if not screen.allDay and start.hour == finish.hour and start.minute == finish.minute then
+        screen.error = "Start and end must differ."
+        render()
+        return
+    end
+    local request = { op = "set_mute_schedule", workspace = screen.workspace }
+    local nullKeys = {}
+    if #days == #DAYS then
+        table.insert(nullKeys, "days")
+    else
+        request.days = days
+    end
+    if screen.allDay then
+        table.insert(nullKeys, "hours")
+    else
+        request.hours = string.format("%02d:%02d-%02d:%02d", start.hour, start.minute, finish.hour, finish.minute)
+    end
+    screen = screen.back
+    act(request, nullKeys)
+end
+
+function onActiveHoursRemove()
+    local workspace = screen.workspace
+    screen = screen.back
+    act({ op = "set_mute_schedule", workspace = workspace }, { "days", "hours" })
 end
 
 function onPickerClear()

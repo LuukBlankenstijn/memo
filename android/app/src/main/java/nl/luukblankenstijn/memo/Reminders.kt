@@ -11,6 +11,9 @@ import android.content.Intent
 import androidx.core.content.edit
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import memo.core.Reminder
 import memo.core.Request
 import memo.core.Response
@@ -69,23 +72,27 @@ object Reminders {
         )
 
     private fun schedule(context: Context, next: String?) {
-        val alarms = context.getSystemService(AlarmManager::class.java)
         val wake = PendingIntent.getBroadcast(
             context,
             0,
             Intent(context, ReminderReceiver::class.java).setAction(ReminderReceiver.FIRE),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        if (next == null) {
-            alarms.cancel(wake)
-            return
-        }
-        val at = LocalDateTime.parse(next).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        if (alarms.canScheduleExactAlarms()) {
-            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, wake)
-        } else {
-            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, wake)
-        }
+        wakeAt(context, wake, next)
+    }
+}
+
+fun wakeAt(context: Context, wake: PendingIntent, next: String?) {
+    val alarms = context.getSystemService(AlarmManager::class.java)
+    if (next == null) {
+        alarms.cancel(wake)
+        return
+    }
+    val at = LocalDateTime.parse(next).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    if (alarms.canScheduleExactAlarms()) {
+        alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, wake)
+    } else {
+        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, wake)
     }
 }
 
@@ -117,5 +124,10 @@ class ReminderReceiver : BroadcastReceiver() {
 class ClockReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         Reminders.refresh(context)
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            Widgets.refresh(context)
+            pending.finish()
+        }
     }
 }

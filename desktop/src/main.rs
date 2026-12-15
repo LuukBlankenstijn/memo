@@ -4,6 +4,7 @@ mod insert;
 mod math;
 mod math_dialog;
 mod math_edit;
+mod mute;
 mod roundtrip;
 mod theme;
 mod todos;

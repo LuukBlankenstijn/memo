@@ -717,11 +717,25 @@ impl MemoApp {
                             .child("Todos"),
                     )
                     .child(
-                        div()
+                        h_flex()
                             .flex_1()
+                            .min_w_0()
+                            .gap_2()
                             .text_sm()
                             .text_color(theme.muted_foreground)
-                            .child(workspace.clone()),
+                            .child(workspace.clone())
+                            .when_some(
+                                self.todos.as_ref().and_then(|list| list.mute.label.clone()),
+                                |header, label| {
+                                    header.child(
+                                        h_flex()
+                                            .gap_1()
+                                            .text_xs()
+                                            .child(Icon::new(IconName::BellOff).xsmall())
+                                            .child(div().truncate().child(label)),
+                                    )
+                                },
+                            ),
                     )
                     .child(self.sort_chips(&workspace, sort, cx)),
             );

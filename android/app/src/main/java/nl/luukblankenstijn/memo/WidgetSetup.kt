@@ -57,6 +57,7 @@ class WidgetSetupActivity : ComponentActivity() {
                                     val glanceId = GlanceAppWidgetManager(this@WidgetSetupActivity).getGlanceIdBy(widgetId)
                                     updateAppWidgetState(this@WidgetSetupActivity, glanceId) { it[WIDGET_WORKSPACE] = name }
                                     TodoWidget().update(this@WidgetSetupActivity, glanceId)
+                                    Widgets.schedule(this@WidgetSetupActivity)
                                     setResult(RESULT_OK, result)
                                     finish()
                                 }
@@ -105,6 +106,7 @@ class WidgetPinnedReceiver : BroadcastReceiver() {
             val glanceId = GlanceAppWidgetManager(context).getGlanceIdBy(widgetId)
             updateAppWidgetState(context, glanceId) { it[WIDGET_WORKSPACE] = workspace }
             TodoWidget().update(context, glanceId)
+            Widgets.schedule(context)
             pending.finish()
         }
     }

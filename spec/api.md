@@ -89,6 +89,9 @@ memo done work plumber
 memo note add work            # from stdin, or $VISUAL / $EDITOR
 memo note check work packing charger
 memo search milk
+memo mute work 3h            # or tomorrow, monday, 2026-12-24, 2026-12-24T08:00, forever
+memo unmute work
+memo active-hours work mon-fri 08:00-18:00   # or one of the two; none removes them
 ```
 
 - A todo, note, checklist item or conflicting item is named by its id, the end of its id (at least 4 characters;
@@ -114,9 +117,14 @@ takes and returns the JSON protocol. UniFFI and the C ABI expose the same types 
 - `kind`: `todo` or `note`.
 - `sort`: `priority`, `due` or `manual`.
 - `time` (reminder time): `HH:MM`.
+- `until` (mute): `forever`; a duration from now (`30m`, `3h`, `2d`, `1w`: 1–9999 minutes, hours, days or weeks);
+  `tomorrow` or a weekday name (`monday` … `sunday`, the next one after today) at 00:00; `YYYY-MM-DD` at 00:00; or
+  `YYYY-MM-DDTHH:MM`. It must lie after `now`.
+- `days` (active days): a non-empty array of `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun`, or `null` for every
+  day. `hours` (active hours): `HH:MM-HH:MM` with different times, or `null` for all day.
 
-Settings (the workspace sort mode, the reminder time) are stored in the data folder and synced, see format.md;
-requests never carry them except to change them.
+Settings (the workspace sort mode and mute, the reminder time) are stored in the data folder and synced, see
+format.md; requests never carry them except to change them.
 
 ## Operations
 
@@ -154,6 +162,9 @@ requests never carry them except to change them.
 | `reminders` | — | Reminders |
 | `settings` | — | Settings |
 | `set_reminder_time` | `time` | Settings |
+| `mute` | `workspace`, `until` | WorkspaceList |
+| `unmute` | `workspace` | WorkspaceList |
+| `set_mute_schedule` | `workspace`, `days`, `hours` (both `null`: no schedule) | WorkspaceList |
 
 Notes:
 
@@ -162,6 +173,8 @@ Notes:
 - `set_check` sets a checklist item to `checked` rather than toggling it, so a repeated request is harmless. On a
   todo it counts only the checklist items in its details.
 - `move_todo` on a done todo is `invalid_argument`. `position` past the end moves to the end.
+- `mute`, `unmute` and `set_mute_schedule` follow the rules in format.md (Muting). `mute` on a muted workspace
+  replaces the end; `unmute` on a workspace that is not muted changes nothing.
 
 ## View models
 
@@ -191,10 +204,37 @@ Field order in the examples is the order the core emits; consumers MUST NOT depe
 ### WorkspaceList
 
 ```json
-{"workspaces": [{"name": "work", "sort": "priority", "open": 7, "overdue": 1, "due_today": 1, "notes": 3, "conflicts": 1}]}
+{"workspaces": [{"name": "work", "sort": "priority", "open": 7, "overdue": 1, "due_today": 1, "notes": 3, "conflicts": 1, "mute": MuteView}],
+ "next_change": "2026-12-21T08:00"}
 ```
 
-`conflicts` counts items with at least one conflict copy. `open`, `overdue` and `due_today` leave out later todos.
+`conflicts` counts items with at least one conflict copy. `open`, `overdue` and `due_today` leave out later todos,
+and are 0 while the workspace is muted. `next_change` is the earliest `next_change` of all workspaces' mutes.
+
+### MuteView
+
+```json
+{
+  "muted": true,
+  "until": {"value": "2026-12-21T08:00", "label": "Monday 08:00"},
+  "label": "Muted until Monday 08:00",
+  "next_change": "2026-12-21T08:00",
+  "schedule": {"days": ["mon", "tue", "wed", "thu", "fri"], "hours": "08:00-18:00", "label": "Mon–Fri 08:00–18:00"},
+  "options": [{"label": "1 hour", "until": "1h"}, {"label": "Indefinitely", "until": "forever"}]
+}
+```
+
+- `muted`: muted now. `until`: when this mute ends; `null` when not muted or muted indefinitely. `label`: `Muted
+  until …` (`today`/`tomorrow` in lower case) or `Muted`; `null` when not muted.
+- `next_change`: when `muted` flips next, `null` if never. Nothing changes in the data folder then, so frontends
+  re-request their views at that moment.
+- `schedule`: the active hours, `null` without. `days` lists all active days (all seven for every day), `hours` is
+  `null` for all day. `label`: consecutive days joined (`Mon–Fri`, `Sat, Sun`, `Every day`), then the hours.
+- `options`: mute presets; pass `until` to `mute` as is. Their `until` is relative (`1h`, `3h`, `tomorrow`,
+  `monday`, `forever`), so a preset stays right however long a view is shown. `Until Monday` is left out when
+  Monday is tomorrow.
+
+Frontends show a muted workspace dimmed with its `label` instead of counts, and leave it out of badges.
 
 ### TodoList
 
@@ -205,7 +245,8 @@ Field order in the examples is the order the core emits; consumers MUST NOT depe
   "open": [TodoRow],
   "later": [TodoRow],
   "done": [TodoRow],
-  "counts": {"open": 7, "later": 1, "done": 2, "overdue": 1, "due_today": 1, "badge": 2}
+  "counts": {"open": 7, "later": 1, "done": 2, "overdue": 1, "due_today": 1, "badge": 2},
+  "mute": MuteView
 }
 ```
 
@@ -218,7 +259,7 @@ Field order in the examples is the order the core emits; consumers MUST NOT depe
 - `later` holds the later todos, sorted by show date, then like `open`. Frontends show it collapsed below `open`
   ("2 later · next 17 Dec") and SHOULD NOT count it in badges or widgets; `counts.open` leaves it out.
 - `done` is sorted by `updated`, newest first.
-- `badge` is `overdue + due_today`, or `null` when that is 0.
+- `badge` is `overdue + due_today`, or `null` when that is 0 or the workspace is muted.
 
 ### TodoRow
 
@@ -402,7 +443,10 @@ Version: `title` (todo text or note title), `body`, `done` (`null` for notes), `
 - `active`: reminders whose moment has passed; show a notification for each (keyed by `key`) and withdraw shown
   notifications whose key is no longer active. `snooze_options` is filled for active reminders only, for
   notification actions.
-- `upcoming`: future reminders, soonest first; `next` is the first one's moment, for scheduling a wake-up.
+- `upcoming`: future reminders, soonest first.
+- `next`: when to request reminders again, for scheduling a wake-up: the first upcoming reminder or the next mute
+  change of any workspace, whichever comes first.
+- Reminders of muted workspaces are left out as described in format.md (Muting).
 
 ### Settings
 

@@ -32,7 +32,9 @@ local function tooltip()
     local rows = {}
     for _, workspace in ipairs(summary.workspaces) do
         local value = plural(workspace.open, "todo")
-        if workspace.overdue > 0 then
+        if workspace.mute.muted then
+            value = workspace.mute.label
+        elseif workspace.overdue > 0 then
             value ..= " · " .. workspace.overdue .. " overdue"
         end
         table.insert(rows, { key = workspace.name, value = value })

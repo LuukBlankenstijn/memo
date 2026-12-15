@@ -52,10 +52,17 @@
           "items": {
             "$ref": "#/$defs/WorkspaceSummary"
           }
+        },
+        "next_change": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
-        "workspaces"
+        "workspaces",
+        "next_change"
       ]
     },
     "WorkspaceSummary": {
@@ -91,6 +98,9 @@
           "type": "integer",
           "format": "uint32",
           "minimum": 0
+        },
+        "mute": {
+          "$ref": "#/$defs/MuteView"
         }
       },
       "required": [
@@ -100,7 +110,8 @@
         "overdue",
         "due_today",
         "notes",
-        "conflicts"
+        "conflicts",
+        "mute"
       ]
     },
     "Sort": {
@@ -109,6 +120,127 @@
         "priority",
         "due",
         "manual"
+      ]
+    },
+    "MuteView": {
+      "type": "object",
+      "properties": {
+        "muted": {
+          "type": "boolean"
+        },
+        "until": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Moment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "next_change": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "schedule": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScheduleView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MuteOption"
+          }
+        }
+      },
+      "required": [
+        "muted",
+        "until",
+        "label",
+        "next_change",
+        "schedule",
+        "options"
+      ]
+    },
+    "Moment": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "label"
+      ]
+    },
+    "ScheduleView": {
+      "type": "object",
+      "properties": {
+        "days": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Day"
+          }
+        },
+        "hours": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "days",
+        "hours",
+        "label"
+      ]
+    },
+    "Day": {
+      "type": "string",
+      "enum": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ]
+    },
+    "MuteOption": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "until": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "until"
       ]
     },
     "TodoList": {
@@ -140,6 +272,9 @@
         },
         "counts": {
           "$ref": "#/$defs/TodoCounts"
+        },
+        "mute": {
+          "$ref": "#/$defs/MuteView"
         }
       },
       "required": [
@@ -148,7 +283,8 @@
         "open",
         "later",
         "done",
-        "counts"
+        "counts",
+        "mute"
       ]
     },
     "TodoRow": {
@@ -270,21 +406,6 @@
         "tomorrow",
         "upcoming",
         "later"
-      ]
-    },
-    "Moment": {
-      "type": "object",
-      "properties": {
-        "value": {
-          "type": "string"
-        },
-        "label": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "value",
-        "label"
       ]
     },
     "ShowFromView": {

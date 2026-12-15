@@ -1,6 +1,9 @@
 package nl.luukblankenstijn.memo
 
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -20,6 +23,8 @@ import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.updateAll
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.action.ActionCallback
@@ -45,6 +50,9 @@ import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import memo.core.Priority
 import memo.core.Request
 import memo.core.Response
@@ -81,23 +89,32 @@ class TodoWidget : GlanceAppWidget() {
                 val todos = workspace?.let {
                     runCatching { (context.memo.handle(Request.Todos(it)) as Response.Todos).v1 }.getOrNull()
                 }
-                Content(context, workspace, todos?.open)
+                Content(context, workspace, todos?.open, todos?.mute?.label)
             }
         }
     }
 
     @Composable
-    private fun Content(context: Context, workspace: String?, open: List<TodoRow>?) {
+    private fun Content(context: Context, workspace: String?, open: List<TodoRow>?, muted: String?) {
         val colors = GlanceTheme.colors
         Column(
             GlanceModifier.fillMaxSize().background(colors.widgetBackground).cornerRadius(24.dp).padding(12.dp),
         ) {
             Row(GlanceModifier.fillMaxWidth().padding(start = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    workspace ?: "memo",
-                    style = TextStyle(color = colors.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold),
-                    modifier = GlanceModifier.defaultWeight().clickable(actionStartActivity(MainActivity.intent(context, workspace, null))),
-                )
+                Column(GlanceModifier.defaultWeight().clickable(actionStartActivity(MainActivity.intent(context, workspace, null)))) {
+                    Text(workspace ?: "memo", style = TextStyle(color = colors.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold))
+                    muted?.let { label ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Image(
+                                ImageProvider(iconBitmap(Tokens.Icon.Item.muted, colors.onSurfaceVariant.getColor(context).toArgb(), 36)),
+                                contentDescription = null,
+                                modifier = GlanceModifier.size(12.dp),
+                            )
+                            Spacer(GlanceModifier.width(4.dp))
+                            Text(label, maxLines = 1, style = TextStyle(color = colors.onSurfaceVariant, fontSize = 12.sp))
+                        }
+                    }
+                }
                 Box(
                     GlanceModifier.size(36.dp).cornerRadius(18.dp).background(colors.primaryContainer)
                         .clickable(actionStartActivity(CaptureActivity.intent(context, workspace))),
@@ -185,4 +202,37 @@ class CompleteTodo : ActionCallback {
 
 class TodoWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget = TodoWidget()
+}
+
+object Widgets {
+    suspend fun refresh(context: Context) {
+        TodoWidget().updateAll(context)
+        schedule(context)
+    }
+
+    suspend fun schedule(context: Context) {
+        val shown = GlanceAppWidgetManager(context).getGlanceIds(TodoWidget::class.java).isNotEmpty()
+        val next = if (shown) {
+            runCatching { (context.memo.handle(Request.Workspaces) as Response.Workspaces).v1.nextChange }.getOrNull()
+        } else {
+            null
+        }
+        val wake = PendingIntent.getBroadcast(
+            context,
+            0,
+            Intent(context, WidgetRefreshReceiver::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        wakeAt(context, wake, next)
+    }
+}
+
+class WidgetRefreshReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            Widgets.refresh(context)
+            pending.finish()
+        }
+    }
 }

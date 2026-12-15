@@ -21,7 +21,10 @@ icon_assets!(
         Undo2,
         X,
         ChevronDown,
-        ChevronUp
+        ChevronUp,
+        Bell,
+        BellOff,
+        Clock
     ]
 );
 

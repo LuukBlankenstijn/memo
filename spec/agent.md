@@ -241,8 +241,9 @@ core decides what is due; the agent only displays. Request and response shapes a
   includes changes arriving through Syncthing), after resume from suspend, and at least once a minute.
 - For each returned reminder whose `key` is not in `notifications`: show it with `org.freedesktop.Notifications`
   `Notify` and store `key → notification ID`. A reminder already shown is not shown again.
-- For each key in `notifications` that the core no longer returns (done, snoozed or deleted, here or on another
-  device): `CloseNotification` and drop the key. This is how a reminder handled on one device is withdrawn here.
+- For each key in `notifications` that the core no longer returns (done, snoozed, deleted or its workspace muted,
+  here or on another device): `CloseNotification` and drop the key. This is how a reminder handled on one device is
+  withdrawn here.
 - Notification text and actions come from the core's response as specified in `spec/api.md`.
 - `notifications` lives in the state file so a restarted agent neither repeats nor orphans notifications.
 

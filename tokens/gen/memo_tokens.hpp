@@ -73,6 +73,7 @@ inline constexpr std::string_view conflict = "git-merge";
 inline constexpr std::string_view issue = "alert-triangle";
 inline constexpr std::string_view search = "search";
 inline constexpr std::string_view add = "plus";
+inline constexpr std::string_view muted = "bell-off";
 }
 
 namespace icon::action {
@@ -105,6 +106,9 @@ inline constexpr std::string_view new_workspace = "folder-plus";
 inline constexpr std::string_view settings = "settings";
 inline constexpr std::string_view overdue = "alarm";
 inline constexpr std::string_view grip = "menu-2";
+inline constexpr std::string_view mute = "bell-off";
+inline constexpr std::string_view unmute = "bell";
+inline constexpr std::string_view active_hours = "clock";
 }
 
 namespace size::space {

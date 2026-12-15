@@ -86,4 +86,10 @@ function calendar.isPast(draft)
     return calendar.format(draft) <= os.date("%Y-%m-%dT%H:%M")
 end
 
+function calendar.secondsUntil(value)
+    local moment, now = calendar.parse(value), os.date("*t")
+    local at = os.time({ year = moment.year, month = moment.month, day = moment.day, hour = moment.hour, min = moment.minute, sec = 0 })
+    return at - os.time({ year = now.year, month = now.month, day = now.day, hour = now.hour, min = now.min, sec = now.sec })
+end
+
 return calendar

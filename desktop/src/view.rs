@@ -11,6 +11,7 @@ use memo_core::{Hit, Kind};
 
 use crate::app::{DraggedNote, Layout, MemoApp, Naming, Place, Section};
 use crate::insert::insert_menu;
+use crate::mute::mute_menu;
 
 const SIDEBAR_WIDTH: f32 = 230.;
 const LIST_WIDTH: f32 = 310.;
@@ -44,6 +45,7 @@ struct SidebarRow {
     selected: bool,
     depth: u32,
     expander: Option<AnyElement>,
+    mute: Option<SharedString>,
 }
 
 fn sidebar_row(row: SidebarRow, cx: &App) -> Stateful<Div> {
@@ -56,6 +58,7 @@ fn sidebar_row(row: SidebarRow, cx: &App) -> Stateful<Div> {
         selected,
         depth,
         expander,
+        mute,
     } = row;
     let indent = 8. + depth as f32 * INDENT;
     h_flex()
@@ -77,21 +80,41 @@ fn sidebar_row(row: SidebarRow, cx: &App) -> Stateful<Div> {
         .when(!selected, |row| {
             row.hover(|row| row.bg(theme.sidebar_accent.opacity(0.5)))
         })
+        .when(mute.is_some(), |row| row.text_color(theme.muted_foreground))
         .children(expander)
-        .child(Icon::new(icon).small().text_color(if selected {
-            theme.primary
-        } else {
-            theme.muted_foreground
-        }))
-        .child(div().flex_1().truncate().child(label))
-        .when_some(count.filter(|count| *count > 0), |row, count| {
-            row.child(
-                div()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(count.to_string()),
-            )
-        })
+        .child(
+            Icon::new(if mute.is_some() {
+                IconName::BellOff
+            } else {
+                icon
+            })
+            .small()
+            .text_color(if selected && mute.is_none() {
+                theme.primary
+            } else {
+                theme.muted_foreground
+            }),
+        )
+        .child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .child(div().truncate().child(label))
+                .when_some(mute.clone(), |text, mute| {
+                    text.child(div().text_xs().truncate().child(mute))
+                }),
+        )
+        .when_some(
+            count.filter(|count| *count > 0 && mute.is_none()),
+            |row, count| {
+                row.child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(count.to_string()),
+                )
+            },
+        )
 }
 
 impl MemoApp {
@@ -230,6 +253,7 @@ impl MemoApp {
                 selected,
                 depth: folder.depth + 1,
                 expander: Some(expander.into_any_element()),
+                mute: None,
             },
             cx,
         )
@@ -303,6 +327,7 @@ impl MemoApp {
     }
 
     fn todo_workspaces(&self, cx: &mut Context<Self>) -> Div {
+        let entity = cx.entity().downgrade();
         let mut rows = v_flex().gap_0p5().px_2().pb_4();
         for workspace in &self.workspaces {
             let place = Place {
@@ -310,6 +335,11 @@ impl MemoApp {
                 section: Section::Todos,
             };
             let selected = self.place.as_ref() == Some(&place);
+            let (entity, name, mute) = (
+                entity.clone(),
+                workspace.name.clone(),
+                workspace.mute.clone(),
+            );
             rows = rows.child(
                 sidebar_row(
                     SidebarRow {
@@ -320,12 +350,14 @@ impl MemoApp {
                         selected,
                         depth: 0,
                         expander: None,
+                        mute: workspace.mute.label.clone().map(Into::into),
                     },
                     cx,
                 )
                 .on_click(
                     cx.listener(move |this, _, window, cx| this.go(place.clone(), window, cx)),
-                ),
+                )
+                .context_menu(move |menu, _, _| mute_menu(menu, &name, &mute, &entity)),
             );
         }
         rows
@@ -334,6 +366,7 @@ impl MemoApp {
     fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
         let switch = self.layout == Layout::Switch;
+        let entity = cx.entity().downgrade();
         let mut sections = v_flex().gap_3().px_2().pb_4();
         for workspace in &self.workspaces {
             let name = workspace.name.clone();
@@ -349,18 +382,55 @@ impl MemoApp {
             };
             let header_workspace = name.clone();
             let drop_workspace = name.clone();
+            let muted = workspace.mute.muted;
+            let (menu_entity, menu_name, menu_mute) =
+                (entity.clone(), name.clone(), workspace.mute.clone());
+            let (button_entity, button_name, button_mute) =
+                (entity.clone(), name.clone(), workspace.mute.clone());
             let mut section = v_flex().gap_0p5().child(
                 h_flex()
+                    .id(SharedString::from(format!("workspace-{name}")))
                     .pl_2()
                     .pr_1()
                     .pb_1()
-                    .justify_between()
+                    .gap_1()
                     .child(
-                        div()
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
                             .text_xs()
-                            .font_weight(FontWeight::SEMIBOLD)
                             .text_color(theme.muted_foreground)
-                            .child(name.to_uppercase()),
+                            .when(muted, |title| title.opacity(0.6))
+                            .child(
+                                h_flex()
+                                    .gap_1p5()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(div().truncate().child(name.to_uppercase()))
+                                    .when(muted, |title| {
+                                        title.child(Icon::new(IconName::BellOff).xsmall())
+                                    }),
+                            )
+                            .when_some(
+                                workspace.mute.label.clone().filter(|_| switch),
+                                |title, label| title.child(div().truncate().child(label)),
+                            ),
+                    )
+                    .child(
+                        Button::new(SharedString::from(format!("mute-{name}")))
+                            .ghost()
+                            .xsmall()
+                            .icon(
+                                Icon::new(if muted {
+                                    IconName::BellOff
+                                } else {
+                                    IconName::Bell
+                                })
+                                .text_color(theme.muted_foreground),
+                            )
+                            .tooltip(if muted { "Muted" } else { "Mute" })
+                            .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+                                mute_menu(menu, &button_name, &button_mute, &button_entity)
+                            }),
                     )
                     .child(
                         icon_button(
@@ -381,7 +451,10 @@ impl MemoApp {
                                 )
                             },
                         )),
-                    ),
+                    )
+                    .context_menu(move |menu, _, _| {
+                        mute_menu(menu, &menu_name, &menu_mute, &menu_entity)
+                    }),
             );
             let selected_notes = self.place.as_ref() == Some(&notes_place);
             section =
@@ -395,6 +468,7 @@ impl MemoApp {
                             selected: selected_notes,
                             depth: 0,
                             expander: None,
+                            mute: None,
                         },
                         cx,
                     )
@@ -453,6 +527,7 @@ impl MemoApp {
                             selected: selected_todos,
                             depth: 0,
                             expander: None,
+                            mute: workspace.mute.label.clone().map(Into::into),
                         },
                         cx,
                     )
@@ -472,7 +547,6 @@ impl MemoApp {
             .when(switch, |body| body.child(self.mode_switch(cx)))
             .child(body);
         let layout = self.layout;
-        let entity = cx.entity().downgrade();
         let creating_workspace =
             matches!(&self.inline, Some(inline) if matches!(inline.naming, Naming::NewWorkspace));
         v_flex()

@@ -62,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -117,8 +118,10 @@ private val sortLabels = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(model: MemoViewModel) {
-    val workspaces = rememberResponse<Response.Workspaces>(model, Request.Workspaces)?.v1?.workspaces
+    val list = rememberResponse<Response.Workspaces>(model, Request.Workspaces)?.v1
+    val workspaces = list?.workspaces
     val current = workspaces?.firstOrNull { it.name == model.workspace } ?: workspaces?.firstOrNull()
+    RefreshAt(model, list?.nextChange)
     LaunchedEffect(current?.name) {
         if (workspaces != null && current?.name != model.workspace) model.selectWorkspace(current?.name)
     }
@@ -209,6 +212,7 @@ fun HomeScreen(model: MemoViewModel) {
 fun WorkspacePills(model: MemoViewModel, workspaces: List<WorkspaceSummary>, current: WorkspaceSummary, onCreate: () -> Unit) {
     var renaming by remember { mutableStateOf<WorkspaceSummary?>(null) }
     var deleting by remember { mutableStateOf<WorkspaceSummary?>(null) }
+    var muting by remember { mutableStateOf<String?>(null) }
     LazyRow(horizontalArrangement = Arrangement.spacedBy(Tokens.Size.Space.sm.dp)) {
         items(workspaces, key = { it.name }) { workspace ->
             val selected = workspace.name == current.name
@@ -220,20 +224,48 @@ fun WorkspacePills(model: MemoViewModel, workspaces: List<WorkspaceSummary>, cur
                         model.selectWorkspace(workspace.name)
                         model.query = ""
                     },
+                    modifier = if (workspace.mute.muted) Modifier.alpha(0.38f) else Modifier,
                     onLongClick = { menu = true },
                 ) {
                     if (workspace.conflicts > 0u) MemoIcon(Tokens.Icon.Item.conflict, "Conflicts", Tokens.Color.Text.conflict.color(), 16.dp)
+                    if (workspace.mute.muted) MemoIcon(Tokens.Icon.Item.muted, workspace.mute.label, size = 16.dp)
                     PillText(workspace.name, selected)
                     val badge = workspace.overdue + workspace.dueToday
                     if (badge > 0u) Badge(badge.toString(), workspace.overdue > 0u)
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RoundedCornerShape(16.dp)) {
+                    workspace.mute.label?.let { label ->
+                        DropdownMenuItem(
+                            text = { Text(label, color = Tokens.Color.Text.secondary.color()) },
+                            leadingIcon = { MemoIcon(Tokens.Icon.Item.muted, null) },
+                            enabled = false,
+                            onClick = {},
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text("Rename") },
                         leadingIcon = { MemoIcon(Tokens.Icon.Action.edit, null) },
                         onClick = {
                             menu = false
                             renaming = workspace
+                        },
+                    )
+                    if (workspace.mute.muted) {
+                        DropdownMenuItem(
+                            text = { Text("Unmute") },
+                            leadingIcon = { MemoIcon(Tokens.Icon.Ui.unmute, null) },
+                            onClick = {
+                                menu = false
+                                model.send(Request.Unmute(workspace.name))
+                            },
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text(if (workspace.mute.muted) "Mute options…" else "Mute…") },
+                        leadingIcon = { MemoIcon(Tokens.Icon.Ui.mute, null) },
+                        onClick = {
+                            menu = false
+                            muting = workspace.name
                         },
                     )
                     if (workspace.conflicts > 0u) {
@@ -264,6 +296,7 @@ fun WorkspacePills(model: MemoViewModel, workspaces: List<WorkspaceSummary>, cur
         }
     }
 
+    muting?.let { name -> MuteSheet(model, name) { muting = null } }
     renaming?.let { workspace ->
         TextDialog(title = "Rename workspace", confirm = "Rename", initial = workspace.name, onDismiss = { renaming = null }) { name ->
             renaming = null
@@ -385,6 +418,7 @@ fun SortMenu(model: MemoViewModel, workspace: WorkspaceSummary) {
 fun TodoPanel(model: MemoViewModel, workspace: WorkspaceSummary, modifier: Modifier) {
     val todos = rememberResponse<Response.Todos>(model, Request.Todos(workspace.name))?.v1 ?: return
     Panel(modifier) {
+        todos.mute.label?.let { MutedIndicator(it) }
         if (todos.open.isEmpty() && todos.later.isEmpty() && todos.done.isEmpty()) return@Panel Empty("Nothing to do.")
         val manual = todos.sort == Sort.MANUAL
         var open by remember(todos.open) { mutableStateOf(todos.open) }

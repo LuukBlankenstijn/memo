@@ -23,7 +23,7 @@ The rest of this file is the format, for when `memo` is not installed.
 README.md                  this file
 settings.md                global settings (reminder_time)
 <workspace>/               every directory not starting with "." or "~" is a workspace
-  settings.md              workspace settings (sort)
+  settings.md              workspace settings (sort, mute, active hours)
   todo/<id>.md             one file per todo
   notes/<id>.md            one file per note
 ```

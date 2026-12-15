@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, ErrorCode, Result};
 use crate::item::{Due, Item, Kind, Priority, parse_local};
+use crate::mute::{self, Day, Hours, Schedule};
 use crate::search::{self, SearchResults};
 use crate::settings::{format_time, parse_time};
 use crate::store::Store;
@@ -13,6 +14,8 @@ const DUE_PATTERN: &str = r"^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2})?)?$";
 const LOCAL_PATTERN: &str = r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?$";
 const SHOW_FROM_PATTERN: &str = r"^([1-9]\d{0,2}(d|w|mo)|\d{4}-\d{2}-\d{2})$";
 const TIME_PATTERN: &str = r"^\d{2}:\d{2}$";
+const MUTE_UNTIL_PATTERN: &str = r"^(forever|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|[1-9]\d{0,3}[mhdw]|\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2})?)?)$";
+const HOURS_PATTERN: &str = r"^\d{2}:\d{2}-\d{2}:\d{2}$";
 
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
@@ -175,6 +178,21 @@ pub enum Request {
         #[schemars(regex(pattern = TIME_PATTERN))]
         time: String,
     },
+    Mute {
+        workspace: String,
+        #[schemars(regex(pattern = MUTE_UNTIL_PATTERN))]
+        until: String,
+    },
+    Unmute {
+        workspace: String,
+    },
+    SetMuteSchedule {
+        workspace: String,
+        #[schemars(length(min = 1))]
+        days: Option<Vec<Day>>,
+        #[schemars(regex(pattern = HOURS_PATTERN))]
+        hours: Option<String>,
+    },
 }
 
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
@@ -182,7 +200,7 @@ pub enum Request {
 #[serde(untagged)]
 pub enum Response {
     Workspaces(views::WorkspaceList),
-    Todos(views::TodoList),
+    Todos(Box<views::TodoList>),
     Todo(Box<views::TodoDetail>),
     Notes(views::NoteList),
     Note(Box<views::NoteDetail>),
@@ -227,6 +245,29 @@ fn parse_due(due: Option<String>) -> Result<Option<Due>> {
         .transpose()
 }
 
+fn parse_schedule(days: Option<Vec<Day>>, hours: Option<String>) -> Result<Option<Schedule>> {
+    let hours = hours
+        .map(|value| {
+            Hours::parse(&value).ok_or_else(|| {
+                Error::InvalidArgument(format!(
+                    "invalid active hours {value:?}, expected HH:MM-HH:MM with different times"
+                ))
+            })
+        })
+        .transpose()?;
+    let days = match days {
+        Some(days) if days.is_empty() => {
+            return Err(Error::InvalidArgument(
+                "active days must not be empty".to_string(),
+            ));
+        }
+        Some(days) => mute::in_week_order(&days),
+        None => mute::DAYS.to_vec(),
+    };
+    let schedule = Schedule { days, hours };
+    Ok((!schedule.every_day() || schedule.hours.is_some()).then_some(schedule))
+}
+
 impl Store {
     pub fn handle_json(&self, request: &str) -> Reply {
         let response = serde_json::from_str::<Request>(request)
@@ -246,9 +287,10 @@ impl Store {
         let todo_list = |workspace: &str| -> Result<Response> {
             let loaded = self.load_all(workspace, Kind::Todo)?;
             let sort = self.sort(workspace)?;
-            Ok(Response::Todos(views::todo_list(
-                workspace, loaded, sort, context,
-            )))
+            let mute = self.mute(workspace)?;
+            Ok(Response::Todos(Box::new(views::todo_list(
+                workspace, loaded, sort, &mute, context,
+            ))))
         };
         let todo = |workspace: &str, item: Item| -> Result<Response> {
             let conflict = self.has_conflict(workspace, Kind::Todo, &item.id)?;
@@ -277,13 +319,19 @@ impl Store {
                     let todos = self.load_all(&name, Kind::Todo)?;
                     let notes = self.load_all(&name, Kind::Note)?;
                     let sort = self.sort(&name)?;
+                    let mute = self.mute(&name)?;
                     Ok(views::workspace_summary(
-                        &name, sort, &todos, &notes, context,
+                        &name, sort, &todos, &notes, &mute, context,
                     ))
                 })
                 .collect::<Result<Vec<_>>>()?;
+            let next_change = summaries
+                .iter()
+                .filter_map(|summary| summary.mute.next_change.clone())
+                .min();
             Ok(Response::Workspaces(views::WorkspaceList {
                 workspaces: summaries,
+                next_change,
             }))
         };
         let conflicts = |workspace: &str| -> Result<Response> {
@@ -492,7 +540,8 @@ impl Store {
                     .into_iter()
                     .map(|name| {
                         let loaded = self.load_all(&name, Kind::Todo)?;
-                        Ok((name, loaded))
+                        let mute = self.mute(&name)?;
+                        Ok((name, loaded, mute))
                     })
                     .collect::<Result<Vec<_>>>()?;
                 Ok(Response::Reminders(views::reminders(todos, context)))
@@ -508,6 +557,30 @@ impl Store {
                 Ok(Response::Settings(views::Settings {
                     reminder_time: format_time(parsed),
                 }))
+            }
+            Request::Mute { workspace, until } => {
+                let until =
+                    mute::parse_until(&until, context.local).map_err(Error::InvalidArgument)?;
+                let muted = self.mute(&workspace)?.muted(context.local, until);
+                self.set_mute(&workspace, &muted)?;
+                workspaces()
+            }
+            Request::Unmute { workspace } => {
+                let current = self.mute(&workspace)?;
+                if current.is_muted(context.local) {
+                    self.set_mute(&workspace, &current.unmuted(context.local))?;
+                }
+                workspaces()
+            }
+            Request::SetMuteSchedule {
+                workspace,
+                days,
+                hours,
+            } => {
+                let schedule = parse_schedule(days, hours)?;
+                let scheduled = self.mute(&workspace)?.scheduled_as(schedule);
+                self.set_mute(&workspace, &scheduled)?;
+                workspaces()
             }
         }
     }

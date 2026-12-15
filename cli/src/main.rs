@@ -10,7 +10,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand, ValueEnum};
 use memo_core::views::{ConflictView, NoteDetail, NoteRow, Sort, TodoList, TodoRow};
 use memo_core::{
-    Block, Error, ErrorReply, Inline, Kind, Priority, Reply, Request, Response, Result, Store,
+    Block, Day, Error, ErrorReply, Inline, Kind, Priority, Reply, Request, Response, Result, Store,
     SystemEnvironment,
 };
 use serde::Serialize;
@@ -110,6 +110,26 @@ enum Command {
         workspace: String,
         #[arg(value_enum)]
         sort: SortArg,
+    },
+    #[command(about = "Mute a workspace: no counts, badges or reminders")]
+    Mute {
+        workspace: String,
+        #[arg(
+            help = "30m, 3h, 2d, 1w, tomorrow, monday…sunday (00:00), YYYY-MM-DD, YYYY-MM-DDTHH:MM or forever"
+        )]
+        until: String,
+    },
+    #[command(about = "Unmute a workspace; outside its active hours, until they next mute it")]
+    Unmute { workspace: String },
+    #[command(about = "Mute a workspace outside its active days and hours")]
+    ActiveHours {
+        workspace: String,
+        #[arg(
+            required = true,
+            num_args = 1..=2,
+            help = "Days (mon-fri, sat,sun or daily) and/or hours (08:00-18:00), or none to remove"
+        )]
+        schedule: Vec<String>,
     },
     #[command(about = "Delete a todo")]
     Rm { workspace: String, todo: String },
@@ -249,7 +269,7 @@ fn todo_list(store: &Store, workspace: &str) -> Result<TodoList> {
     let request = Request::Todos {
         workspace: workspace.to_string(),
     };
-    Ok(expect!(store.handle(request)?, Response::Todos))
+    Ok(*expect!(store.handle(request)?, Response::Todos))
 }
 
 fn find_todo(store: &Store, workspace: &str, reference: &str, which: Todos) -> Result<String> {
@@ -377,6 +397,52 @@ fn keep_choice(conflict: &ConflictView, keep: &str) -> Result<String> {
             files.join("\n  ")
         ))),
     }
+}
+
+const DAYS: [(&str, Day); 7] = [
+    ("mon", Day::Mon),
+    ("tue", Day::Tue),
+    ("wed", Day::Wed),
+    ("thu", Day::Thu),
+    ("fri", Day::Fri),
+    ("sat", Day::Sat),
+    ("sun", Day::Sun),
+];
+
+fn day_index(name: &str) -> Result<usize> {
+    DAYS.iter()
+        .position(|(day, _)| *day == name)
+        .ok_or_else(|| Error::InvalidArgument(format!("unknown day {name:?}, expected mon … sun")))
+}
+
+fn active_days(spec: &str) -> Result<Option<Vec<Day>>> {
+    if spec == "daily" {
+        return Ok(None);
+    }
+    let mut days = Vec::new();
+    for part in spec.split(',') {
+        let (first, last) = part.split_once('-').unwrap_or((part, part));
+        let (first, last) = (day_index(first)?, day_index(last)?);
+        let count = (last + DAYS.len() - first) % DAYS.len() + 1;
+        days.extend((first..first + count).map(|index| DAYS[index % DAYS.len()].1));
+    }
+    Ok(Some(days))
+}
+
+fn mute_schedule(schedule: &[String]) -> Result<(Option<Vec<Day>>, Option<String>)> {
+    if schedule == ["none"] {
+        return Ok((None, None));
+    }
+    let mut days = None;
+    let mut hours = None;
+    for part in schedule {
+        if part.contains(':') {
+            hours = Some(part.clone());
+        } else {
+            days = active_days(part)?;
+        }
+    }
+    Ok((days, hours))
 }
 
 fn io_error(path: PathBuf) -> impl FnOnce(io::Error) -> Error {
@@ -564,6 +630,21 @@ fn run(store: &Store, command: Command) -> Result<(Response, String)> {
             workspace,
             sort: sort.into(),
         })?),
+        Command::Mute { workspace, until } => {
+            workspaces(store.handle(Request::Mute { workspace, until })?)
+        }
+        Command::Unmute { workspace } => workspaces(store.handle(Request::Unmute { workspace })?),
+        Command::ActiveHours {
+            workspace,
+            schedule,
+        } => {
+            let (days, hours) = mute_schedule(&schedule)?;
+            workspaces(store.handle(Request::SetMuteSchedule {
+                workspace,
+                days,
+                hours,
+            })?)
+        }
         Command::Rm { workspace, todo } => {
             let list = todo_list(store, &workspace)?;
             let rows: Vec<TodoRow> = list

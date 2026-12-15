@@ -42,6 +42,7 @@ return {
       issue = "alert-triangle",
       search = "search",
       add = "plus",
+      muted = "bell-off",
     },
     action = {
       complete = "check",
@@ -71,6 +72,9 @@ return {
       settings = "settings",
       overdue = "alarm",
       grip = "menu-2",
+      mute = "bell-off",
+      unmute = "bell",
+      active_hours = "clock",
     },
   },
   size = {

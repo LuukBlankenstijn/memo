@@ -245,6 +245,35 @@
           "overdue": 0,
           "due_today": 1,
           "badge": 1
+        },
+        "mute": {
+          "muted": false,
+          "until": null,
+          "label": null,
+          "next_change": null,
+          "schedule": null,
+          "options": [
+            {
+              "label": "1 hour",
+              "until": "1h"
+            },
+            {
+              "label": "3 hours",
+              "until": "3h"
+            },
+            {
+              "label": "Until tomorrow",
+              "until": "tomorrow"
+            },
+            {
+              "label": "Until Monday",
+              "until": "monday"
+            },
+            {
+              "label": "Indefinitely",
+              "until": "forever"
+            }
+          ]
         }
       },
       "files": {
@@ -388,6 +417,35 @@
           "overdue": 0,
           "due_today": 1,
           "badge": 1
+        },
+        "mute": {
+          "muted": false,
+          "until": null,
+          "label": null,
+          "next_change": null,
+          "schedule": null,
+          "options": [
+            {
+              "label": "1 hour",
+              "until": "1h"
+            },
+            {
+              "label": "3 hours",
+              "until": "3h"
+            },
+            {
+              "label": "Until tomorrow",
+              "until": "tomorrow"
+            },
+            {
+              "label": "Until Monday",
+              "until": "monday"
+            },
+            {
+              "label": "Indefinitely",
+              "until": "forever"
+            }
+          ]
         }
       },
       "files": {
@@ -1546,7 +1604,36 @@
             "overdue": 0,
             "due_today": 0,
             "notes": 0,
-            "conflicts": 0
+            "conflicts": 0,
+            "mute": {
+              "muted": false,
+              "until": null,
+              "label": null,
+              "next_change": null,
+              "schedule": null,
+              "options": [
+                {
+                  "label": "1 hour",
+                  "until": "1h"
+                },
+                {
+                  "label": "3 hours",
+                  "until": "3h"
+                },
+                {
+                  "label": "Until tomorrow",
+                  "until": "tomorrow"
+                },
+                {
+                  "label": "Until Monday",
+                  "until": "monday"
+                },
+                {
+                  "label": "Indefinitely",
+                  "until": "forever"
+                }
+              ]
+            }
           },
           {
             "name": "personal",
@@ -1555,7 +1642,36 @@
             "overdue": 0,
             "due_today": 0,
             "notes": 0,
-            "conflicts": 0
+            "conflicts": 0,
+            "mute": {
+              "muted": false,
+              "until": null,
+              "label": null,
+              "next_change": null,
+              "schedule": null,
+              "options": [
+                {
+                  "label": "1 hour",
+                  "until": "1h"
+                },
+                {
+                  "label": "3 hours",
+                  "until": "3h"
+                },
+                {
+                  "label": "Until tomorrow",
+                  "until": "tomorrow"
+                },
+                {
+                  "label": "Until Monday",
+                  "until": "monday"
+                },
+                {
+                  "label": "Indefinitely",
+                  "until": "forever"
+                }
+              ]
+            }
           },
           {
             "name": "work",
@@ -1564,9 +1680,39 @@
             "overdue": 0,
             "due_today": 0,
             "notes": 3,
-            "conflicts": 0
+            "conflicts": 0,
+            "mute": {
+              "muted": false,
+              "until": null,
+              "label": null,
+              "next_change": null,
+              "schedule": null,
+              "options": [
+                {
+                  "label": "1 hour",
+                  "until": "1h"
+                },
+                {
+                  "label": "3 hours",
+                  "until": "3h"
+                },
+                {
+                  "label": "Until tomorrow",
+                  "until": "tomorrow"
+                },
+                {
+                  "label": "Until Monday",
+                  "until": "monday"
+                },
+                {
+                  "label": "Indefinitely",
+                  "until": "forever"
+                }
+              ]
+            }
           }
-        ]
+        ],
+        "next_change": null
       }
     },
     {
@@ -1584,7 +1730,36 @@
             "overdue": 0,
             "due_today": 0,
             "notes": 0,
-            "conflicts": 0
+            "conflicts": 0,
+            "mute": {
+              "muted": false,
+              "until": null,
+              "label": null,
+              "next_change": null,
+              "schedule": null,
+              "options": [
+                {
+                  "label": "1 hour",
+                  "until": "1h"
+                },
+                {
+                  "label": "3 hours",
+                  "until": "3h"
+                },
+                {
+                  "label": "Until tomorrow",
+                  "until": "tomorrow"
+                },
+                {
+                  "label": "Until Monday",
+                  "until": "monday"
+                },
+                {
+                  "label": "Indefinitely",
+                  "until": "forever"
+                }
+              ]
+            }
           },
           {
             "name": "personal",
@@ -1593,7 +1768,36 @@
             "overdue": 0,
             "due_today": 0,
             "notes": 0,
-            "conflicts": 0
+            "conflicts": 0,
+            "mute": {
+              "muted": false,
+              "until": null,
+              "label": null,
+              "next_change": null,
+              "schedule": null,
+              "options": [
+                {
+                  "label": "1 hour",
+                  "until": "1h"
+                },
+                {
+                  "label": "3 hours",
+                  "until": "3h"
+                },
+                {
+                  "label": "Until tomorrow",
+                  "until": "tomorrow"
+                },
+                {
+                  "label": "Until Monday",
+                  "until": "monday"
+                },
+                {
+                  "label": "Indefinitely",
+                  "until": "forever"
+                }
+              ]
+            }
           },
           {
             "name": "work",
@@ -1602,9 +1806,39 @@
             "overdue": 0,
             "due_today": 0,
             "notes": 3,
-            "conflicts": 0
+            "conflicts": 0,
+            "mute": {
+              "muted": false,
+              "until": null,
+              "label": null,
+              "next_change": null,
+              "schedule": null,
+              "options": [
+                {
+                  "label": "1 hour",
+                  "until": "1h"
+                },
+                {
+                  "label": "3 hours",
+                  "until": "3h"
+                },
+                {
+                  "label": "Until tomorrow",
+                  "until": "tomorrow"
+                },
+                {
+                  "label": "Until Monday",
+                  "until": "monday"
+                },
+                {
+                  "label": "Indefinitely",
+                  "until": "forever"
+                }
+              ]
+            }
           }
-        ]
+        ],
+        "next_change": null
       }
     },
     {
@@ -1665,7 +1899,36 @@
             "overdue": 0,
             "due_today": 0,
             "notes": 0,
-            "conflicts": 0
+            "conflicts": 0,
+            "mute": {
+              "muted": false,
+              "until": null,
+              "label": null,
+              "next_change": null,
+              "schedule": null,
+              "options": [
+                {
+                  "label": "1 hour",
+                  "until": "1h"
+                },
+                {
+                  "label": "3 hours",
+                  "until": "3h"
+                },
+                {
+                  "label": "Until tomorrow",
+                  "until": "tomorrow"
+                },
+                {
+                  "label": "Until Monday",
+                  "until": "monday"
+                },
+                {
+                  "label": "Indefinitely",
+                  "until": "forever"
+                }
+              ]
+            }
           },
           {
             "name": "work",
@@ -1674,9 +1937,39 @@
             "overdue": 0,
             "due_today": 0,
             "notes": 3,
-            "conflicts": 0
+            "conflicts": 0,
+            "mute": {
+              "muted": false,
+              "until": null,
+              "label": null,
+              "next_change": null,
+              "schedule": null,
+              "options": [
+                {
+                  "label": "1 hour",
+                  "until": "1h"
+                },
+                {
+                  "label": "3 hours",
+                  "until": "3h"
+                },
+                {
+                  "label": "Until tomorrow",
+                  "until": "tomorrow"
+                },
+                {
+                  "label": "Until Monday",
+                  "until": "monday"
+                },
+                {
+                  "label": "Indefinitely",
+                  "until": "forever"
+                }
+              ]
+            }
           }
-        ]
+        ],
+        "next_change": null
       }
     },
     {
@@ -1823,7 +2116,36 @@
             "overdue": 0,
             "due_today": 0,
             "notes": 0,
-            "conflicts": 0
+            "conflicts": 0,
+            "mute": {
+              "muted": false,
+              "until": null,
+              "label": null,
+              "next_change": null,
+              "schedule": null,
+              "options": [
+                {
+                  "label": "1 hour",
+                  "until": "1h"
+                },
+                {
+                  "label": "3 hours",
+                  "until": "3h"
+                },
+                {
+                  "label": "Until tomorrow",
+                  "until": "tomorrow"
+                },
+                {
+                  "label": "Until Monday",
+                  "until": "monday"
+                },
+                {
+                  "label": "Indefinitely",
+                  "until": "forever"
+                }
+              ]
+            }
           },
           {
             "name": "work",
@@ -1832,9 +2154,39 @@
             "overdue": 0,
             "due_today": 0,
             "notes": 3,
-            "conflicts": 0
+            "conflicts": 0,
+            "mute": {
+              "muted": false,
+              "until": null,
+              "label": null,
+              "next_change": null,
+              "schedule": null,
+              "options": [
+                {
+                  "label": "1 hour",
+                  "until": "1h"
+                },
+                {
+                  "label": "3 hours",
+                  "until": "3h"
+                },
+                {
+                  "label": "Until tomorrow",
+                  "until": "tomorrow"
+                },
+                {
+                  "label": "Until Monday",
+                  "until": "monday"
+                },
+                {
+                  "label": "Indefinitely",
+                  "until": "forever"
+                }
+              ]
+            }
           }
-        ]
+        ],
+        "next_change": null
       }
     }
   ]

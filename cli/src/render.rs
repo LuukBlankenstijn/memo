@@ -94,6 +94,9 @@ pub fn todo_list(list: &TodoList, all: bool) -> String {
     if !all && counts.done > 0 {
         header.push(format!("{} done (--all)", counts.done));
     }
+    if let Some(label) = &list.mute.label {
+        header.push(label.clone());
+    }
     let mut out = format!("{} · {}\n", list.workspace, header.join(" · "));
     let mut rows: Vec<&TodoRow> = list.open.iter().collect();
     if all {
@@ -116,16 +119,25 @@ pub fn workspaces(list: &WorkspaceList) -> String {
         .unwrap_or(0);
     let mut out = String::new();
     for workspace in &list.workspaces {
-        let mut parts = vec![format!("{} open", workspace.open)];
-        if workspace.overdue > 0 {
-            parts.push(format!("{} overdue", workspace.overdue));
-        }
-        if workspace.due_today > 0 {
-            parts.push(format!("{} due today", workspace.due_today));
+        let mut parts = Vec::new();
+        match &workspace.mute.label {
+            Some(label) => parts.push(label.clone()),
+            None => {
+                parts.push(format!("{} open", workspace.open));
+                if workspace.overdue > 0 {
+                    parts.push(format!("{} overdue", workspace.overdue));
+                }
+                if workspace.due_today > 0 {
+                    parts.push(format!("{} due today", workspace.due_today));
+                }
+            }
         }
         parts.push(plural(workspace.notes as usize, "note"));
         if workspace.conflicts > 0 {
             parts.push(plural(workspace.conflicts as usize, "conflict"));
+        }
+        if let Some(schedule) = &workspace.mute.schedule {
+            parts.push(format!("active {}", schedule.label));
         }
         out.push_str(&format!(
             "{:<width$}  {}\n",

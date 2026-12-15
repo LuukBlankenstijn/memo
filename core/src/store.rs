@@ -8,6 +8,7 @@ use jiff::{Timestamp, ZonedDateTime};
 use crate::env::Environment;
 use crate::error::{Error, Result};
 use crate::item::{Due, Item, Kind, Priority, ShowFrom};
+use crate::mute::Mute;
 use crate::views::{self, Context, Sort};
 use crate::{folders, markdown, rank, settings};
 
@@ -67,6 +68,14 @@ impl Store {
 
     pub fn sort(&self, workspace: &str) -> Result<Sort> {
         settings::sort(&self.workspace_dir(workspace)?)
+    }
+
+    pub fn mute(&self, workspace: &str) -> Result<Mute> {
+        settings::mute(&self.workspace_dir(workspace)?)
+    }
+
+    pub fn set_mute(&self, workspace: &str, mute: &Mute) -> Result<()> {
+        settings::set_mute(&self.workspace_dir(workspace)?, mute)
     }
 
     pub fn folders(&self, workspace: &str) -> Result<Vec<String>> {

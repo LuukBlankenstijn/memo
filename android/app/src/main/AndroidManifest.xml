@@ -67,6 +67,9 @@
             android:name=".WidgetPinnedReceiver"
             android:exported="false" />
         <receiver
+            android:name=".WidgetRefreshReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".ReminderReceiver"
             android:exported="false" />
         <provider

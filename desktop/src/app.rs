@@ -7,6 +7,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::h_flex;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
+use jiff::{ZonedDateTime, civil};
 use markdown_editor::{BlockEditorEvent, BlockEditorState};
 use memo_core::views::{NoteList, NoteRow, TodoList, WorkspaceSummary};
 use memo_core::{Hit, Kind, Priority, Request, Response, Store, Watch};
@@ -139,6 +140,7 @@ pub struct MemoApp {
     pub results: Option<Vec<Hit>>,
     pub new_todo: Entity<InputState>,
     pub error: Option<SharedString>,
+    pub next_change: Option<civil::DateTime>,
     _watch: Option<Watch>,
     _poll: Task<()>,
     _subscriptions: Vec<Subscription>,
@@ -154,10 +156,14 @@ impl MemoApp {
         let poll = cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(POLL).await;
-                if changed.swap(false, Ordering::Relaxed)
-                    && this
-                        .update(cx, |this, cx| this.reload_from_disk(cx))
-                        .is_err()
+                let changed = changed.swap(false, Ordering::Relaxed);
+                if this
+                    .update(cx, |this, cx| {
+                        if changed || this.mute_changed() {
+                            this.reload_from_disk(cx)
+                        }
+                    })
+                    .is_err()
                 {
                     break;
                 }
@@ -194,6 +200,7 @@ impl MemoApp {
             results: None,
             new_todo,
             error: None,
+            next_change: None,
             _watch: watch,
             _poll: poll,
             _subscriptions: subscriptions,
@@ -220,6 +227,7 @@ impl MemoApp {
             self.report(self.store.handle(Request::Workspaces))
         {
             self.workspaces = list.workspaces;
+            self.next_change = list.next_change.and_then(|at| at.parse().ok());
         }
         self.lists.clear();
         for workspace in &self.workspaces {
@@ -253,12 +261,17 @@ impl MemoApp {
                 match self.store.handle(Request::Todos {
                     workspace: workspace.clone(),
                 }) {
-                    Ok(Response::Todos(list)) => Some(list),
+                    Ok(Response::Todos(list)) => Some(*list),
                     _ => None,
                 }
             }
             _ => None,
         };
+    }
+
+    fn mute_changed(&self) -> bool {
+        self.next_change
+            .is_some_and(|at| ZonedDateTime::now().datetime() >= at)
     }
 
     pub fn visible_notes(&self) -> Vec<&NoteRow> {

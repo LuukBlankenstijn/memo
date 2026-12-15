@@ -784,6 +784,79 @@
         "op",
         "time"
       ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "op": {
+          "type": "string",
+          "const": "mute"
+        },
+        "workspace": {
+          "type": "string"
+        },
+        "until": {
+          "type": "string",
+          "pattern": "^(forever|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|[1-9]\\d{0,3}[mhdw]|\\d{4}-\\d{2}-\\d{2}([T ]\\d{2}:\\d{2}(:\\d{2})?)?)$"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "workspace",
+        "until"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "op": {
+          "type": "string",
+          "const": "unmute"
+        },
+        "workspace": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "workspace"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "op": {
+          "type": "string",
+          "const": "set_mute_schedule"
+        },
+        "workspace": {
+          "type": "string"
+        },
+        "days": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/Day"
+          },
+          "minItems": 1
+        },
+        "hours": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d{2}:\\d{2}-\\d{2}:\\d{2}$"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "workspace"
+      ]
     }
   ],
   "$defs": {
@@ -808,6 +881,18 @@
       "enum": [
         "todo",
         "note"
+      ]
+    },
+    "Day": {
+      "type": "string",
+      "enum": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
       ]
     }
   }

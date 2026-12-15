@@ -5,14 +5,23 @@ use jiff::civil::Time;
 
 use crate::error::{Error, Result};
 use crate::folders;
-use crate::frontmatter::{self, Document};
+use crate::frontmatter::{self, Document, FrontMatter};
+use crate::item::{format_local, parse_local};
+use crate::mute::{DAYS, Hours, Mute, MutedUntil, Schedule};
 use crate::store::write_atomic;
 use crate::views::Sort;
 
 const FILE: &str = "settings.md";
 const CONFLICT_PREFIX: &str = "settings.sync-conflict-";
 const GLOBAL_FIELDS: &[&str] = &["reminder_time"];
-const WORKSPACE_FIELDS: &[&str] = &["sort"];
+const WORKSPACE_FIELDS: &[&str] = &[
+    "sort",
+    "muted_from",
+    "muted_until",
+    "active_days",
+    "active_hours",
+    "unmuted_at",
+];
 const DEFAULT_REMINDER_TIME: Time = Time::constant(9, 0, 0, 0);
 
 fn read(dir: &Path) -> Result<Document> {
@@ -94,12 +103,61 @@ pub fn sort(workspace_dir: &Path) -> Result<Sort> {
 }
 
 pub fn set_sort(workspace_dir: &Path, sort: Sort) -> Result<()> {
+    write_workspace(workspace_dir, |front| {
+        front.set("sort", Some(sort_name(sort).to_string()))
+    })
+}
+
+fn write_workspace(workspace_dir: &Path, change: impl FnOnce(&mut FrontMatter)) -> Result<()> {
     let list = folders(workspace_dir)?;
     write(workspace_dir, WORKSPACE_FIELDS, |document| {
-        document
-            .front
-            .set("sort", Some(sort_name(sort).to_string()));
+        change(&mut document.front);
         document.body = folders::render_list(&list);
+    })
+}
+
+pub fn mute(workspace_dir: &Path) -> Result<Mute> {
+    let front = read(workspace_dir)?.front;
+    let local = |key| front.get(key).and_then(|value| parse_local(&value).ok());
+    let days = front
+        .get("active_days")
+        .map(|value| Schedule::parse_days(&value));
+    let hours = front.get("active_hours").map(|value| Hours::parse(&value));
+    let schedule = match (days, hours) {
+        (None, None) => None,
+        (days, hours) => Some(Schedule {
+            days: days.flatten().unwrap_or_else(|| DAYS.to_vec()),
+            hours: hours.flatten(),
+        }),
+    };
+    Ok(Mute {
+        from: local("muted_from"),
+        until: front
+            .get("muted_until")
+            .and_then(|value| MutedUntil::parse(&value)),
+        schedule,
+        unmuted_at: local("unmuted_at"),
+    })
+}
+
+pub fn set_mute(workspace_dir: &Path, mute: &Mute) -> Result<()> {
+    let schedule = mute.schedule.as_ref();
+    write_workspace(workspace_dir, |front| {
+        front.set("muted_from", mute.from.map(format_local));
+        front.set("muted_until", mute.until.map(MutedUntil::format));
+        front.set(
+            "active_days",
+            schedule
+                .filter(|schedule| !schedule.every_day())
+                .map(|schedule| Schedule::format_days(&schedule.days)),
+        );
+        front.set(
+            "active_hours",
+            schedule
+                .and_then(|schedule| schedule.hours)
+                .map(Hours::format),
+        );
+        front.set("unmuted_at", mute.unmuted_at.map(format_local));
     })
 }
 

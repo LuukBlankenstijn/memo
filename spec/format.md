@@ -164,6 +164,7 @@ setting of that name (see [Settings](#settings)).
 - Setting a new `due` removes `snoozed_until`.
 - A reminder is identified by its key `<id>@<reminder moment>`; a platform that lets the user dismiss a
   notification remembers dismissed keys locally, so a dismissed reminder stays dismissed until its moment changes.
+- Reminders of muted workspaces are left out, see [Muting](#muting).
 
 ## Showing later
 
@@ -177,6 +178,32 @@ calendar export.
   - with a `due`, never later than the `due` date: a todo is never hidden on or after the day it is due.
 - An open todo is **later** while its show date is after `today`. From the show date on it is an ordinary open todo.
 - A lead follows the `due` when that changes; a date stays put. Changing `due` leaves `show_from` as it is.
+
+## Muting
+
+A workspace can be muted: it then shows no counts or badges outside its own todo list and gives no reminders. All
+mute fields live in the workspace's [settings](#settings), so a mute applies on every device; times are local
+wall-clock times like `due`. A workspace is **muted at** a moment `t` when either holds:
+
+- **One-off mute:** `muted_until` is `forever` or after `t`, and `muted_from` is absent or not after `t`.
+- **Active hours:** the workspace has a schedule (`active_days` or `active_hours` present), `t` lies outside it, and
+  `t` is not covered by an unmute override. `t` lies inside the schedule when `t`'s weekday is an active day and
+  its time is within `active_hours` (start inclusive, end exclusive). Hours that cross midnight (`22:00-06:00`)
+  belong to the day they start on: with `fri` active, Friday 22:00 to Saturday 06:00 is inside.
+- **Unmute override:** from `unmuted_at` until the schedule's next switch from inside to outside after it.
+
+Changes, all at `now`:
+
+- **Mute until `u`:** `muted_until` = `u`; `muted_from` stays when a one-off mute is active, else becomes `now`.
+- **Unmute** (only when muted now): an active one-off mute ends (`muted_until` = `now`); when the schedule mutes
+  `now`, `unmuted_at` = `now`.
+- **Setting or removing the schedule** removes `unmuted_at`.
+- Expired values stay in the file; they keep defining which past moments were muted. Only the latest one-off mute
+  and the latest unmute override are kept: a new one replaces the old, and past moments are then judged by the new
+  values (a reminder dropped by an earlier one-off mute can come back once).
+
+A reminder is left out while its workspace is muted now, and for good when its reminder moment was muted: it is
+dropped, not delayed. A reminder whose moment was not muted comes back when the mute ends.
 
 ## Manual order
 
@@ -251,6 +278,10 @@ invalid value means the default. The body of a workspace's settings file is its 
 |---|---|---|---|
 | `<root>/settings.md` | `reminder_time` | `HH:MM`, the reminder time of date-only due dates | `09:00` |
 | `<workspace>/settings.md` | `sort` | todo sort mode: `priority`, `due` or `manual` | `priority` |
+| | `muted_from`, `muted_until` | a one-off mute: local `YYYY-MM-DDTHH:MM`; `muted_until` may be `forever` | none |
+| | `active_days` | comma-separated `mon`…`sun`: the days the workspace is active | every day |
+| | `active_hours` | `HH:MM-HH:MM` (start ≠ end, may cross midnight): the active hours on those days | all day |
+| | `unmuted_at` | local `YYYY-MM-DDTHH:MM`: when the active hours were last overridden by unmuting | none |
 
 Workspace settings live in the workspace directory, so they move along when a workspace is renamed.
 

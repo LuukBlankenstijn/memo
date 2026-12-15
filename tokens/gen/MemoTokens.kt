@@ -68,6 +68,7 @@ object Tokens {
             const val issue = "alert-triangle"
             const val search = "search"
             const val add = "plus"
+            const val muted = "bell-off"
         }
         object Action {
             const val complete = "check"
@@ -97,6 +98,9 @@ object Tokens {
             const val settings = "settings"
             const val overdue = "alarm"
             const val grip = "menu-2"
+            const val mute = "bell-off"
+            const val unmute = "bell"
+            const val activeHours = "clock"
         }
     }
     object Size {

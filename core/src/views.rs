@@ -9,6 +9,7 @@ use crate::calendar::{self, DueStatus, SnoozeOption};
 use crate::folders;
 use crate::item::{Item, Kind, LeadUnit, Priority, ShowFrom, format_local, format_timestamp};
 use crate::markdown::{self, Block, Checklist};
+use crate::mute::{self, Day, Mute};
 use crate::store::{ConflictCopy, Loaded};
 
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
@@ -118,6 +119,33 @@ pub struct ShowFromOption {
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct WorkspaceList {
     pub workspaces: Vec<WorkspaceSummary>,
+    pub next_change: Option<String>,
+}
+
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+pub struct MuteView {
+    pub muted: bool,
+    pub until: Option<Moment>,
+    pub label: Option<String>,
+    pub next_change: Option<String>,
+    pub schedule: Option<ScheduleView>,
+    pub options: Vec<MuteOption>,
+}
+
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+pub struct ScheduleView {
+    pub days: Vec<Day>,
+    pub hours: Option<String>,
+    pub label: String,
+}
+
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
+pub struct MuteOption {
+    pub label: String,
+    pub until: String,
 }
 
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
@@ -130,6 +158,7 @@ pub struct WorkspaceSummary {
     pub due_today: u32,
     pub notes: u32,
     pub conflicts: u32,
+    pub mute: MuteView,
 }
 
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
@@ -141,6 +170,7 @@ pub struct TodoList {
     pub later: Vec<TodoRow>,
     pub done: Vec<TodoRow>,
     pub counts: TodoCounts,
+    pub mute: MuteView,
 }
 
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
@@ -439,8 +469,18 @@ fn todo_counts(items: &[Item], context: &Context) -> TodoCounts {
     counts
 }
 
-pub fn todo_list(workspace: &str, loaded: Loaded, sort: Sort, context: &Context) -> TodoList {
-    let counts = todo_counts(&loaded.items, context);
+pub fn todo_list(
+    workspace: &str,
+    loaded: Loaded,
+    sort: Sort,
+    mute: &Mute,
+    context: &Context,
+) -> TodoList {
+    let mute = mute_view(mute, context);
+    let mut counts = todo_counts(&loaded.items, context);
+    if mute.muted {
+        counts.badge = None;
+    }
     let (mut done, open): (Vec<&Item>, Vec<&Item>) =
         loaded.items.iter().partition(|item| item.done);
     let (mut later, mut open): (Vec<&Item>, Vec<&Item>) =
@@ -466,6 +506,7 @@ pub fn todo_list(workspace: &str, loaded: Loaded, sort: Sort, context: &Context)
         later: rows(later),
         done: rows(done),
         counts,
+        mute,
     }
 }
 
@@ -578,17 +619,58 @@ pub fn workspace_summary(
     sort: Sort,
     todos: &Loaded,
     notes: &Loaded,
+    mute: &Mute,
     context: &Context,
 ) -> WorkspaceSummary {
     let counts = todo_counts(&todos.items, context);
+    let mute = mute_view(mute, context);
+    let unless_muted = |count: u32| if mute.muted { 0 } else { count };
     WorkspaceSummary {
         name: name.to_string(),
         sort,
-        open: counts.open,
-        overdue: counts.overdue,
-        due_today: counts.due_today,
+        open: unless_muted(counts.open),
+        overdue: unless_muted(counts.overdue),
+        due_today: unless_muted(counts.due_today),
         notes: count(notes.items.len()),
         conflicts: count(count_conflicted(todos) + count_conflicted(notes)),
+        mute,
+    }
+}
+
+pub fn mute_view(mute: &Mute, context: &Context) -> MuteView {
+    let muted = mute.is_muted(context.local);
+    let next_change = mute.next_change(context.local);
+    let until = next_change
+        .filter(|_| muted)
+        .map(|until| moment(until, context));
+    let label = muted.then(|| match &until {
+        Some(until) => format!("Muted until {}", lowercase_relative_day(&until.label)),
+        None => "Muted".to_string(),
+    });
+    MuteView {
+        muted,
+        until,
+        label,
+        next_change: next_change.map(format_local),
+        schedule: mute.schedule.as_ref().map(|schedule| ScheduleView {
+            days: schedule.days.clone(),
+            hours: schedule.hours.map(mute::Hours::format),
+            label: schedule.label(),
+        }),
+        options: mute::options(context.local.date())
+            .into_iter()
+            .map(|(label, until)| MuteOption {
+                label: label.to_string(),
+                until: until.to_string(),
+            })
+            .collect(),
+    }
+}
+
+fn lowercase_relative_day(label: &str) -> String {
+    match label.split_once(' ') {
+        Some((day @ ("Today" | "Tomorrow"), time)) => format!("{} {time}", day.to_lowercase()),
+        _ => label.to_string(),
     }
 }
 
@@ -664,9 +746,15 @@ fn copy_view(copy: &ConflictCopy, context: &Context) -> CopyView {
     }
 }
 
-pub fn reminders(todos: Vec<(String, Loaded)>, context: &Context) -> Reminders {
+pub fn reminders(todos: Vec<(String, Loaded, Mute)>, context: &Context) -> Reminders {
     let mut all: Vec<(DateTime, Reminder)> = Vec::new();
-    for (workspace, loaded) in todos {
+    let mut next_change: Option<DateTime> = None;
+    for (workspace, loaded, mute) in todos {
+        next_change = next_change
+            .into_iter()
+            .chain(mute.next_change(context.local))
+            .min();
+        let muted_now = mute.is_muted(context.local);
         for item in loaded.items.iter().filter(|item| !item.done) {
             let Some(due) = item.due else { continue };
             let due_moment = due.moment(context.reminder_time);
@@ -674,6 +762,9 @@ pub fn reminders(todos: Vec<(String, Loaded)>, context: &Context) -> Reminders {
                 .snoozed_until
                 .filter(|&until| until > due_moment)
                 .unwrap_or(due_moment);
+            if mute.is_muted(at) || (muted_now && at <= context.local) {
+                continue;
+            }
             let at_text = format_local(at);
             all.push((
                 at,
@@ -692,7 +783,13 @@ pub fn reminders(todos: Vec<(String, Loaded)>, context: &Context) -> Reminders {
     all.sort_by(|(a, x), (b, y)| a.cmp(b).then_with(|| x.key.cmp(&y.key)));
     let (active, upcoming): (Vec<_>, Vec<_>) =
         all.into_iter().partition(|(at, _)| *at <= context.local);
-    let next = upcoming.first().map(|(_, reminder)| reminder.at.clone());
+    let next = upcoming
+        .first()
+        .map(|(at, _)| *at)
+        .into_iter()
+        .chain(next_change)
+        .min()
+        .map(format_local);
     let snooze_options = calendar::snooze_options(context.local, context.reminder_time);
     Reminders {
         active: active

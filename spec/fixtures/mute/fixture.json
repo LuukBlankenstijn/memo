@@ -1,0 +1,1107 @@
+{
+  "description": "Muting workspaces: active hours (Mon–Fri 08:00–18:00) mute work on a Saturday, so it has no counts, no badge and no reminders; unmuting overrides the schedule until its next mute start; a one-off mute silences reminders only while it lasts and drops those whose moment fell inside it; changing the schedule cancels the override; invalid mute ends and schedules.",
+  "now": "2026-12-19T12:00:00+01:00[+01:00]",
+  "steps": [
+    {
+      "request": {
+        "op": "workspaces"
+      },
+      "response": {
+        "workspaces": [
+          {
+            "name": "personal",
+            "sort": "priority",
+            "open": 1,
+            "overdue": 1,
+            "due_today": 0,
+            "notes": 0,
+            "conflicts": 0,
+            "mute": {
+              "muted": false,
+              "until": null,
+              "label": null,
+              "next_change": null,
+              "schedule": null,
+              "options": [
+                {
+                  "label": "1 hour",
+                  "until": "1h"
+                },
+                {
+                  "label": "3 hours",
+                  "until": "3h"
+                },
+                {
+                  "label": "Until tomorrow",
+                  "until": "tomorrow"
+                },
+                {
+                  "label": "Until Monday",
+                  "until": "monday"
+                },
+                {
+                  "label": "Indefinitely",
+                  "until": "forever"
+                }
+              ]
+            }
+          },
+          {
+            "name": "work",
+            "sort": "due",
+            "open": 0,
+            "overdue": 0,
+            "due_today": 0,
+            "notes": 0,
+            "conflicts": 0,
+            "mute": {
+              "muted": true,
+              "until": {
+                "value": "2026-12-21T08:00",
+                "label": "Monday 08:00"
+              },
+              "label": "Muted until Monday 08:00",
+              "next_change": "2026-12-21T08:00",
+              "schedule": {
+                "days": [
+                  "mon",
+                  "tue",
+                  "wed",
+                  "thu",
+                  "fri"
+                ],
+                "hours": "08:00-18:00",
+                "label": "Mon–Fri 08:00–18:00"
+              },
+              "options": [
+                {
+                  "label": "1 hour",
+                  "until": "1h"
+                },
+                {
+                  "label": "3 hours",
+                  "until": "3h"
+                },
+                {
+                  "label": "Until tomorrow",
+                  "until": "tomorrow"
+                },
+                {
+                  "label": "Until Monday",
+                  "until": "monday"
+                },
+                {
+                  "label": "Indefinitely",
+                  "until": "forever"
+                }
+              ]
+            }
+          }
+        ],
+        "next_change": "2026-12-21T08:00"
+      }
+    },
+    {
+      "request": {
+        "op": "todos",
+        "workspace": "work"
+      },
+      "response": {
+        "workspace": "work",
+        "sort": "due",
+        "open": [
+          {
+            "id": "01JF00000000000000000000W1",
+            "text": "Send the weekly report",
+            "done": false,
+            "priority": "medium",
+            "due": {
+              "value": "2026-12-18T17:00",
+              "label": "Yesterday 17:00",
+              "status": "overdue"
+            },
+            "snoozed_until": null,
+            "show_from": null,
+            "has_details": false,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "snooze",
+              "set_show_from",
+              "move_workspace"
+            ]
+          },
+          {
+            "id": "01JF00000000000000000000W2",
+            "text": "Check the weekend deploy",
+            "done": false,
+            "priority": "medium",
+            "due": {
+              "value": "2026-12-19",
+              "label": "Today",
+              "status": "today"
+            },
+            "snoozed_until": null,
+            "show_from": null,
+            "has_details": false,
+            "conflict": false,
+            "actions": [
+              "complete",
+              "edit",
+              "delete",
+              "set_due",
+              "set_priority",
+              "snooze",
+              "set_show_from",
+              "move_workspace"
+            ]
+          }
+        ],
+        "later": [],
+        "done": [],
+        "counts": {
+          "open": 2,
+          "later": 0,
+          "done": 0,
+          "overdue": 1,
+          "due_today": 1,
+          "badge": null
+        },
+        "mute": {
+          "muted": true,
+          "until": {
+            "value": "2026-12-21T08:00",
+            "label": "Monday 08:00"
+          },
+          "label": "Muted until Monday 08:00",
+          "next_change": "2026-12-21T08:00",
+          "schedule": {
+            "days": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri"
+            ],
+            "hours": "08:00-18:00",
+            "label": "Mon–Fri 08:00–18:00"
+          },
+          "options": [
+            {
+              "label": "1 hour",
+              "until": "1h"
+            },
+            {
+              "label": "3 hours",
+              "until": "3h"
+            },
+            {
+              "label": "Until tomorrow",
+              "until": "tomorrow"
+            },
+            {
+              "label": "Until Monday",
+              "until": "monday"
+            },
+            {
+              "label": "Indefinitely",
+              "until": "forever"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "reminders"
+      },
+      "response": {
+        "active": [
+          {
+            "key": "01JF00000000000000000000P1@2026-12-19T10:00",
+            "workspace": "personal",
+            "id": "01JF00000000000000000000P1",
+            "text": "Call mum",
+            "at": "2026-12-19T10:00",
+            "due": {
+              "value": "2026-12-19T10:00",
+              "label": "Today 10:00",
+              "status": "overdue"
+            },
+            "snooze_options": [
+              {
+                "label": "In 1 hour",
+                "until": "2026-12-19T13:00"
+              },
+              {
+                "label": "This evening",
+                "until": "2026-12-19T18:00"
+              },
+              {
+                "label": "Tomorrow",
+                "until": "2026-12-20T09:00"
+              },
+              {
+                "label": "Next week",
+                "until": "2026-12-21T09:00"
+              }
+            ]
+          }
+        ],
+        "upcoming": [],
+        "next": "2026-12-21T08:00"
+      }
+    },
+    {
+      "request": {
+        "op": "unmute",
+        "workspace": "work"
+      },
+      "files": {
+        "work/settings.md": "---\nsort: due\nactive_days: mon,tue,wed,thu,fri\nactive_hours: 08:00-18:00\nunmuted_at: 2026-12-19T12:00\n---\n- Projects\n"
+      },
+      "response": {
+        "workspaces": [
+          {
+            "name": "personal",
+            "sort": "priority",
+            "open": 1,
+            "overdue": 1,
+            "due_today": 0,
+            "notes": 0,
+            "conflicts": 0,
+            "mute": {
+              "muted": false,
+              "until": null,
+              "label": null,
+              "next_change": null,
+              "schedule": null,
+              "options": [
+                {
+                  "label": "1 hour",
+                  "until": "1h"
+                },
+                {
+                  "label": "3 hours",
+                  "until": "3h"
+                },
+                {
+                  "label": "Until tomorrow",
+                  "until": "tomorrow"
+                },
+                {
+                  "label": "Until Monday",
+                  "until": "monday"
+                },
+                {
+                  "label": "Indefinitely",
+                  "until": "forever"
+                }
+              ]
+            }
+          },
+          {
+            "name": "work",
+            "sort": "due",
+            "open": 2,
+            "overdue": 1,
+            "due_today": 1,
+            "notes": 0,
+            "conflicts": 0,
+            "mute": {
+              "muted": false,
+              "until": null,
+              "label": null,
+              "next_change": "2026-12-21T18:00",
+              "schedule": {
+                "days": [
+                  "mon",
+                  "tue",
+                  "wed",
+                  "thu",
+                  "fri"
+                ],
+                "hours": "08:00-18:00",
+                "label": "Mon–Fri 08:00–18:00"
+              },
+              "options": [
+                {
+                  "label": "1 hour",
+                  "until": "1h"
+                },
+                {
+                  "label": "3 hours",
+                  "until": "3h"
+                },
+                {
+                  "label": "Until tomorrow",
+                  "until": "tomorrow"
+                },
+                {
+                  "label": "Until Monday",
+                  "until": "monday"
+                },
+                {
+                  "label": "Indefinitely",
+                  "until": "forever"
+                }
+              ]
+            }
+          }
+        ],
+        "next_change": "2026-12-21T18:00"
+      }
+    },
+    {
+      "request": {
+        "op": "reminders"
+      },
+      "response": {
+        "active": [
+          {
+            "key": "01JF00000000000000000000W1@2026-12-18T17:00",
+            "workspace": "work",
+            "id": "01JF00000000000000000000W1",
+            "text": "Send the weekly report",
+            "at": "2026-12-18T17:00",
+            "due": {
+              "value": "2026-12-18T17:00",
+              "label": "Yesterday 17:00",
+              "status": "overdue"
+            },
+            "snooze_options": [
+              {
+                "label": "In 1 hour",
+                "until": "2026-12-19T13:00"
+              },
+              {
+                "label": "This evening",
+                "until": "2026-12-19T18:00"
+              },
+              {
+                "label": "Tomorrow",
+                "until": "2026-12-20T09:00"
+              },
+              {
+                "label": "Next week",
+                "until": "2026-12-21T09:00"
+              }
+            ]
+          },
+          {
+            "key": "01JF00000000000000000000P1@2026-12-19T10:00",
+            "workspace": "personal",
+            "id": "01JF00000000000000000000P1",
+            "text": "Call mum",
+            "at": "2026-12-19T10:00",
+            "due": {
+              "value": "2026-12-19T10:00",
+              "label": "Today 10:00",
+              "status": "overdue"
+            },
+            "snooze_options": [
+              {
+                "label": "In 1 hour",
+                "until": "2026-12-19T13:00"
+              },
+              {
+                "label": "This evening",
+                "until": "2026-12-19T18:00"
+              },
+              {
+                "label": "Tomorrow",
+                "until": "2026-12-20T09:00"
+              },
+              {
+                "label": "Next week",
+                "until": "2026-12-21T09:00"
+              }
+            ]
+          }
+        ],
+        "upcoming": [],
+        "next": "2026-12-21T18:00"
+      }
+    },
+    {
+      "request": {
+        "op": "mute",
+        "workspace": "personal",
+        "until": "3h"
+      },
+      "files": {
+        "personal/settings.md": "---\nmuted_from: 2026-12-19T12:00\nmuted_until: 2026-12-19T15:00\n---\n"
+      },
+      "response": {
+        "workspaces": [
+          {
+            "name": "personal",
+            "sort": "priority",
+            "open": 0,
+            "overdue": 0,
+            "due_today": 0,
+            "notes": 0,
+            "conflicts": 0,
+            "mute": {
+              "muted": true,
+              "until": {
+                "value": "2026-12-19T15:00",
+                "label": "Today 15:00"
+              },
+              "label": "Muted until today 15:00",
+              "next_change": "2026-12-19T15:00",
+              "schedule": null,
+              "options": [
+                {
+                  "label": "1 hour",
+                  "until": "1h"
+                },
+                {
+                  "label": "3 hours",
+                  "until": "3h"
+                },
+                {
+                  "label": "Until tomorrow",
+                  "until": "tomorrow"
+                },
+                {
+                  "label": "Until Monday",
+                  "until": "monday"
+                },
+                {
+                  "label": "Indefinitely",
+                  "until": "forever"
+                }
+              ]
+            }
+          },
+          {
+            "name": "work",
+            "sort": "due",
+            "open": 2,
+            "overdue": 1,
+            "due_today": 1,
+            "notes": 0,
+            "conflicts": 0,
+            "mute": {
+              "muted": false,
+              "until": null,
+              "label": null,
+              "next_change": "2026-12-21T18:00",
+              "schedule": {
+                "days": [
+                  "mon",
+                  "tue",
+                  "wed",
+                  "thu",
+                  "fri"
+                ],
+                "hours": "08:00-18:00",
+                "label": "Mon–Fri 08:00–18:00"
+              },
+              "options": [
+                {
+                  "label": "1 hour",
+                  "until": "1h"
+                },
+                {
+                  "label": "3 hours",
+                  "until": "3h"
+                },
+                {
+                  "label": "Until tomorrow",
+                  "until": "tomorrow"
+                },
+                {
+                  "label": "Until Monday",
+                  "until": "monday"
+                },
+                {
+                  "label": "Indefinitely",
+                  "until": "forever"
+                }
+              ]
+            }
+          }
+        ],
+        "next_change": "2026-12-19T15:00"
+      }
+    },
+    {
+      "request": {
+        "op": "reminders"
+      },
+      "response": {
+        "active": [
+          {
+            "key": "01JF00000000000000000000W1@2026-12-18T17:00",
+            "workspace": "work",
+            "id": "01JF00000000000000000000W1",
+            "text": "Send the weekly report",
+            "at": "2026-12-18T17:00",
+            "due": {
+              "value": "2026-12-18T17:00",
+              "label": "Yesterday 17:00",
+              "status": "overdue"
+            },
+            "snooze_options": [
+              {
+                "label": "In 1 hour",
+                "until": "2026-12-19T13:00"
+              },
+              {
+                "label": "This evening",
+                "until": "2026-12-19T18:00"
+              },
+              {
+                "label": "Tomorrow",
+                "until": "2026-12-20T09:00"
+              },
+              {
+                "label": "Next week",
+                "until": "2026-12-21T09:00"
+              }
+            ]
+          }
+        ],
+        "upcoming": [],
+        "next": "2026-12-19T15:00"
+      }
+    },
+    {
+      "request": {
+        "op": "mute",
+        "workspace": "personal",
+        "until": "forever"
+      },
+      "files": {
+        "personal/settings.md": "---\nmuted_from: 2026-12-19T12:00\nmuted_until: forever\n---\n"
+      },
+      "response": {
+        "workspaces": [
+          {
+            "name": "personal",
+            "sort": "priority",
+            "open": 0,
+            "overdue": 0,
+            "due_today": 0,
+            "notes": 0,
+            "conflicts": 0,
+            "mute": {
+              "muted": true,
+              "until": null,
+              "label": "Muted",
+              "next_change": null,
+              "schedule": null,
+              "options": [
+                {
+                  "label": "1 hour",
+                  "until": "1h"
+                },
+                {
+                  "label": "3 hours",
+                  "until": "3h"
+                },
+                {
+                  "label": "Until tomorrow",
+                  "until": "tomorrow"
+                },
+                {
+                  "label": "Until Monday",
+                  "until": "monday"
+                },
+                {
+                  "label": "Indefinitely",
+                  "until": "forever"
+                }
+              ]
+            }
+          },
+          {
+            "name": "work",
+            "sort": "due",
+            "open": 2,
+            "overdue": 1,
+            "due_today": 1,
+            "notes": 0,
+            "conflicts": 0,
+            "mute": {
+              "muted": false,
+              "until": null,
+              "label": null,
+              "next_change": "2026-12-21T18:00",
+              "schedule": {
+                "days": [
+                  "mon",
+                  "tue",
+                  "wed",
+                  "thu",
+                  "fri"
+                ],
+                "hours": "08:00-18:00",
+                "label": "Mon–Fri 08:00–18:00"
+              },
+              "options": [
+                {
+                  "label": "1 hour",
+                  "until": "1h"
+                },
+                {
+                  "label": "3 hours",
+                  "until": "3h"
+                },
+                {
+                  "label": "Until tomorrow",
+                  "until": "tomorrow"
+                },
+                {
+                  "label": "Until Monday",
+                  "until": "monday"
+                },
+                {
+                  "label": "Indefinitely",
+                  "until": "forever"
+                }
+              ]
+            }
+          }
+        ],
+        "next_change": "2026-12-21T18:00"
+      }
+    },
+    {
+      "now": "2026-12-19T13:00:00+01:00[+01:00]",
+      "request": {
+        "op": "unmute",
+        "workspace": "personal"
+      },
+      "files": {
+        "personal/settings.md": "---\nmuted_from: 2026-12-19T12:00\nmuted_until: 2026-12-19T13:00\n---\n"
+      },
+      "response": {
+        "workspaces": [
+          {
+            "name": "personal",
+            "sort": "priority",
+            "open": 1,
+            "overdue": 1,
+            "due_today": 0,
+            "notes": 0,
+            "conflicts": 0,
+            "mute": {
+              "muted": false,
+              "until": null,
+              "label": null,
+              "next_change": null,
+              "schedule": null,
+              "options": [
+                {
+                  "label": "1 hour",
+                  "until": "1h"
+                },
+                {
+                  "label": "3 hours",
+                  "until": "3h"
+                },
+                {
+                  "label": "Until tomorrow",
+                  "until": "tomorrow"
+                },
+                {
+                  "label": "Until Monday",
+                  "until": "monday"
+                },
+                {
+                  "label": "Indefinitely",
+                  "until": "forever"
+                }
+              ]
+            }
+          },
+          {
+            "name": "work",
+            "sort": "due",
+            "open": 2,
+            "overdue": 1,
+            "due_today": 1,
+            "notes": 0,
+            "conflicts": 0,
+            "mute": {
+              "muted": false,
+              "until": null,
+              "label": null,
+              "next_change": "2026-12-21T18:00",
+              "schedule": {
+                "days": [
+                  "mon",
+                  "tue",
+                  "wed",
+                  "thu",
+                  "fri"
+                ],
+                "hours": "08:00-18:00",
+                "label": "Mon–Fri 08:00–18:00"
+              },
+              "options": [
+                {
+                  "label": "1 hour",
+                  "until": "1h"
+                },
+                {
+                  "label": "3 hours",
+                  "until": "3h"
+                },
+                {
+                  "label": "Until tomorrow",
+                  "until": "tomorrow"
+                },
+                {
+                  "label": "Until Monday",
+                  "until": "monday"
+                },
+                {
+                  "label": "Indefinitely",
+                  "until": "forever"
+                }
+              ]
+            }
+          }
+        ],
+        "next_change": "2026-12-21T18:00"
+      }
+    },
+    {
+      "request": {
+        "op": "reminders"
+      },
+      "response": {
+        "active": [
+          {
+            "key": "01JF00000000000000000000W1@2026-12-18T17:00",
+            "workspace": "work",
+            "id": "01JF00000000000000000000W1",
+            "text": "Send the weekly report",
+            "at": "2026-12-18T17:00",
+            "due": {
+              "value": "2026-12-18T17:00",
+              "label": "Yesterday 17:00",
+              "status": "overdue"
+            },
+            "snooze_options": [
+              {
+                "label": "In 1 hour",
+                "until": "2026-12-19T14:00"
+              },
+              {
+                "label": "This evening",
+                "until": "2026-12-19T18:00"
+              },
+              {
+                "label": "Tomorrow",
+                "until": "2026-12-20T09:00"
+              },
+              {
+                "label": "Next week",
+                "until": "2026-12-21T09:00"
+              }
+            ]
+          },
+          {
+            "key": "01JF00000000000000000000P1@2026-12-19T10:00",
+            "workspace": "personal",
+            "id": "01JF00000000000000000000P1",
+            "text": "Call mum",
+            "at": "2026-12-19T10:00",
+            "due": {
+              "value": "2026-12-19T10:00",
+              "label": "Today 10:00",
+              "status": "overdue"
+            },
+            "snooze_options": [
+              {
+                "label": "In 1 hour",
+                "until": "2026-12-19T14:00"
+              },
+              {
+                "label": "This evening",
+                "until": "2026-12-19T18:00"
+              },
+              {
+                "label": "Tomorrow",
+                "until": "2026-12-20T09:00"
+              },
+              {
+                "label": "Next week",
+                "until": "2026-12-21T09:00"
+              }
+            ]
+          }
+        ],
+        "upcoming": [],
+        "next": "2026-12-21T18:00"
+      }
+    },
+    {
+      "request": {
+        "op": "set_mute_schedule",
+        "workspace": "work",
+        "days": [
+          "sat",
+          "sun"
+        ],
+        "hours": "22:00-06:00"
+      },
+      "files": {
+        "work/settings.md": "---\nsort: due\nactive_days: sat,sun\nactive_hours: 22:00-06:00\n---\n- Projects\n"
+      },
+      "response": {
+        "workspaces": [
+          {
+            "name": "personal",
+            "sort": "priority",
+            "open": 1,
+            "overdue": 1,
+            "due_today": 0,
+            "notes": 0,
+            "conflicts": 0,
+            "mute": {
+              "muted": false,
+              "until": null,
+              "label": null,
+              "next_change": null,
+              "schedule": null,
+              "options": [
+                {
+                  "label": "1 hour",
+                  "until": "1h"
+                },
+                {
+                  "label": "3 hours",
+                  "until": "3h"
+                },
+                {
+                  "label": "Until tomorrow",
+                  "until": "tomorrow"
+                },
+                {
+                  "label": "Until Monday",
+                  "until": "monday"
+                },
+                {
+                  "label": "Indefinitely",
+                  "until": "forever"
+                }
+              ]
+            }
+          },
+          {
+            "name": "work",
+            "sort": "due",
+            "open": 0,
+            "overdue": 0,
+            "due_today": 0,
+            "notes": 0,
+            "conflicts": 0,
+            "mute": {
+              "muted": true,
+              "until": {
+                "value": "2026-12-19T22:00",
+                "label": "Today 22:00"
+              },
+              "label": "Muted until today 22:00",
+              "next_change": "2026-12-19T22:00",
+              "schedule": {
+                "days": [
+                  "sat",
+                  "sun"
+                ],
+                "hours": "22:00-06:00",
+                "label": "Sat, Sun 22:00–06:00"
+              },
+              "options": [
+                {
+                  "label": "1 hour",
+                  "until": "1h"
+                },
+                {
+                  "label": "3 hours",
+                  "until": "3h"
+                },
+                {
+                  "label": "Until tomorrow",
+                  "until": "tomorrow"
+                },
+                {
+                  "label": "Until Monday",
+                  "until": "monday"
+                },
+                {
+                  "label": "Indefinitely",
+                  "until": "forever"
+                }
+              ]
+            }
+          }
+        ],
+        "next_change": "2026-12-19T22:00"
+      }
+    },
+    {
+      "request": {
+        "op": "set_mute_schedule",
+        "workspace": "work",
+        "days": null,
+        "hours": null
+      },
+      "files": {
+        "work/settings.md": "---\nsort: due\n---\n- Projects\n"
+      },
+      "response": {
+        "workspaces": [
+          {
+            "name": "personal",
+            "sort": "priority",
+            "open": 1,
+            "overdue": 1,
+            "due_today": 0,
+            "notes": 0,
+            "conflicts": 0,
+            "mute": {
+              "muted": false,
+              "until": null,
+              "label": null,
+              "next_change": null,
+              "schedule": null,
+              "options": [
+                {
+                  "label": "1 hour",
+                  "until": "1h"
+                },
+                {
+                  "label": "3 hours",
+                  "until": "3h"
+                },
+                {
+                  "label": "Until tomorrow",
+                  "until": "tomorrow"
+                },
+                {
+                  "label": "Until Monday",
+                  "until": "monday"
+                },
+                {
+                  "label": "Indefinitely",
+                  "until": "forever"
+                }
+              ]
+            }
+          },
+          {
+            "name": "work",
+            "sort": "due",
+            "open": 2,
+            "overdue": 1,
+            "due_today": 1,
+            "notes": 0,
+            "conflicts": 0,
+            "mute": {
+              "muted": false,
+              "until": null,
+              "label": null,
+              "next_change": null,
+              "schedule": null,
+              "options": [
+                {
+                  "label": "1 hour",
+                  "until": "1h"
+                },
+                {
+                  "label": "3 hours",
+                  "until": "3h"
+                },
+                {
+                  "label": "Until tomorrow",
+                  "until": "tomorrow"
+                },
+                {
+                  "label": "Until Monday",
+                  "until": "monday"
+                },
+                {
+                  "label": "Indefinitely",
+                  "until": "forever"
+                }
+              ]
+            }
+          }
+        ],
+        "next_change": null
+      }
+    },
+    {
+      "request": {
+        "op": "mute",
+        "workspace": "work",
+        "until": "2026-12-19T12:00"
+      },
+      "response": {
+        "error": {
+          "code": "invalid_argument"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "mute",
+        "workspace": "work",
+        "until": "soon"
+      },
+      "response": {
+        "error": {
+          "code": "invalid_argument"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "set_mute_schedule",
+        "workspace": "work",
+        "days": [],
+        "hours": null
+      },
+      "response": {
+        "error": {
+          "code": "invalid_argument"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "set_mute_schedule",
+        "workspace": "work",
+        "days": null,
+        "hours": "08:00-08:00"
+      },
+      "response": {
+        "error": {
+          "code": "invalid_argument"
+        }
+      }
+    },
+    {
+      "request": {
+        "op": "unmute",
+        "workspace": "nope"
+      },
+      "response": {
+        "error": {
+          "code": "not_found"
+        }
+      }
+    }
+  ]
+}
